@@ -172,6 +172,54 @@ function unlinkAccount(sess, p) {
   return { success: true };
 }
 
+// ── ผูกบัญชีผู้ใช้กับข้อมูลตัวบุคคล ─────────────────────────
+// ความเชื่อมโยงเก็บไว้ฝั่งข้อมูลตัวบุคคล คือคอลัมน์ userId
+// ของชีตผู้ปกครองหรือผู้ฝึกสอน ไม่ได้เก็บไว้ฝั่งบัญชีผู้ใช้
+// เพราะการอ่านที่ใช้บ่อยคือ "ผู้ปกครองคนนี้คือ user คนไหน"
+// ซึ่งอ่านจากแถวผู้ปกครองได้เลย ไม่ต้องวนหาในชีตผู้ใช้
+//
+// linkId ว่าง = ปลดการผูกของบทบาทนั้นทิ้ง ใช้ตอนเปลี่ยนสิทธิ์
+// ผู้ดูแลระบบไม่มีข้อมูลตัวบุคคลให้ผูก เรียกมาก็ไม่ทำอะไร
+function linkProfile(userId, role, linkId) {
+  const sheet = role === ROLE.TRAINER ? SHEET.TRAINERS
+              : role === ROLE.PARENT  ? SHEET.PARENTS
+              : '';
+  if (!sheet) return { changed: false };
+
+  const rows = readAll(sheet);
+  const want = String(linkId || '');
+  let changed = false;
+
+  // ปลดแถวเดิมที่ชี้มาที่บัญชีนี้ก่อน ไม่งั้นจะเหลือสองแถวชี้บัญชีเดียวกัน
+  // แล้วเวลาค้นว่าบัญชีนี้เป็นใคร จะได้คำตอบไม่แน่นอนแล้วแต่ลำดับแถว
+  rows.forEach(r => {
+    if (String(r.userId || '') === String(userId) && String(r.id) !== want) {
+      updateRow(sheet, { id: r.id, userId: '' });
+      changed = true;
+    }
+  });
+
+  if (!want) return { changed: changed };
+
+  const target = rows.find(r => String(r.id) === want);
+  if (!target) throw new Error('ไม่พบข้อมูลที่จะผูกกับบัญชีนี้');
+
+  // หนึ่งข้อมูลตัวบุคคลผูกได้บัญชีเดียว ถ้าแย่งกันต้องบอกให้ชัดว่าติดที่ใคร
+  // ไม่ใช่เขียนทับเงียบ ๆ แล้วบัญชีเดิมเข้าใช้งานไม่ได้โดยไม่มีใครรู้
+  const taken = String(target.userId || '');
+  if (taken && taken !== String(userId)) {
+    throw new Error(target.name + ' ผูกกับบัญชีผู้ใช้อื่นอยู่แล้ว ' +
+      'ต้องปลดจากบัญชีนั้นก่อน');
+  }
+
+  if (taken !== String(userId)) {
+    updateRow(sheet, { id: target.id, userId: userId });
+    changed = true;
+  }
+
+  return { changed: changed };
+}
+
 // ── ข้อมูลตัวบุคคลที่ผูกกับบัญชีได้ ─────────────────────────
 // ลำดับงานจริงคือสร้างข้อมูลผู้ปกครองหรือผู้ฝึกสอนก่อน แล้วค่อยเปิดบัญชีให้
 // การผูกจึงอยู่ที่ฟอร์มผู้ใช้งาน ไม่ใช่ในฟอร์มของแต่ละฝั่ง

@@ -3185,3 +3185,18 @@ button.crow:hover { background: var(--cream); }
   .tday--next .tday__m { grid-column: 1; grid-row: 2; }
   .tday--next .tday__a { grid-column: 2; grid-row: 1; }
 }
+
+/* แถวรอบที่จ่ายแล้ว — js/payouts.js ใช้คลาสนี้อยู่แต่ไม่เคยมีสไตล์
+   ของที่จบแล้วไม่ควรเด่นเท่าของที่ยังค้าง แต่ยังต้องกดเข้าไปดูได้
+   จุดเขียวเล็ก ๆ บอกสถานะ ไม่ใช้สีพื้นทั้งแถวเพราะจะกลายเป็นของเด่นกว่าเดิม */
+.crow--done .crow__when b::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 5px;
+  margin-bottom: 1px;
+  border-radius: 99px;
+  background: var(--sage);
+  vertical-align: middle;
+}
