@@ -93,7 +93,24 @@ function validateToken(token) {
   cache.put('s_' + token, updated, SESSION_TTL);
   props.setProperty('s_' + token, updated);
 
+  // ติด token กลับไปด้วย เพื่อให้ฟังก์ชันที่แก้ข้อมูลของตัวเอง
+  // เขียนทับ session ของตัวเองได้ ไม่งั้นชื่อที่เก็บไว้ใน session
+  // จะเป็นชื่อเก่าไปจนกว่าจะล็อกอินใหม่
+  sess.token = token;
   return sess;
+}
+
+// ── เขียนทับ session ของตัวเองหลังแก้ข้อมูลส่วนตัว ──────────
+// ไม่ได้ออก token ใหม่ ยังเป็น session เดิม แค่อัปเดตค่าที่คัดลอกไว้
+function refreshSession(sess, patch) {
+  if (!sess.token) return;
+
+  const next = Object.assign({}, sess, patch);
+  delete next.token;
+
+  const raw = JSON.stringify(next);
+  CacheService.getScriptCache().put('s_' + sess.token, raw, SESSION_TTL);
+  PropertiesService.getScriptProperties().setProperty('s_' + sess.token, raw);
 }
 
 function logout(token) {
@@ -176,6 +193,34 @@ function getMe(sess) {
     phone:  user.phone,
     role:   user.role,
   };
+}
+
+// ── แก้ข้อมูลส่วนตัวของตัวเอง ───────────────────────────────
+// แก้ได้แค่ชื่อกับเบอร์โทร ซึ่งเป็นของที่เจ้าตัวรู้ดีที่สุดและแก้เองได้
+//
+// สิ่งที่ตั้งใจไม่ให้แก้เอง
+//   role    ยกสิทธิ์ตัวเองได้คือช่องโหว่ที่ใหญ่ที่สุดที่จะเปิดได้
+//   active  ปิดบัญชีตัวเองแล้วไม่มีใครเปิดคืนให้ได้นอกจากผู้ดูแลระบบ
+//   email   เป็นทั้งชื่อผู้ใช้และช่องทางกู้รหัสผ่าน ถ้าพิมพ์ผิดคือล็อกตัวเองออก
+//           ถาวร การเปลี่ยนอีเมลต้องยืนยันที่อีเมลใหม่ก่อน ซึ่งทางนั้นมีอยู่แล้ว
+//           ที่ฟอร์มผู้ใช้งานของผู้ดูแลระบบ แก้แล้วระบบส่งลิงก์ยืนยันไปให้เอง
+function updateMe(sess, p) {
+  const user = readOne(SHEET.USERS, sess.userId);
+  if (!user) throw new Error('ไม่พบบัญชีผู้ใช้');
+
+  const name = String(p.name || '').trim();
+  if (!name) throw new Error('กรอกชื่อด้วย');
+
+  const phone = String(p.phone || '').trim();
+
+  updateRow(SHEET.USERS, { id: sess.userId, name: name, phone: phone });
+
+  // session เก็บชื่อไว้เป็นสำเนา ต้องอัปเดตด้วย ไม่งั้นหน้าอื่นที่อ่านจาก
+  // session จะยังเห็นชื่อเก่าไปจนกว่าจะล็อกอินใหม่
+  refreshSession(sess, { name: name });
+
+  audit(sess.userId, 'UPDATE_SELF', 'user', sess.userId);
+  return { name: name, phone: phone };
 }
 
 // ── helper ──────────────────────────────────────────────────

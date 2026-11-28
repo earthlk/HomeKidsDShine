@@ -228,6 +228,9 @@ const App = {
         </div>
       </div>
       ${more}
+      <button class="btn btn--ghost btn--block" id="editMe"
+        style="margin-bottom:var(--sp-2)">แก้ข้อมูลส่วนตัว</button>
+
       <button class="btn btn--ghost btn--block" id="changePw"
         style="margin-bottom:var(--sp-2)">เปลี่ยนรหัสผ่าน</button>
 
@@ -238,12 +241,68 @@ const App = {
     document.querySelectorAll('[data-jump]').forEach(btn => {
       btn.onclick = () => { UI.closeSheet(); App.go(btn.dataset.jump); };
     });
+    document.getElementById('editMe').onclick   = () => App.openProfile();
     document.getElementById('changePw').onclick = () => App.openChangePassword();
 
     document.getElementById('sheetSignout').onclick = () => {
       UI.closeSheet();
       Auth.signOut();
     };
+  },
+
+  // ── แก้ข้อมูลส่วนตัวของตัวเอง ─────────────────────────────
+  // อ่านค่าใหม่จากชีตทุกครั้งที่เปิด ไม่ใช้ค่าที่ค้างใน Store
+  // เพราะผู้ดูแลระบบอาจแก้ชื่อหรือเบอร์ให้ระหว่างที่ยังล็อกอินอยู่
+  //
+  // อีเมลโชว์ให้เห็นแต่แก้เองไม่ได้ เพราะเป็นทั้งชื่อผู้ใช้และช่องทาง
+  // กู้รหัสผ่าน พิมพ์ผิดครั้งเดียวคือเข้าระบบไม่ได้อีก
+  async openProfile() {
+    const res = await API.call('getMe', {});
+    if (!res.ok) { UI.toast(res.message, 'error'); return; }
+
+    const me = res.data;
+    UI.openSheet(`
+      <div class="sheet__title">ข้อมูลส่วนตัว</div>
+      ${People.finput('me_name', 'ชื่อ–สกุล', me.name || '')}
+      ${People.finput('me_phone', 'เบอร์โทร', me.phone || '', 'กรอกหรือเว้นว่างได้')}
+
+      ${People.section('แก้เองไม่ได้', [
+        ['อีเมล', me.email || ''],
+        ['สิทธิ์การใช้งาน', ROLE_LABEL[me.role] || me.role],
+      ])}
+      <p class="fhint">อีเมลใช้ทั้งเข้าสู่ระบบและกู้รหัสผ่าน ถ้าต้องเปลี่ยนอีเมลหรือสิทธิ์
+        ให้ผู้ดูแลระบบแก้ที่หน้าผู้ใช้งาน ระบบจะส่งลิงก์ยืนยันไปที่อีเมลใหม่ให้เอง</p>
+
+      <div class="sheet__actions">
+        <button class="btn btn--ghost" data-act="close">ยกเลิก</button>
+        <button class="btn btn--primary" data-act="save" data-busy="กำลังบันทึก">บันทึก</button>
+      </div>`);
+
+    People.bindSheet({
+      close: () => UI.closeSheet(),
+      save: async () => {
+        const name = People.val('me_name').trim();
+        if (!name) { UI.toast('กรอกชื่อด้วย', 'error'); return; }
+
+        const out = await API.call('updateMe', {
+          name:  name,
+          phone: People.val('me_phone'),
+        });
+        if (!out.ok) { UI.toast(out.message, 'error'); return; }
+
+        // ชื่อโผล่อยู่หลายที่ ทั้งแถบหัว เมนูบัญชี และคำทักทายหน้าแรก
+        // อัปเดต Store แล้ววาดใหม่ ไม่ต้องให้ผู้ใช้ล็อกอินใหม่เพื่อเห็นชื่อตัวเอง
+        Store.set({ name: out.data.name });
+        UI.closeSheet();
+        UI.toast('บันทึกข้อมูลส่วนตัวแล้ว');
+
+        // แถบข้างและแท็บล่างวาดครั้งเดียวตอน start() ไม่ได้วาดใหม่ตอน go()
+        // ถ้าไม่วาดโครงใหม่ ชื่อบนแถบข้างจะยังเป็นชื่อเก่าจนกว่าจะล็อกอินใหม่
+        App.invalidate();
+        App.renderShell();
+        App.go(App.current);
+      },
+    });
   },
 
   // ── เปลี่ยนรหัสผ่านของตัวเอง ───────────────────────────────

@@ -313,21 +313,3 @@ function removeChild(sess, p) {
   return { success: true };
 }
 
-// ── รายชื่อบัญชีผู้ใช้สิทธิ์ผู้ปกครอง สำหรับผูกกับข้อมูล ────
-// ระบบเดิมไม่เคยบันทึก userId ในชีต Parents ผลคือผู้ปกครองล็อกอิน
-// เข้ามาแล้วมองไม่เห็นข้อมูลตัวเองและบุตรหลานเลย
-function getLinkableUsers(sess) {
-  const linked = {};
-  readAll(SHEET.PARENTS).forEach(p => {
-    if (p.userId) linked[String(p.userId)] = String(p.id);
-  });
-
-  return readAll(SHEET.USERS)
-    .filter(u => u.role === ROLE.PARENT && isTrue(u.active))
-    .map(u => ({
-      id:      u.id,
-      name:    u.name,
-      email:   u.email,
-      linkedTo: linked[String(u.id)] || '',
-    }));
-}

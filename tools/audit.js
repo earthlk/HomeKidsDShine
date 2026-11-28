@@ -175,7 +175,11 @@ dead.forEach(d => {
 head('11. คลาส CSS ที่หน้าเว็บใช้แต่ไม่มีใน app.css');
 const css = read(path.join(ROOT, 'css'), 'app.css') +
             read(path.join(ROOT, 'css'), 'tokens.css');
-const defined = new Set([...css.matchAll(/\.([a-zA-Z][\w-]*)/g)].map(m => m[1]));
+// ต้องเป็น selector จริง คือตามด้วย { , : หรือเว้นวรรคแล้วปีกกา
+// ไม่ใช่แค่ชื่อโผล่ที่ไหนก็ได้ในไฟล์ ไม่งั้นคลาสที่ไม่เคยมีสไตล์จะหลุดรอด
+// เพราะไปตรงกับชื่อที่เป็นส่วนหนึ่งของคลาสอื่น เช่น fieldrow กับ fieldrow__k
+const defined = new Set(
+  [...css.matchAll(/\.([a-zA-Z][\w-]*)\s*(?=[{,:.\s>+~])/g)].map(m => m[1]));
 const used = new Set();
 [...allJs.matchAll(/class="([^"${}]+)"/g)].forEach(m =>
   m[1].split(/\s+/).filter(Boolean).forEach(x => used.add(x)));

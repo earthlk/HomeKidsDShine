@@ -95,6 +95,7 @@ function route(body) {
 const ROUTES = {
   logout:         { fn: (s)    => logout_(s) },
   getMe:          { fn: (s)    => getMe(s) },
+  updateMe:       { fn: (s, p) => updateMe(s, p) },
   changePassword: { fn: (s, p) => changePassword(s, p) },
   getDashboard:   { fn: (s)    => getDashboard(s) },
 
@@ -106,7 +107,6 @@ const ROUTES = {
   createFamily:     { roles: [ROLE.ADMIN], fn: (s, p) => createFamily(s, p) },
   removeParent:     { roles: [ROLE.ADMIN], fn: (s, p) => removeParent(s, p) },
   removeChild:      { roles: [ROLE.ADMIN], fn: (s, p) => removeChild(s, p) },
-  getLinkableUsers: { roles: [ROLE.ADMIN], fn: (s)    => getLinkableUsers(s) },
 
   // Phase 3 — คอร์สและการลงทะเบียน
   getCourseBoard:       { fn: (s)    => getCourseBoard(s) },
