@@ -6,7 +6,7 @@
 // ── เปิด Spreadsheet ────────────────────────────────────────
 // สคริปต์นี้เป็น Standalone ต้องเปิดด้วย ID เสมอ
 function getSS() {
-  return SpreadsheetApp.openById(SPREADSHEET_ID);
+  return SpreadsheetApp.openById(sheetId());
 }
 
 function getSheet(name) {

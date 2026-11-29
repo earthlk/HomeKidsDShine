@@ -4,16 +4,36 @@
 // ============================================================
 
 // ── Spreadsheet ─────────────────────────────────────────────
-// ⚠️ หลังรัน createNewSpreadsheet() ใน Setup.gs แล้ว
-//    ให้เอา ID ที่ได้จาก Log มาใส่ตรงนี้
-const SPREADSHEET_ID = 'ใส่_ID_ชีตใหม่_ที่นี่';
+// ID ของชีตไม่ได้เขียนไว้ในโค้ด แต่เก็บใน Script Properties
+//
+// เพราะสองเหตุผล
+//   1. repo นี้เป็นสาธารณะ ไม่ควรประกาศว่าข้อมูลเด็กอยู่ไฟล์ไหน
+//   2. ตอนนี้ deploy ด้วย clasp push จาก GitHub ซึ่งเขียนทับทุกไฟล์
+//      ค่าที่พิมพ์ไว้ในคอนโซลจะหายทุกครั้งที่ push — เคยหายมาแล้วจริง
+//   Script Properties ไม่ถูก push ทับ จึงเป็นที่ที่ถูกต้องของค่าแบบนี้
+//
+// ตั้งค่าครั้งเดียวที่ ⚙️ การตั้งค่าโครงการ › คุณสมบัติของสคริปต์
+//   ชื่อ SPREADSHEET_ID   ค่า คือ id ที่อยู่กลาง URL ของชีต
+// ถ้าหน้านั้นขึ้นว่าแก้ไม่ได้เพราะมี property เกิน 50 ตัว ให้รัน setSheetId()
+// ใน Setup.gs แทน
+var SHEET_ID_CACHED = '';
+function sheetId() {
+  if (SHEET_ID_CACHED) return SHEET_ID_CACHED;
+  const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (id) SHEET_ID_CACHED = id;
+  if (!id) {
+    throw new Error('ยังไม่ได้ตั้งค่า SPREADSHEET_ID ใน Script Properties ' +
+      'ของโปรเจกต์ Apps Script — ดูวิธีในหัวเรื่อง Spreadsheet ของ Config.gs');
+  }
+  return id;
+}
 
 // ── เวอร์ชันของโค้ดหลังบ้าน ─────────────────────────────────
 // เปิด URL ที่ลงท้ายด้วย /exec ในเบราว์เซอร์แล้วจะเห็นค่านี้
 // ใช้ตอบคำถามว่า "วางโค้ดแล้วแต่ Deploy เวอร์ชันใหม่หรือยัง"
 // เพราะ Apps Script ยังเสิร์ฟโค้ดเวอร์ชันเดิมจนกว่าจะกด Deploy ใหม่
 // เพิ่มเลขนี้ทุกครั้งที่แก้โค้ดหลังบ้าน
-const APP_VERSION = 'phase9.0';
+const APP_VERSION = 'phase9.1';
 
 // ── Timezone ────────────────────────────────────────────────
 // ทุกวันที่ในระบบต้องอ้างอิงเวลาไทย ห้ามใช้ toISOString() ตรง ๆ

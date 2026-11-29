@@ -128,7 +128,9 @@ function boot(opts) {
     },
     PropertiesService: {
       getScriptProperties: () => {
-        if (!ctx.__props) ctx.__props = {};
+        // ของจริงเก็บ id ชีตไว้ใน Script Properties ไม่ได้อยู่ในโค้ด
+        // ตั้งค่าให้เหมือนกันตรงนี้ ค่าเป็นอะไรก็ได้เพราะ openById ถูกแทนไว้แล้ว
+        if (!ctx.__props) ctx.__props = { SPREADSHEET_ID: 'sheet-in-memory' };
         const m = ctx.__props;
         return {
           getProperty: k => (k in m ? m[k] : null),

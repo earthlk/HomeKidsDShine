@@ -21,14 +21,37 @@ function createNewSpreadsheet() {
     makeSheet(ss, name, existing);
   });
 
+  // ตั้งค่าให้เลยตรงนี้ ไม่ให้คนต้องคัดลอก ID ไปวางเอง
+  // เพราะขั้นคัดลอกไปวางคือขั้นที่พลาดได้ และพลาดแล้วทั้งระบบเปิดชีตไม่ได้
+  PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', ss.getId());
+  SHEET_ID_CACHED = ss.getId();
+
   Logger.log('════════════════════════════════════');
-  Logger.log('สร้างชีตใหม่เรียบร้อย');
+  Logger.log('สร้างชีตใหม่เรียบร้อย และตั้งค่า SPREADSHEET_ID ให้แล้ว');
   Logger.log('ID: ' + ss.getId());
   Logger.log('URL: ' + ss.getUrl());
   Logger.log('');
-  Logger.log('→ เอา ID ข้างบนไปใส่ในตัวแปร SPREADSHEET_ID ใน Config.gs');
-  Logger.log('→ แล้วรัน setupWizard() ต่อ');
+  Logger.log('→ รัน setupWizard() ต่อได้เลย');
   Logger.log('════════════════════════════════════');
+}
+
+// ── ชี้ไปที่ชีตที่มีอยู่แล้ว ────────────────────────────────
+// ใช้ตอนย้ายไปชีตอื่น หรือตอนที่หน้าคุณสมบัติของสคริปต์แก้ไม่ได้
+// เพราะมี property เกิน 50 ตัว (session เก็บไว้ที่เดียวกัน)
+//
+// ใส่ ID ลงในบรรทัดล่าง แล้วกดเรียกใช้ จากนั้นลบค่าออกก่อน commit
+// ค่าที่ใส่ไว้ตรงนี้จะหายเองอยู่แล้วตอน push ครั้งถัดไป เพราะ push เขียนทับทุกไฟล์
+function setSheetId() {
+  const id = '';
+
+  if (!id) {
+    Logger.log('ใส่ ID ชีตในตัวแปร id ของฟังก์ชันนี้ก่อน แล้วค่อยกดเรียกใช้');
+    return;
+  }
+  SpreadsheetApp.openById(id);            // เปิดไม่ได้ก็ให้พังตรงนี้ ก่อนจะบันทึกค่าผิดลงไป
+  PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', id);
+  SHEET_ID_CACHED = id;
+  Logger.log('ตั้งค่า SPREADSHEET_ID = ' + id + ' แล้ว');
 }
 
 // ── ขั้นที่ 2: สร้างบัญชีผู้ดูแลระบบตัวแรก ──────────────────
@@ -273,12 +296,13 @@ function checkMailQuota() {
 
 // ── ตรวจว่าติดตั้งครบหรือยัง ────────────────────────────────
 function checkSetup() {
-  Logger.log('SPREADSHEET_ID = ' + SPREADSHEET_ID);
+  Logger.log('SPREADSHEET_ID = ' + (PropertiesService.getScriptProperties()
+    .getProperty('SPREADSHEET_ID') || '(ยังไม่ได้ตั้งค่า)'));
   try {
     const ss = getSS();
     Logger.log('เปิดชีตได้: ' + ss.getName());
   } catch (e) {
-    Logger.log('❌ เปิดชีตไม่ได้ — ตรวจ SPREADSHEET_ID ใน Config.gs');
+    Logger.log('❌ เปิดชีตไม่ได้ — ตรวจ SPREADSHEET_ID ใน Script Properties');
     return;
   }
 

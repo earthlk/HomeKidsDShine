@@ -66,6 +66,43 @@ test('รายชื่อไฟล์ใน checkFiles() ครบตามท
     'ไฟล์เหล่านี้ยังไม่ได้ใส่ในรายชื่อของ checkFiles(): ' + missing.join(', '));
 });
 
+// ── ID ชีตต้องไม่อยู่ในโค้ด ─────────────────────────────────
+// repo นี้เป็นสาธารณะ และ clasp push เขียนทับทุกไฟล์
+// เคยเกิดมาแล้ว: push ทับค่าที่พิมพ์ไว้ในคอนโซล ทุกหน้าขึ้น
+// "Illegal spreadsheet id" พร้อมกันทั้งระบบ
+
+test('ไม่มี id ชีตเขียนตายตัวอยู่ในไฟล์ .gs', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const dir = path.join(__dirname, '..', 'apps-script');
+  const hits = [];
+  fs.readdirSync(dir).filter(f => f.endsWith('.gs')).forEach(f => {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    // id ของไฟล์ไดรฟ์ยาวอย่างน้อย 30 ตัว เป็นอักษร ตัวเลข ขีด และขีดล่าง
+    (src.match(/['"][A-Za-z0-9_-]{30,}['"]/g) || []).forEach(m => {
+      hits.push(f + ' → ' + m.slice(0, 20) + '…');
+    });
+  });
+  assert.strictEqual(hits.length, 0,
+    'ย้ายค่าพวกนี้ไปไว้ใน Script Properties:\n  ' + hits.join('\n  '));
+});
+
+test('ยังไม่ได้ตั้ง SPREADSHEET_ID แล้วบอกเหตุผลให้ชัด ไม่ใช่พังดิบ ๆ', () => {
+  const g = boot({ seed: false });
+  g.ctx.__props = {};                       // จำลองโปรเจกต์ที่ยังไม่ได้ตั้งค่า
+  g.ctx.SHEET_ID_CACHED = '';
+  // ต้องเป็น action ที่แตะชีตจริง ไม่งั้นมันตอบกลับก่อนจะไปถึงตรงนั้น
+  // login รับ email/password ที่ระดับบนสุด ไม่ได้อยู่ใน payload
+  let r;
+  try {
+    r = g.api.route({ action: 'login', email: 'a@b.c', password: 'x' });
+  } catch (e) {
+    r = { message: e.message };
+  }
+  assert.ok(/SPREADSHEET_ID/.test(String(r.message)),
+    'ข้อความไม่ได้บอกว่าต้องไปตั้งค่าอะไร: ' + r.message);
+});
+
 // ── เข้าสู่ระบบ ─────────────────────────────────────────────
 
 test('ล็อกอินด้วยรหัสถูกได้ token กลับมา', () => {
