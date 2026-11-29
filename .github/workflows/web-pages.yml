@@ -14,6 +14,7 @@ on:
       - 'index.html'
       - 'js/**'
       - 'css/**'
+  workflow_dispatch:
 
 permissions:
   contents: write
