@@ -1,0 +1,119 @@
+# รันเทสหลังบ้าน แล้ว push apps-script/ ขึ้น Apps Script ด้วย clasp
+# จากนั้นอัปเดต deployment เดิม — URL /exec จึงไม่เปลี่ยน ไม่ต้องไปแก้ js/config.js
+#
+# ค่าที่ต้องใส่ใน repo (Settings › Secrets and variables › Actions):
+#   CLASPRC_JSON        เนื้อหาไฟล์ ~/.clasprc.json หลังรัน `npx @google/clasp@2.4.2 login`
+#   GAS_SCRIPT_ID       Apps Script › ⚙️ Project Settings › Script ID
+#   GAS_DEPLOYMENT_ID   Apps Script › Deploy › Manage deployments › Deployment ID (ตัว Web app)
+#
+# ยังไม่ใส่ก็ push ได้ เทสยังรันตามปกติ ส่วนขั้น deploy จะข้ามไปเองพร้อมบอกเหตุผล
+name: Deploy Apps Script API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps-script/**'
+      - 'test/**'
+      - 'tools/audit.js'
+      - '.github/workflows/gas-deploy.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # ตรวจแบบอ่านโค้ด — ชื่อฟังก์ชันซ้ำข้ามไฟล์ทำให้ทั้งโปรเจกต์พัง
+      # เพราะ Apps Script รวมทุกไฟล์เป็นขอบเขตเดียว ต้องจับให้ได้ก่อนขึ้น
+      - run: node tools/audit.js .
+      # ตรวจแบบรันจริง — โหลดทุกไฟล์เข้า VM แล้วยิงผ่าน route() ตัวจริง
+      - run: node test/server.test.js
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: ตรวจว่าใส่ secrets ครบหรือยัง
+        id: check
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+        run: |
+          if [ -n "$CLASPRC_JSON" ] && [ -n "$GAS_SCRIPT_ID" ] && [ -n "$GAS_DEPLOYMENT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::ข้ามขั้น deploy — ยังไม่ได้ใส่ CLASPRC_JSON, GAS_SCRIPT_ID, GAS_DEPLOYMENT_ID (ดูวิธีใน README หัวข้อ Deploy อัตโนมัติ)"
+          fi
+
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@v4
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: เขียนไฟล์ credentials ให้ clasp
+        if: steps.check.outputs.ready == 'true'
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          # clasp แต่ละรุ่นเก็บ token คนละรูปแบบ (2.x ใช้ "token", 3.x ใช้ "tokens.default")
+          # อ่านให้ได้ทุกแบบแล้วเขียนออกเป็นรูปแบบของ 2.4.2 ที่ขั้นถัดไปใช้
+          node -e '
+            const src = JSON.parse(process.env.CLASPRC_JSON);
+            const find = (o, keys) => {
+              if (!o || typeof o !== "object") return "";
+              for (const k of keys) if (typeof o[k] === "string" && o[k]) return o[k];
+              for (const v of Object.values(o)) { const r = find(v, keys); if (r) return r; }
+              return "";
+            };
+            const rt  = find(src, ["refresh_token", "refreshToken"]);
+            const id  = find(src, ["client_id", "clientId"]);
+            const sec = find(src, ["client_secret", "clientSecret"]);
+            if (!rt || !id || !sec) {
+              console.error("CLASPRC_JSON ขาด:", [!rt && "refresh_token", !id && "client_id", !sec && "client_secret"].filter(Boolean).join(", "));
+              process.exit(1);
+            }
+            const out = {
+              token: { access_token: "", refresh_token: rt, scope: find(src, ["scope"]), token_type: "Bearer", expiry_date: 0 },
+              oauth2ClientSettings: { clientId: id, clientSecret: sec, redirectUri: "http://localhost" },
+              isLocalCreds: false,
+            };
+            require("fs").writeFileSync(require("os").homedir() + "/.clasprc.json", JSON.stringify(out));
+          '
+
+      # appsscript.json คือตัวกำหนดว่าเว็บแอปให้ใครเข้าถึงได้และรันในสิทธิ์ของใคร
+      # ถ้า repo เก็บไฟล์นี้ไว้เอง วันหนึ่งที่ไปแก้ค่าในคอนโซล แล้ว push ทับ
+      # ค่าจะย้อนกลับเงียบ ๆ แล้วผู้ปกครองจะเข้าเว็บไม่ได้โดยไม่มีใครรู้สาเหตุ
+      # จึงดึงของจริงลงมาก่อน push ทุกครั้ง — การตั้งค่า deployment อยู่ที่คอนโซลที่เดียว
+      - name: ดึง manifest ตัวจริงจาก Apps Script
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+        run: |
+          mkdir -p /tmp/live
+          printf '{"scriptId":"%s","rootDir":"/tmp/live"}' "$GAS_SCRIPT_ID" > .clasp.json
+          npx --yes @google/clasp@2.4.2 pull
+          if [ ! -s /tmp/live/appsscript.json ]; then
+            echo "::error::ดึง appsscript.json จากโปรเจ็กต์ไม่ได้ — หยุดไว้ก่อน ดีกว่า push ทับด้วยค่าที่เดาเอง"
+            exit 1
+          fi
+          cp /tmp/live/appsscript.json apps-script/appsscript.json
+          echo "manifest ที่จะใช้:"; cat apps-script/appsscript.json
+          printf '{"scriptId":"%s","rootDir":"apps-script"}' "$GAS_SCRIPT_ID" > .clasp.json
+
+      - name: push โค้ดขึ้น Apps Script
+        if: steps.check.outputs.ready == 'true'
+        run: npx --yes @google/clasp@2.4.2 push --force
+
+      - name: อัปเดต deployment เดิม (URL ไม่เปลี่ยน)
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+        run: npx --yes @google/clasp@2.4.2 deploy --deploymentId "$GAS_DEPLOYMENT_ID" --description "${GITHUB_SHA::7}"

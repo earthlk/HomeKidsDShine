@@ -1,0 +1,473 @@
+// ============================================================
+// Homey Kids D Shine — test/server.test.js
+// ชุดทดสอบหลังบ้าน รันก่อน deploy ขึ้น Apps Script ทุกครั้ง
+// ============================================================
+//
+//   node test/server.test.js
+//
+// ทุกเทสเรียกผ่าน route() ตัวจริง ไม่ลัดไปเรียก handler ตรง ๆ
+// การตรวจ token และสิทธิ์ตาม role จึงถูกทดสอบไปด้วยทุกครั้ง
+//
+// เทสที่อยู่ในนี้เลือกจากของที่เคยพังจริง ไม่ได้ไล่เขียนให้ครบทุกฟังก์ชัน
+//   · ชื่อซ้ำข้ามไฟล์ → ทั้งโปรเจกต์พัง (Apps Script รวมทุกไฟล์เป็นขอบเขตเดียว)
+//   · เรียกฟังก์ชันที่ยังไม่ได้เขียน → พังตอนกดบันทึกเท่านั้น หน้าอื่นดูปกติ
+//   · ตัวเลขหน้าแรกไม่ตรงกับหน้าปลายทาง → ไม่มี error ให้เห็น แต่ผิด
+//   · ลืมกรองข้อมูลตาม role → ผู้ปกครองเห็นเด็กบ้านอื่น
+// ============================================================
+
+const assert = require('assert');
+const { boot } = require('./gasmock');
+
+let pass = 0;
+const fails = [];
+
+function test(name, fn) {
+  try {
+    fn();
+    pass++;
+  } catch (e) {
+    fails.push({ name, e });
+  }
+}
+
+const admin   = g => g.login('admin@homeykids.com');
+const trainer = g => g.login('nan@example.com');     // ครูแนน = T1
+const parent  = g => g.login('mali@example.com');    // แม่มะลิ = P1 (C1, C5)
+
+// ── โหลดโค้ดได้ ─────────────────────────────────────────────
+
+test('โหลดไฟล์ .gs ทั้งหมดเข้าขอบเขตเดียวได้ ไม่มีชื่อซ้ำ', () => {
+  const g = boot();
+  assert.ok(g.api.route, 'ไม่พบ route()');
+  assert.ok(Object.keys(g.api.SCHEMA).length >= 10, 'SCHEMA น้อยผิดปกติ');
+});
+
+test('โหลด Setup.gs รวมด้วยได้ ไม่ชนกับไฟล์อื่น', () => {
+  const g = boot({ withSetup: true, seed: false });
+  assert.strictEqual(typeof g.api.setupWizard, 'function');
+  assert.strictEqual(typeof g.api.repairSheets, 'function');
+});
+
+test('รายชื่อไฟล์ใน checkFiles() ครบตามที่มีจริงในโฟลเดอร์', () => {
+  // checkFiles() คือเครื่องมือที่ใช้ตรวจว่าวางไฟล์ครบไหมหลัง deploy
+  // ถ้าเพิ่มไฟล์ .gs ใหม่แล้วลืมใส่ชื่อลงในนั้น มันจะบอกว่า "ครบ" ทั้งที่ขาด
+  // เครื่องมือตรวจที่ตรวจไม่เจออะไรเลยอันตรายกว่าไม่มีเครื่องมือ
+  const fs = require('fs');
+  const path = require('path');
+  const dir = path.join(__dirname, '..', 'apps-script');
+  const src = fs.readFileSync(path.join(dir, 'Setup.gs'), 'utf8');
+  const listed = (src.match(/'([A-Za-z]+\.gs)':/g) || [])
+    .map(s => s.replace(/['":]/g, ''));
+  const onDisk = fs.readdirSync(dir).filter(f => f.endsWith('.gs'))
+    // Config.gs มีแต่ const ไม่มีฟังก์ชันให้ตรวจ · Setup.gs คือตัวที่ตรวจเอง
+    .filter(f => f !== 'Config.gs' && f !== 'Setup.gs');
+  const missing = onDisk.filter(f => listed.indexOf(f) < 0);
+  assert.strictEqual(missing.length, 0,
+    'ไฟล์เหล่านี้ยังไม่ได้ใส่ในรายชื่อของ checkFiles(): ' + missing.join(', '));
+});
+
+// ── เข้าสู่ระบบ ─────────────────────────────────────────────
+
+test('ล็อกอินด้วยรหัสถูกได้ token กลับมา', () => {
+  const g = boot();
+  const r = g.api.route({ action: 'login', email: 'admin@homeykids.com',
+    password: 'Admin@1234' });
+  assert.ok(r.ok, r.message);
+  assert.ok(r.data.token, 'ไม่มี token');
+  assert.strictEqual(r.data.role, 'admin');
+});
+
+test('รหัสผิดเข้าไม่ได้', () => {
+  const g = boot();
+  const r = g.api.route({ action: 'login', email: 'admin@homeykids.com',
+    password: 'wrong' });
+  assert.strictEqual(r.ok, false);
+});
+
+test('ไม่มี token เรียก action ที่ต้องล็อกอินไม่ได้', () => {
+  const g = boot();
+  const r = g.call('getPeople', {}, null);
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.code, 'UNAUTHORIZED');
+});
+
+test('บัญชีที่ยังไม่ได้ตั้งรหัสล็อกอินไม่ได้', () => {
+  const g = boot();
+  const r = g.api.route({ action: 'login', email: 'new@example.com', password: '' });
+  assert.strictEqual(r.ok, false);
+});
+
+// ── ทุกเส้นทางเรียกได้จริง ──────────────────────────────────
+// เทสนี้จับ "เรียกฟังก์ชันที่ยังไม่ได้เขียน" ซึ่งเป็นบั๊กที่หาเจอยากที่สุด
+// เพราะไม่พังตอนโหลด พังตอนมีคนกดเท่านั้น
+
+test('ทุก action ที่อ่านข้อมูลตอบ ok ให้ผู้ดูแลระบบ', () => {
+  const g = boot();
+  const t = admin(g);
+  const readers = Object.keys(g.api.ROUTES)
+    .filter(a => /^get/.test(a) && a !== 'getPayQR' && a !== 'getPayoutDetail' &&
+                 a !== 'getMyCourseDetail');
+  const bad = [];
+  readers.forEach(a => {
+    const r = g.call(a, {}, t);
+    if (!r.ok) bad.push(a + ' → ' + r.message);
+  });
+  assert.strictEqual(bad.length, 0, 'เรียกไม่ผ่าน:\n  ' + bad.join('\n  '));
+});
+
+test('ทุก action ในตารางมีฟังก์ชันรองรับจริง', () => {
+  const g = boot();
+  const missing = Object.keys(g.api.ROUTES)
+    .filter(a => typeof g.api.ROUTES[a].fn !== 'function');
+  assert.strictEqual(missing.length, 0, 'ไม่มี fn: ' + missing.join(', '));
+});
+
+// ── สิทธิ์ตาม role ──────────────────────────────────────────
+
+test('ผู้ปกครองเรียก action ของผู้ดูแลระบบไม่ได้', () => {
+  const g = boot();
+  const t = parent(g);
+  ['getUsers', 'saveUser', 'getFinanceBoard', 'saveCourse'].forEach(a => {
+    const r = g.call(a, {}, t);
+    assert.strictEqual(r.ok, false, a + ' ไม่ควรเรียกได้');
+    assert.strictEqual(r.code, 'FORBIDDEN', a + ' ควรตอบ FORBIDDEN ไม่ใช่ ' + r.code);
+  });
+});
+
+test('ผู้ฝึกสอนเรียก action การเงินของศูนย์ไม่ได้', () => {
+  const g = boot();
+  const t = trainer(g);
+  // getFinanceBoard เรียกได้ แต่เห็นเฉพาะค่าสอนของตัวเอง (เทสถัดไป)
+  ['getIncomeBoard', 'recordPayment', 'getLedger', 'getUsers', 'getSettings'].forEach(a => {
+    const r = g.call(a, {}, t);
+    assert.strictEqual(r.ok, false, a + ' ไม่ควรเรียกได้');
+  });
+});
+
+test('ผู้ฝึกสอนเห็นค่าสอนเฉพาะของตัวเอง', () => {
+  const g = boot();
+  const f = g.call('getFinanceBoard', {}, trainer(g));
+  assert.ok(f.ok, f.message);
+  assert.strictEqual(f.data.isTrainer, true);
+  const others = (f.data.classes || []).filter(c => String(c.trainerId) !== 'T1');
+  assert.strictEqual(others.length, 0,
+    'ครูแนนเห็นคาบของผู้สอนคนอื่น: ' + others.map(c => c.trainerId).join(','));
+});
+
+test('ผู้ปกครองเห็นเฉพาะลูกตัวเอง', () => {
+  const g = boot();
+  const t = parent(g);
+  const r = g.call('getPeople', {}, t);
+  assert.ok(r.ok, r.message);
+  const ids = (r.data.children || []).map(c => c.id).sort();
+  assert.deepStrictEqual(ids, ['C1', 'C5'],
+    'แม่มะลิควรเห็นแค่ C1 กับ C5 แต่เห็น ' + ids.join(','));
+});
+
+test('ผู้ปกครองเห็นเฉพาะยอดเงินของลูกตัวเอง', () => {
+  const g = boot();
+  const t = parent(g);
+  const r = g.call('getIncomeBoard', {}, t);
+  assert.ok(r.ok, r.message);
+  assert.strictEqual(r.data.isParent, true);
+  const kids = new Set(r.data.rows.map(x => x.childId));
+  [...kids].forEach(k => assert.ok(['C1', 'C5'].includes(k), 'หลุดมา ' + k));
+});
+
+test('ข้อมูลบัญชีธนาคารของผู้สอนไม่หลุดไปถึงผู้ปกครอง', () => {
+  const g = boot();
+  const body = JSON.stringify(g.call('getDashboard', {}, parent(g)));
+  assert.ok(!body.includes('0123456789'), 'เลขบัญชีผู้สอนหลุดไปหน้าผู้ปกครอง');
+  assert.ok(!body.includes('4567890123'), 'เลขบัญชีผู้สอนหลุดไปหน้าผู้ปกครอง');
+});
+
+// ── ตัวเลขหน้าแรกต้องตรงกับหน้าปลายทาง ──────────────────────
+// กดงานค้างจากหน้าแรกแล้วไปเจอคนละจำนวนคือบั๊กที่ไม่มี error ให้เห็น
+// ผู้ใช้จะไม่เชื่อตัวเลขทั้งหน้าอีกเลย
+
+const jobOf = (d, id) => d.jobs.find(j => j.id === id);
+
+test('งานค้าง "ยังไม่ได้เช็กชื่อ" ตรงกับหน้าเช็กชื่อ', () => {
+  const g = boot();
+  const t = admin(g);
+  const d = g.call('getDashboard', {}, t).data;
+  const a = g.call('getAttendanceBoard', {}, t).data;
+  assert.strictEqual(jobOf(d, 'attend-unchecked').n,
+    a.unchecked.length + a.todayRows.length);
+});
+
+test('งานค้าง "รอตัดสิน" ตรงกับหน้าเช็กชื่อ', () => {
+  const g = boot();
+  const t = admin(g);
+  const d = g.call('getDashboard', {}, t).data;
+  const a = g.call('getAttendanceBoard', {}, t).data;
+  assert.strictEqual(jobOf(d, 'attend-pending').n, a.pending.length);
+});
+
+test('งานค้าง "ยังไม่ตั้งราคา" ตรงกับแท็บในหน้ารับเงิน', () => {
+  const g = boot();
+  const t = admin(g);
+  const d = g.call('getDashboard', {}, t).data;
+  const inc = g.call('getIncomeBoard', {}, t).data;
+  assert.strictEqual(jobOf(d, 'noprice').n,
+    inc.rows.filter(r => r.status === 'noprice').length);
+});
+
+test('งานค้าง "เก็บเงินไม่ครบ" ตรงกับแท็บค้างชำระ (รวมรายการที่ยังไม่ตั้งราคา)', () => {
+  const g = boot();
+  const t = admin(g);
+  const d = g.call('getDashboard', {}, t).data;
+  const inc = g.call('getIncomeBoard', {}, t).data;
+  // แท็บ due ในหน้ารับเงินคัดด้วย status !== 'paid'
+  assert.strictEqual(jobOf(d, 'due').n,
+    inc.rows.filter(r => r.status !== 'paid').length);
+});
+
+test('งานค้าง "ยังไม่บันทึกกิจกรรม" ตรงกับหน้าบันทึกกิจกรรม', () => {
+  const g = boot();
+  const t = admin(g);
+  const d = g.call('getDashboard', {}, t).data;
+  const act = g.call('getActivityBoard', {}, t).data;
+  // หน้าบันทึกกิจกรรมรวมคาบกลุ่มเป็นบรรทัดเดียว (Activity.groupRows ใน js/activity.js)
+  // ตัวเลขหน้าแรกต้องนับแบบเดียวกัน ไม่ใช่นับรายคน
+  const seen = new Set();
+  act.rows.filter(r => !r.logged).forEach(r =>
+    seen.add([r.date, r.startTime, r.endTime, r.courseName, r.trainerId].join('|')));
+  assert.strictEqual(jobOf(d, 'activity').n, seen.size);
+});
+
+test('งานค้าง "ยังไม่กำหนดผู้สอน" ตรงกับหน้าคอร์ส', () => {
+  const g = boot();
+  const t = admin(g);
+  const d = g.call('getDashboard', {}, t).data;
+  const cb = g.call('getCourseBoard', {}, t).data;
+  assert.strictEqual(jobOf(d, 'notrainer').n,
+    cb.enrollments.filter(e => !e.trainerId && e.state !== 'closed').length);
+});
+
+test('งานค้างที่เป็นศูนย์ไม่ขึ้นบนหน้าแรก', () => {
+  const g = boot();
+  const d = g.call('getDashboard', {}, admin(g)).data;
+  const zero = d.jobs.filter(j => !j.n);
+  assert.strictEqual(zero.length, 0, 'มีงานค้างเลข 0 โผล่: ' +
+    zero.map(j => j.id).join(', '));
+});
+
+test('งานค้างทุกชิ้นชี้ไปหน้าที่มีอยู่จริง', () => {
+  const g = boot();
+  const d = g.call('getDashboard', {}, admin(g)).data;
+  const pages = ['attendance', 'activity', 'income', 'payouts', 'courses', 'people',
+    'users', 'calendar', 'trainers'];
+  d.jobs.forEach(j => assert.ok(pages.includes(j.page),
+    j.id + ' ชี้ไปหน้า ' + j.page + ' ซึ่งไม่มีอยู่'));
+});
+
+// ── คาบของวันนี้ ────────────────────────────────────────────
+
+test('คาบของวันนี้ขึ้นทั้งบนหน้าแรกและหน้าเช็กชื่อ', () => {
+  const g = boot();
+  const t = admin(g);
+  const d = g.call('getDashboard', {}, t).data;
+  const a = g.call('getAttendanceBoard', {}, t).data;
+  assert.ok(d.classes.length > 0, 'หน้าแรกไม่เห็นคาบวันนี้');
+  assert.ok(a.todayRows.length > 0, 'หน้าเช็กชื่อไม่เห็นคาบวันนี้');
+  // หน้าแรกนับเป็นคาบ (กลุ่ม) หน้าเช็กชื่อนับเป็นคน จำนวนจึงไม่เท่ากันได้
+  // แต่จำนวนเด็กรวมของหน้าแรกต้องเท่ากับจำนวนแถวของหน้าเช็กชื่อ
+  const kids = d.classes.reduce((n, c) => n + c.kids.length, 0);
+  assert.strictEqual(kids, a.todayRows.length);
+});
+
+test('เช็กชื่อล่วงหน้าไม่ได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const future = g.api.readAll('Sessions')
+    .find(s => String(s.date) > g.api.todayTH() && s.status === 'scheduled');
+  const r = g.call('markAttendance', { id: future.id, attendance: 'present' }, t);
+  assert.strictEqual(r.ok, false);
+});
+
+// ── บันทึกข้อมูลแล้วไม่พัง ──────────────────────────────────
+// เคสนี้เคยพังจริง: saveUser เรียก linkProfile() ที่ยังไม่ได้เขียน
+// หน้าอื่นดูปกติหมด พังเฉพาะตอนกดบันทึก
+
+test('บันทึกผู้ใช้ใหม่ได้ แล้วเห็นในรายชื่อ', () => {
+  const g = boot();
+  const t = admin(g);
+  const r = g.call('saveUser',
+    { name: 'ครูใหม่', email: 'newtrainer@example.com', role: 'trainer' }, t);
+  assert.ok(r.ok, r.message);
+  const list = g.call('getUsers', {}, t).data;
+  const rows = list.users || list.rows || list;
+  assert.ok(JSON.stringify(rows).includes('newtrainer@example.com'),
+    'บันทึกแล้วแต่ไม่เห็นในรายชื่อ');
+});
+
+test('แก้ชื่อผู้ใช้เดิมได้ ไม่ติดว่าอีเมลซ้ำกับตัวเอง', () => {
+  const g = boot();
+  const t = admin(g);
+  const r = g.call('saveUser',
+    { id: 'U2', name: 'ครูแนน (แก้แล้ว)', email: 'nan@example.com', role: 'trainer' }, t);
+  assert.ok(r.ok, r.message);
+});
+
+test('อีเมลซ้ำกับคนอื่นบันทึกไม่ได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const r = g.call('saveUser',
+    { id: 'U2', name: 'ครูแนน', email: 'admin@homeykids.com', role: 'trainer' }, t);
+  assert.strictEqual(r.ok, false);
+});
+
+test('แก้ข้อมูลส่วนตัวตัวเองได้ แต่เปลี่ยน role ตัวเองไม่ได้', () => {
+  const g = boot();
+  const t = parent(g);
+  const r = g.call('updateMe', { name: 'ชื่อใหม่', phone: '0999999999',
+    role: 'admin', active: 'FALSE', email: 'hack@example.com' }, t);
+  assert.ok(r.ok, r.message);
+  const me = g.call('getMe', {}, t).data;
+  assert.strictEqual(me.name, 'ชื่อใหม่');
+  assert.strictEqual(me.role, 'parent', 'ยกระดับสิทธิ์ตัวเองได้ — ช่องโหว่');
+  assert.notStrictEqual(me.email, 'hack@example.com', 'เปลี่ยนอีเมลตัวเองได้');
+});
+
+test('ลบผู้ดูแลระบบคนสุดท้ายไม่ได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const r = g.call('toggleUser', { id: 'U1', active: false }, t);
+  assert.strictEqual(r.ok, false, 'ปิดผู้ดูแลระบบคนสุดท้ายได้ — จะไม่มีใครเข้าระบบได้อีก');
+});
+
+test('บันทึกผู้ปกครองและเด็กได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const p = g.call('saveParent', { name: 'ผู้ปกครองใหม่', phone: '0811111111' }, t);
+  assert.ok(p.ok, p.message);
+  const pid = p.data.id || (p.data.parent && p.data.parent.id);
+  const c = g.call('saveChild',
+    { parentId: pid, name: 'เด็กใหม่', nickname: 'น้องใหม่', dob: '2020-05-05' }, t);
+  assert.ok(c.ok, c.message);
+});
+
+// ── เช็กชื่อ → ตัดสินคาบ ────────────────────────────────────
+
+test('เช็กว่าขาดแล้วเข้าคิวรอตัดสิน ตัดสินแล้วคิวลดลง', () => {
+  const g = boot();
+  const t = admin(g);
+  const before = g.call('getAttendanceBoard', {}, t).data.pending.length;
+
+  const row = g.call('getAttendanceBoard', {}, t).data.todayRows[0];
+  const m = g.call('markAttendance', { id: row.id, attendance: 'absent' }, t);
+  assert.ok(m.ok, m.message);
+
+  const mid = g.call('getAttendanceBoard', {}, t).data.pending;
+  assert.strictEqual(mid.length, before + 1, 'ขาดแล้วไม่เข้าคิวรอตัดสิน');
+
+  const d = g.call('decideMakeup', { id: row.id, decision: 'credited' }, t);
+  assert.ok(d.ok, d.message);
+  assert.strictEqual(g.call('getAttendanceBoard', {}, t).data.pending.length, before,
+    'ตัดสินแล้วคิวไม่ลด');
+});
+
+test('เปลี่ยนจากขาดเป็นมา ล้างผลตัดสินเดิมทิ้ง', () => {
+  const g = boot();
+  const t = admin(g);
+  const row = g.call('getAttendanceBoard', {}, t).data.todayRows[0];
+  g.call('markAttendance', { id: row.id, attendance: 'absent' }, t);
+  g.call('decideMakeup', { id: row.id, decision: 'credited' }, t);
+  g.call('markAttendance', { id: row.id, attendance: 'present' }, t);
+  const s = g.api.readAll('Sessions').find(x => String(x.id) === String(row.id));
+  assert.ok(!s.makeupStatus, 'ผลตัดสินเดิมยังค้างอยู่ทั้งที่เด็กมาเรียน');
+});
+
+test('ผู้ฝึกสอนเช็กชื่อคาบของคนอื่นไม่ได้', () => {
+  const g = boot();
+  const t = trainer(g);                              // ครูแนน = T1
+  const other = g.api.readAll('Sessions').find(s =>
+    String(s.trainerId) === 'T2' && String(s.date) <= g.api.todayTH());
+  const r = g.call('markAttendance', { id: other.id, attendance: 'present' }, t);
+  assert.strictEqual(r.ok, false, 'ครูเช็กชื่อคาบของครูคนอื่นได้');
+});
+
+// ── การเงิน ─────────────────────────────────────────────────
+
+test('รับเงินแล้วยอดค้างลดลงเท่ากับที่รับมา', () => {
+  const g = boot();
+  const t = admin(g);
+  const before = g.call('getIncomeBoard', {}, t).data.rows.find(r => r.due > 0);
+  const r = g.call('recordPayment',
+    { enrollmentId: before.id, amount: 100, method: 'cash' }, t);
+  assert.ok(r.ok, r.message);
+  const after = g.call('getIncomeBoard', {}, t).data.rows.find(x => x.id === before.id);
+  assert.strictEqual(after.due, before.due - 100);
+  assert.strictEqual(after.paid, before.paid + 100);
+});
+
+test('รายการที่ยังไม่ตั้งราคารับเงินไม่ได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const np = g.call('getIncomeBoard', {}, t).data.rows.find(r => r.status === 'noprice');
+  const r = g.call('recordPayment', { enrollmentId: np.id, amount: 100, method: 'cash' }, t);
+  assert.strictEqual(r.ok, false, 'เก็บเงินรายการที่ยังไม่ตั้งราคาได้');
+});
+
+test('จ่ายครบแล้วสถานะเป็น paid และหลุดจากแท็บค้างชำระ', () => {
+  const g = boot();
+  const t = admin(g);
+  const row = g.call('getIncomeBoard', {}, t).data.rows.find(r => r.due > 0);
+  g.call('recordPayment', { enrollmentId: row.id, amount: row.due, method: 'cash' }, t);
+  const after = g.call('getIncomeBoard', {}, t).data.rows.find(x => x.id === row.id);
+  assert.strictEqual(after.status, 'paid');
+  assert.strictEqual(after.due, 0);
+});
+
+test('สมุดบัญชีบันทึกทั้งเงินเข้าและเงินออก', () => {
+  const g = boot();
+  const t = admin(g);
+  const r = g.call('getLedger', {}, t);
+  assert.ok(r.ok, r.message);
+  assert.ok(Array.isArray(r.data.inRows), 'ไม่มีรายการเงินเข้า');
+  assert.ok(Array.isArray(r.data.outRows), 'ไม่มีรายการเงินออก');
+  assert.ok(Array.isArray(r.data.months), 'ไม่มียอดรวมรายเดือน');
+  assert.strictEqual(r.data.net, r.data.income.total - r.data.expense.total,
+    'ยอดสุทธิไม่ตรงกับเงินเข้าลบเงินออก');
+  // ยอดรวมรายเดือนต้องบวกกลับมาได้เท่ายอดรวมทั้งช่วง
+  const sum = r.data.months.reduce((n, m) => n + m.income, 0);
+  assert.strictEqual(sum, r.data.income.total, 'ยอดรายเดือนรวมแล้วไม่เท่ายอดทั้งช่วง');
+});
+
+// ── ผู้สอนประจำการลงทะเบียน (Phase 8) ───────────────────────
+
+test('กำหนดผู้สอนให้การลงทะเบียนแล้วคาบในอนาคตย้ายตาม', () => {
+  const g = boot();
+  const t = admin(g);
+  const e = g.call('getCourseBoard', {}, t).data.enrollments
+    .find(x => !x.trainerId && x.state !== 'closed');
+  assert.ok(e, 'ไม่มีการลงทะเบียนที่ยังไม่มีผู้สอนไว้ทดสอบ');
+  const r = g.call('setEnrollmentTrainer',
+    { enrollmentIds: [e.id], trainerId: 'T1', moveFuture: true }, t);
+  assert.ok(r.ok, r.message);
+  const after = g.call('getCourseBoard', {}, t).data.enrollments
+    .find(x => x.id === e.id);
+  assert.strictEqual(String(after.trainerId), 'T1');
+});
+
+test('ย้ายผู้สอนแล้วคาบที่ชนเวลาถูกข้าม ไม่เงียบ', () => {
+  const g = boot();
+  const t = admin(g);
+  const r = g.call('setEnrollmentTrainer',
+    { enrollmentIds: ['E4'], trainerId: 'T1', moveFuture: true }, t);
+  assert.ok(r.ok, r.message);
+  assert.ok(Array.isArray(r.data.skipped), 'ไม่ได้รายงานคาบที่ข้าม');
+});
+
+// ── สรุปผล ──────────────────────────────────────────────────
+
+if (fails.length) {
+  console.error('\n✗ ไม่ผ่าน ' + fails.length + ' · ผ่าน ' + pass + '\n');
+  fails.forEach(f => {
+    console.error('  ✗ ' + f.name);
+    console.error('    ' + String(f.e.message).split('\n').join('\n    ') + '\n');
+  });
+  process.exit(1);
+}
+console.log('✓ ผ่านทั้งหมด ' + pass + ' เทส');

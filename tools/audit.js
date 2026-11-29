@@ -236,3 +236,7 @@ schemaKeys.filter(n => !sheetNames.includes(n))
 console.log(`  ✓ ${sheetNames.length} ชีต / ${schemaKeys.length} schema`);
 
 console.log(`\n════════════════════════════\nร้ายแรง ${fail} · ควรดู ${warn}\n════════════════════════════`);
+
+// ออกด้วยรหัสไม่เป็นศูนย์เมื่อเจอของร้ายแรง เพื่อให้ GitHub Actions หยุด deploy ให้เอง
+// "ควรดู" ไม่หยุด เพราะบางข้อเป็นเรื่องที่ตั้งใจให้เป็นแบบนั้น
+if (fail) process.exit(1);

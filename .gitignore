@@ -1,0 +1,11 @@
+node_modules/
+
+# clasp สร้างสองไฟล์นี้เอง และมี credentials อยู่ข้างใน ห้ามขึ้น repo เด็ดขาด
+.clasp.json
+.clasprc.json
+
+# manifest ของจริงถูกดึงลงมาตอน deploy ไม่ได้เก็บไว้ใน repo
+# การตั้งค่าเว็บแอป (ใครเข้าถึงได้ · รันในสิทธิ์ของใคร) อยู่ที่คอนโซล Apps Script ที่เดียว
+apps-script/appsscript.json
+
+*.zip

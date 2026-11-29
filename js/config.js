@@ -16,3 +16,11 @@ const CONFIG = {
   // คีย์เก็บข้อมูลใน sessionStorage
   STORE_KEY: 'hk.session',
 };
+
+// เปิดจาก localhost = กำลังทดสอบด้วย test/serve.js
+// ให้ยิง API กลับมาที่เครื่องตัวเอง จะได้ไม่ไปแตะข้อมูลจริงโดยไม่ตั้งใจ
+// ของขึ้นเว็บจริงไม่ได้เข้าเงื่อนไขนี้ จึงไม่กระทบอะไร
+if (['localhost', '127.0.0.1'].indexOf(location.hostname) >= 0) {
+  CONFIG.GAS_URL  = location.origin + '/';
+  CONFIG.SITE_URL = location.origin + '/';
+}
