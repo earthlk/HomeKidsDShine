@@ -112,8 +112,19 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: npx --yes @google/clasp@2.4.2 push --force
 
+      # ตรวจรหัสก่อนสั่ง deploy เพราะ clasp จะสร้างเวอร์ชันใหม่ก่อนเสมอ
+      # แล้วค่อยพบว่ารหัสผิด — ยิงผิดสิบครั้งก็ได้เวอร์ชันขยะสิบอัน
+      # และข้อความ "Invalid deployment ID" ไม่บอกว่ารหัสที่ถูกคืออะไร
       - name: อัปเดต deployment เดิม (URL ไม่เปลี่ยน)
         if: steps.check.outputs.ready == 'true'
         env:
           GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
-        run: npx --yes @google/clasp@2.4.2 deploy --deploymentId "$GAS_DEPLOYMENT_ID" --description "${GITHUB_SHA::7}"
+        run: |
+          id="$(printf '%s' "$GAS_DEPLOYMENT_ID" | tr -d '[:space:]')"
+          npx --yes @google/clasp@2.4.2 deployments | tee /tmp/deps.txt
+          if ! grep -qF -- "$id" /tmp/deps.txt; then
+            echo "::error::GAS_DEPLOYMENT_ID ไม่ตรงกับ deployment ไหนเลย — ดูรายการข้างบนแล้วแก้ค่าใน Settings › Secrets"
+            echo "::error::เลือกตัวที่เป็นเว็บแอปที่ใช้งานอยู่ ไม่ใช่ของ 'การนำการทดสอบไปใช้งาน'"
+            exit 1
+          fi
+          npx --yes @google/clasp@2.4.2 deploy --deploymentId "$id" --description "${GITHUB_SHA::7}"
