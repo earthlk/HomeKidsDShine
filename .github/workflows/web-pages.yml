@@ -1,0 +1,46 @@
+# ติดรหัสเวอร์ชันท้ายชื่อไฟล์ css/js ใน index.html หลัง push ขึ้น main
+#
+# GitHub Pages ของ repo นี้ตั้งเป็นแบบ deploy-from-branch อยู่แล้ว
+# push ขึ้น main แล้วหน้าเว็บขึ้นเอง workflow นี้จึงไม่ได้ deploy อะไร
+# ทำอย่างเดียวคือกันเบราว์เซอร์ใช้ไฟล์เก่าที่ค้างอยู่
+#
+# เขียนกลับเข้า repo ด้วยข้อความ [skip ci] เพื่อไม่ให้วนกลับมาเรียกตัวเอง
+name: Stamp web assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'js/**'
+      - 'css/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stamp-web
+  cancel-in-progress: false
+
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: node tools/stamp.js "${GITHUB_SHA::7}"
+
+      - name: เขียนกลับถ้ามีอะไรเปลี่ยน
+        run: |
+          if git diff --quiet -- index.html; then
+            echo "::notice::index.html เหมือนเดิม ไม่ต้องเขียนกลับ"
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "ติดรหัสเวอร์ชัน ${GITHUB_SHA::7} ให้ไฟล์หน้าเว็บ [skip ci]"
+          git push
