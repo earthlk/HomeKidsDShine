@@ -34,6 +34,11 @@ jobs:
 
       - run: node tools/stamp.js "${GITHUB_SHA::7}"
 
+      # ตรวจหลังติดรหัส ก่อนเขียนกลับ
+      # เพราะคอมมิตที่เขียนกลับมี [skip ci] จึงไม่มี workflow ไหนมาตรวจให้อีก
+      # ถ้าไม่ตรวจตรงนี้ ของที่ติดรหัสแล้วพังจะขึ้น main ไปเงียบ ๆ
+      - run: node tools/audit.js .
+
       - name: เขียนกลับถ้ามีอะไรเปลี่ยน
         run: |
           if git diff --quiet -- index.html; then

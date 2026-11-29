@@ -80,7 +80,8 @@ unused.length ? note('ไม่มีใครเรียก: ' + unused.join('
 // ── 6. index.html กับไฟล์ js จริง ──────────────────────────
 head('6. script tag ใน index.html ตรงกับไฟล์ js จริง');
 const html = read(ROOT, 'index.html');
-const tags = [...html.matchAll(/src="js\/([\w.-]+\.js)"/g)].map(m => m[1]);
+// ยอมให้มี ?v=... ต่อท้าย เพราะ workflow ติดรหัสเวอร์ชันให้กันเบราว์เซอร์ใช้ของเก่า
+const tags = [...html.matchAll(/src="js\/([\w.-]+\.js)(?:\?[^"]*)?"/g)].map(m => m[1]);
 tags.filter(t => !jsFiles.includes(t)).forEach(t => bad(`index.html โหลด js/${t} ที่ไม่มีไฟล์`));
 jsFiles.filter(f => !tags.includes(f)).forEach(f => bad(`js/${f} มีไฟล์แต่ไม่ถูกโหลดใน index.html`));
 console.log(`  ✓ ${tags.length} script tag`);
