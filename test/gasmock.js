@@ -128,9 +128,7 @@ function boot(opts) {
     },
     PropertiesService: {
       getScriptProperties: () => {
-        // ของจริงเก็บ id ชีตไว้ใน Script Properties ไม่ได้อยู่ในโค้ด
-        // ตั้งค่าให้เหมือนกันตรงนี้ ค่าเป็นอะไรก็ได้เพราะ openById ถูกแทนไว้แล้ว
-        if (!ctx.__props) ctx.__props = { SPREADSHEET_ID: 'sheet-in-memory' };
+        if (!ctx.__props) ctx.__props = {};
         const m = ctx.__props;
         return {
           getProperty: k => (k in m ? m[k] : null),
@@ -154,6 +152,10 @@ function boot(opts) {
       getEffectiveUser: () => ({ getEmail: () => process.env.GAS_USER || 'owner@gmail.com' }),
     },
   };
+  // ของจริงเก็บ id ชีตไว้ใน Script Properties ไม่ได้อยู่ในโค้ด
+  // ตั้งไว้ตั้งแต่ต้นให้เหมือนกัน ค่าเป็นอะไรก็ได้เพราะ openById ถูกแทนไว้แล้ว
+  // และ session ก็อยู่ในก้อนเดียวกันนี้ ชุดทดสอบจึงอ่านได้จาก ctx.__props
+  ctx.__props = { SPREADSHEET_ID: 'sheet-in-memory' };
   ctx.global = ctx;
   vm.createContext(ctx);
 

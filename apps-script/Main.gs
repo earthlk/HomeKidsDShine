@@ -174,8 +174,14 @@ const ROUTES = {
 };
 
 // ห่อ logout ให้รับ session แทน token
+//
+// เดิมฟังก์ชันนี้เขียน audit แล้วตอบ success เฉย ๆ ไม่ได้เรียก logout()
+// ที่ลบ session จริง กดออกจากระบบแล้ว token เดิมยังใช้ได้อีก 12 ชั่วโมง
+// และค้างอยู่ใน ScriptProperties ตลอดไป
+// เครื่องที่ยืมเขามาใช้แล้วกดออกจากระบบ จึงยังเข้าถึงข้อมูลเด็กได้อยู่
 function logout_(sess) {
   audit(sess.userId, 'LOGOUT', 'user', sess.userId);
+  logout(sess.token);
   return { success: true };
 }
 

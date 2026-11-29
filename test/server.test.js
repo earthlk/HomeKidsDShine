@@ -134,6 +134,56 @@ test('บัญชีที่ยังไม่ได้ตั้งรหั�
   assert.strictEqual(r.ok, false);
 });
 
+// ── session ต้องไม่ค้างสะสม ─────────────────────────────────
+// ScriptProperties มีเพดาน 500KB ถ้า session ค้างไปเรื่อย ๆ วันหนึ่งจะเต็ม
+// แล้วล็อกอินไม่ได้ทั้งระบบ โดยไม่มีอะไรเตือนล่วงหน้า
+
+test('ล็อกอินแล้วกวาด session ที่หมดอายุทิ้งด้วย', () => {
+  const g = boot();
+  const props = g.ctx.__props || (g.ctx.__props = {});
+  // ใส่ของเก่าที่หมดอายุไปแล้วสองรายการ เลียนแบบคนที่ปิดเบราว์เซอร์ไปเฉย ๆ
+  props['s_old1'] = JSON.stringify({ userId: 'U4', expires: Date.now() - 1000 });
+  props['s_old2'] = JSON.stringify({ userId: 'U5', expires: Date.now() - 99999 });
+  props['s_broken'] = 'อ่านไม่ออก';
+
+  admin(g);
+
+  assert.ok(!props['s_old1'] && !props['s_old2'], 'session หมดอายุยังค้างอยู่');
+  assert.ok(!props['s_broken'], 'ค่าที่อ่านไม่ออกยังค้างอยู่');
+});
+
+test('session ที่ยังไม่หมดอายุไม่ถูกกวาดทิ้งไปด้วย', () => {
+  const g = boot();
+  const t = parent(g);                       // ล็อกอินค้างไว้
+  admin(g);                                  // แล้วมีคนอื่นล็อกอินตาม
+  const r = g.call('getPeople', {}, t);
+  assert.ok(r.ok, 'คนที่ล็อกอินค้างอยู่โดนเตะออก: ' + r.message);
+});
+
+test('ออกจากระบบแล้ว token เดิมใช้ไม่ได้อีก', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.ok(g.call('getPeople', {}, t).ok, 'ยังไม่ได้ออกจากระบบ แต่ใช้ไม่ได้');
+
+  g.call('logout', {}, t);
+
+  const after = g.call('getPeople', {}, t);
+  assert.strictEqual(after.ok, false,
+    'กดออกจากระบบแล้ว token เดิมยังใช้ได้ — เครื่องที่ยืมเขามาจะยังเปิดข้อมูลเด็กได้');
+  assert.strictEqual(after.code, 'UNAUTHORIZED');
+});
+
+test('ล็อกอินซ้ำหลายครั้งไม่ทำให้ session ค้างเพิ่มขึ้นเรื่อย ๆ', () => {
+  const g = boot();
+  const count = () => Object.keys(g.ctx.__props || {})
+    .filter(k => k.indexOf('s_') === 0).length;
+  for (let i = 0; i < 5; i++) {
+    const t = admin(g);
+    g.call('logout', {}, t);                 // ออกจากระบบตามปกติ
+  }
+  assert.ok(count() <= 1, 'ล็อกอินออก 5 รอบแล้วเหลือ session ค้าง ' + count() + ' รายการ');
+});
+
 // ── ทุกเส้นทางเรียกได้จริง ──────────────────────────────────
 // เทสนี้จับ "เรียกฟังก์ชันที่ยังไม่ได้เขียน" ซึ่งเป็นบั๊กที่หาเจอยากที่สุด
 // เพราะไม่พังตอนโหลด พังตอนมีคนกดเท่านั้น

@@ -62,6 +62,10 @@ function createSession(user) {
   CacheService.getScriptCache().put('s_' + token, raw, SESSION_TTL);
   PropertiesService.getScriptProperties().setProperty('s_' + token, raw);
 
+  // กวาด session ที่หมดอายุทิ้งตรงนี้ เพราะเป็นจุดเดียวที่ของใหม่งอกขึ้นมา
+  // ถ้าไม่กวาด แต่ละครั้งที่ล็อกอินจะทิ้งขยะไว้หนึ่งชิ้นตลอดไป
+  cleanExpiredSessions();
+
   audit(user.id, 'LOGIN', 'user', user.id);
   return { token, role: user.role, name: user.name, userId: user.id };
 }
@@ -145,26 +149,57 @@ function revokeSessions(userId) {
   return killed;
 }
 
-// ลบ session ที่หมดอายุออกจาก ScriptProperties
-// ตั้ง time-based trigger รันวันละครั้งได้
+// ── ลบ session ที่หมดอายุออกจาก ScriptProperties ────────────
+// เรียกจาก createSession() ทุกครั้งที่มีคนล็อกอิน
+//
+// เดิมฟังก์ชันนี้เขียนไว้ให้ไปตั้ง time-based trigger รันวันละครั้ง
+// แล้วไม่มีใครไปตั้ง มันจึงไม่เคยรันเลยสักครั้ง session ค้างสะสมเป็นร้อย
+// จนหน้าคุณสมบัติของสคริปต์กลายเป็นอ่านอย่างเดียว (Google แสดงแค่ 50 รายการแรก)
+//
+// ScriptProperties มีเพดาน 500KB ถ้าปล่อยไว้ วันหนึ่งจะเต็มแล้วล็อกอินไม่ได้
+// ทั้งระบบ โดยไม่มีอะไรเตือนล่วงหน้า
+//
+// การเก็บกวาดจึงต้องเกาะอยู่กับทางที่โค้ดเดินผ่านอยู่แล้ว ไม่ใช่กับสิ่งที่
+// ต้องมีคนไปตั้งค่าเพิ่ม เพราะสิ่งที่ต้องตั้งเองคือสิ่งที่ไม่ได้ตั้ง
+//
+// ล็อกอินไม่ได้ถี่ และการกวาดทำให้จำนวนที่ต้องอ่านรอบหน้าน้อยลงเสมอ
+// ต้นทุนจึงไม่โตตามเวลา
 function cleanExpiredSessions() {
   const props = PropertiesService.getScriptProperties();
   const all   = props.getProperties();
+  const now   = Date.now();
   let removed = 0;
 
   Object.keys(all).forEach(key => {
     if (key.indexOf('s_') !== 0) return;
+    let dead = false;
     try {
-      if (Date.now() > JSON.parse(all[key]).expires) {
-        props.deleteProperty(key);
-        removed++;
-      }
+      dead = now > JSON.parse(all[key]).expires;
     } catch (e) {
-      props.deleteProperty(key);
-      removed++;
+      dead = true;             // อ่านไม่ออกก็ใช้ไม่ได้อยู่ดี
     }
+    if (!dead) return;
+    props.deleteProperty(key);
+    CacheService.getScriptCache().remove(key);
+    removed++;
   });
-  Logger.log('ลบ session หมดอายุ ' + removed + ' รายการ');
+
+  if (removed) Logger.log('ลบ session หมดอายุ ' + removed + ' รายการ');
+  return removed;
+}
+
+// นับ session ที่ยังไม่หมดอายุ ใช้ตอนตรวจสุขภาพระบบ
+function countSessions() {
+  const all = PropertiesService.getScriptProperties().getProperties();
+  const now = Date.now();
+  let live = 0, dead = 0;
+  Object.keys(all).forEach(key => {
+    if (key.indexOf('s_') !== 0) return;
+    try {
+      (now > JSON.parse(all[key]).expires ? dead++ : live++);
+    } catch (e) { dead++; }
+  });
+  return { live: live, dead: dead };
 }
 
 // ── เปลี่ยนรหัสผ่านของตัวเอง ────────────────────────────────
