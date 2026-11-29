@@ -120,11 +120,22 @@ jobs:
         env:
           GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
         run: |
-          id="$(printf '%s' "$GAS_DEPLOYMENT_ID" | tr -d '[:space:]')"
+          # รับได้ทั้งรหัสเปล่าและทั้ง URL /exec ที่คัดลอกมาทั้งเส้น
+          # เพราะสองอย่างนี้อยู่ติดกันในหน้าเดียวและหยิบผิดกันง่ายมาก
+          id="$(printf '%s' "$GAS_DEPLOYMENT_ID" | grep -oE 'AKfycb[A-Za-z0-9_-]+' | head -1)"
           npx --yes @google/clasp@2.4.2 deployments | tee /tmp/deps.txt
+          if [ -z "$id" ]; then
+            echo "::error::GAS_DEPLOYMENT_ID ไม่มีรหัสที่ขึ้นต้นด้วย AKfycb อยู่เลย — น่าจะวาง Script ID มาแทน"
+            echo "::error::รหัสที่ต้องใช้คือตัวที่ลงท้ายด้วยชื่อ deployment ในรายการข้างบน ไม่ใช่ @HEAD"
+            exit 1
+          fi
           if ! grep -qF -- "$id" /tmp/deps.txt; then
-            echo "::error::GAS_DEPLOYMENT_ID ไม่ตรงกับ deployment ไหนเลย — ดูรายการข้างบนแล้วแก้ค่าใน Settings › Secrets"
-            echo "::error::เลือกตัวที่เป็นเว็บแอปที่ใช้งานอยู่ ไม่ใช่ของ 'การนำการทดสอบไปใช้งาน'"
+            echo "::error::รหัส $id ไม่ตรงกับ deployment ไหนเลย — ดูรายการข้างบนแล้วแก้ค่าใน Settings › Secrets"
+            exit 1
+          fi
+          if grep -qF -- "$id @HEAD" /tmp/deps.txt; then
+            echo "::error::รหัสนี้เป็นของ 'การนำการทดสอบไปใช้งาน' (@HEAD) ซึ่งอัปเดตไม่ได้"
+            echo "::error::ใช้ตัวที่มีชื่อ deployment ต่อท้ายแทน"
             exit 1
           fi
           npx --yes @google/clasp@2.4.2 deploy --deploymentId "$id" --description "${GITHUB_SHA::7}"
