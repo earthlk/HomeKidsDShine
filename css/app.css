@@ -3310,26 +3310,6 @@ button.crow:hover { background: var(--cream); }
 .irow.is-picked { background: var(--clay-tint); }
 .irow.is-picked:hover { background: var(--clay-tint); }
 
-/* ── หน้าตั้งค่าศูนย์ ───────────────────────────────────────
-   ค่าที่ตั้งครั้งเดียวแล้วทั้งระบบใช้ร่วมกัน ไม่ใช่ของที่แตะทุกวัน
-   จำกัดความกว้างเพราะเป็นฟอร์ม ช่องกรอกที่ยาวเต็มจอกวาดสายตาเปล่า ๆ */
-.stwrap { max-width: 620px; display: flex; flex-direction: column; gap: var(--sp-4); }
-.stcard { padding: var(--sp-4); }
-.stbar { display: flex; justify-content: flex-end; }
-@media (max-width: 520px) {
-  .stbar .btn { width: 100%; }
-}
-
-/* แถวคาบสอนของผู้ดูแลระบบมีปุ่มจ่ายต่อท้าย เหมือนปุ่มรับเงินในหน้ารับเงิน
-   คลิกทั้งแถวคือเลือก ปุ่มท้ายแถวคือลงมือกับคาบนั้นคาบเดียว */
-.crow--pick { grid-template-columns: 20px 62px 1fr auto auto; }
-.crow--pick .irow__act { margin-left: var(--sp-2); }
-@media (max-width: 520px) {
-  .crow--pick { grid-template-columns: 20px 1fr auto; }
-  .crow--pick .crow__when { grid-column: 2; }
-  .crow--pick .irow__act { grid-column: 3; }
-}
-
 /* ── หน้าตั้งค่าศูนย์: ส่วนประกอบ ───────────────────────────
    ค่าที่ตั้งครั้งเดียวแล้วทั้งระบบใช้ร่วมกัน อ่านมากกว่ากรอก
    ข้อความอธิบายจึงมีน้ำหนักพอ ๆ กับช่องกรอก */
@@ -3430,4 +3410,94 @@ button.crow:hover { background: var(--cream); }
   z-index: 5;
   padding: var(--sp-3) 0 calc(var(--sp-3) + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(to top, var(--cream) 60%, transparent);
+}
+
+/* ── หน้าตั้งค่าศูนย์: โครงแท็บ ─────────────────────────────
+   ตามที่ออกแบบไว้ใน mockup — รายการหัวข้อซ้าย เนื้อหาขวา
+   ค่าตั้งมีสิบกว่าเรื่องที่ไม่เกี่ยวกัน คนเปิดมาหาทีละเรื่องไม่ได้อ่านทั้งหมด */
+.set {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+.set__nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: var(--sp-3); }
+
+.set__t {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  /* ชื่อหัวข้อยาวได้ ป้ายจึงต้องตกลงบรรทัดของตัวเองแทนที่จะค้างอยู่บรรทัดแรก */
+  flex-wrap: wrap;
+  gap: 0 var(--sp-2);
+  padding: 8px var(--sp-3);
+  border: none;
+  background: none;
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+  text-align: left;
+  cursor: pointer;
+}
+.set__t:hover { background: var(--cream); }
+.set__t.is-on { background: var(--clay-tint); color: var(--clay); font-weight: 500; }
+
+/* บอกตั้งแต่ในรายการว่าหัวข้อไหนยังไม่ได้ทำ จะได้ไม่ต้องกดเข้าไปดูทีละอัน */
+.set__soon {
+  font-size: 10px;
+  color: var(--mist);
+  white-space: nowrap;
+  margin-left: auto;
+}
+.set__t.is-on .set__soon { color: var(--clay); }
+
+.set__body { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.panel__h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+.panel__h span { font-size: var(--t-xs); color: var(--mist); font-weight: 400; }
+.panel__b { padding: var(--sp-3) var(--sp-4); }
+
+/* แถวละค่า ชื่อซ้าย ช่องกรอกขวา — อ่านไล่ลงมาได้โดยไม่ต้องกวาดสายตา */
+.fieldrow {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: var(--sp-3);
+  align-items: center;
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line-soft);
+}
+.fieldrow:first-of-type { border-top: none; }
+.fieldrow__k { font-size: var(--t-sm); color: var(--ink-soft); }
+.fieldrow__k small { display: block; font-size: var(--t-xs); color: var(--mist); }
+
+@media (max-width: 760px) {
+  .set { grid-template-columns: minmax(0, 1fr); }
+  /* จอแคบวางหัวข้อเป็นแถบเลื่อนแนวนอน ไม่ใช่รายการสูงครึ่งจอ */
+  .set__nav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: var(--sp-1);
+    -webkit-overflow-scrolling: touch;
+  }
+  .set__t { white-space: nowrap; flex: none; }
+  .set__soon { display: none; }
+  .fieldrow { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
 }

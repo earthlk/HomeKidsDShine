@@ -3,24 +3,46 @@
 // ตั้งค่าศูนย์
 // ============================================================
 //
-// ของที่อยู่หน้านี้คือค่าที่ตั้งครั้งเดียวแล้วทั้งระบบใช้ร่วมกัน
-// ไม่ใช่ของที่ต้องแตะทุกวัน
+// รวมค่าตั้งที่เคยกระจายอยู่หลายที่มาไว้ที่เดียว ตามที่วางไว้ใน mockup
+// เป็นหน้าศูนย์รวมแบบมีแท็บ ไม่ใช่ฟอร์มยาวเรียงลงมา
+// เพราะค่าตั้งมีสิบกว่าเรื่องที่ไม่เกี่ยวกัน คนเปิดมาหาทีละเรื่อง
+// ไม่ได้มาอ่านทั้งหมด การเรียงต่อกันลงมาแปลว่าต้องเลื่อนผ่านเรื่องที่ไม่ได้หา
 //
-// เดิมพร้อมเพย์กับข้อมูลศูนย์ซ่อนอยู่หลังปุ่มในหน้ารับเงิน ซึ่งผิดที่
-// หน้ารับเงินมีไว้เก็บเงิน ไม่ได้มีไว้ตั้งค่า และพอตั้งค่าไปแฝงอยู่ในหน้างาน
-// คนที่หาจะไม่รู้ว่าต้องเปิดหน้าไหน ส่วนคนที่ไม่ได้หาก็เจอปุ่มที่ไม่เกี่ยวกับงาน
-// คาอยู่ข้างช่องค้นหาทุกวัน
+// แท็บที่ยังไม่ได้ทำก็ขึ้นในรายการ แต่บอกตรง ๆ ว่ายังไม่ได้ทำและรออะไรอยู่
+// ไม่ใส่ช่องกรอกหรือสวิตช์ปลอมไว้ก่อน เพราะสวิตช์ที่กดแล้วไม่มีอะไรเกิดขึ้น
+// อันตรายกว่าไม่มีสวิตช์ คนจะเชื่อว่าตั้งไปแล้วทั้งที่ระบบไม่ได้อ่านค่านั้นเลย
 //
-// ทุกช่องในหน้านี้ต่อกับของจริง ไม่มีสวิตช์ที่กดแล้วไม่มีอะไรเกิดขึ้น
-// สวิตช์ที่ไม่ได้ต่อกับอะไรอันตรายกว่าไม่มีสวิตช์ เพราะคนจะเชื่อว่าตั้งไปแล้ว
-// หัวข้อที่ตั้งใจไม่ให้ตั้งค่าได้ จะเขียนบอกว่าทำไม ไม่ใช่เงียบหายไป
+// ของที่แก้ไว้เก็บใน draft ไม่ใช่ในช่องกรอก สลับแท็บแล้วจึงไม่หาย
+// ถ้าอ่านค่าจาก DOM ตอนกดบันทึก จะได้เฉพาะแท็บที่เปิดค้างอยู่
 // ============================================================
 
 const Settings = {
 
-  data: null,
-  info: null,
+  data:  null,
+  info:  null,
+  draft: {},
   bands: [],
+  tab:   'center',
+
+  // ── รายการแท็บ ────────────────────────────────────────────
+  // เรียงตามที่ใช้บ่อย ของที่ยังไม่ได้ทำไปอยู่ท้าย
+  tabs() {
+    return [
+      ['center',   'ข้อมูลศูนย์'],
+      ['money',    'การรับเงิน'],
+      ['rules',    'กฎของศูนย์'],
+      ['notify',   'การแจ้งเตือน'],
+      ['security', 'เครื่องและความปลอดภัย'],
+      ['storage',  'ที่เก็บข้อมูลและสำรอง'],
+      ['users',    'ผู้ใช้งาน'],
+      ['privacy',  'ข้อมูลส่วนบุคคล'],
+      ['courses',  'คอร์สและราคา'],
+      ['hire',     'เงื่อนไขการจ้างผู้สอน'],
+      ['expense',  'หมวดรายจ่าย'],
+      ['receipt',  'ใบเสร็จและใบกำกับภาษี'],
+      ['acct',     'รอบบัญชีและยอดยกมา'],
+    ];
+  },
 
   async render(el) {
     el.innerHTML = `<div id="stBody">${UI.loading()}</div>`;
@@ -38,116 +60,276 @@ const Settings = {
 
     this.data  = a.data;
     this.info  = b.data;
+    this.draft = {};
     this.bands = (b.data.bands || []).slice();
     this.paint(box);
   },
 
   paint(box) {
-    const s = this.data;
-    const d = this.info.defaults;
-
     box.innerHTML = `
-      <div class="stwrap">
-        ${this.center(s, d)}
-        ${this.money(s)}
-        ${this.links(s, d)}
-        ${this.ages()}
-        ${this.mail(s)}
-        ${this.absence()}
-        ${this.elsewhere()}
-        ${this.backup()}
+      <div class="set">
+        <nav class="set__nav" aria-label="หัวข้อการตั้งค่า">
+          ${this.tabs().map(([id, label]) => `
+            <button class="set__t${this.tab === id ? ' is-on' : ''}"
+              data-stab="${id}" aria-current="${this.tab === id ? 'page' : 'false'}">
+              ${label}${this.soon(id) ? '<span class="set__soon">ยังไม่ได้ทำ</span>' : ''}
+            </button>`).join('')}
+        </nav>
+        <div class="set__body" id="stPanel"></div>
+      </div>
+      <div class="stbar" id="stBar"></div>`;
 
-        <div class="stbar">
-          <button class="btn btn--primary" data-act="save"
-            data-busy="กำลังบันทึก">บันทึกการตั้งค่า</button>
-        </div>
+    box.querySelectorAll('[data-stab]').forEach(b => {
+      b.onclick = () => { Settings.tab = b.dataset.stab; Settings.paint(box); };
+    });
+
+    this.paintPanel();
+    this.paintBar();
+  },
+
+  soon(id) {
+    return ['hire', 'expense', 'receipt', 'acct'].indexOf(id) >= 0;
+  },
+
+  paintPanel() {
+    const box = document.getElementById('stPanel');
+    if (!box) return;
+
+    const fn = {
+      center: () => this.pCenter(), money: () => this.pMoney(),
+      rules: () => this.pRules(),   notify: () => this.pNotify(),
+      security: () => this.pSecurity(), storage: () => this.pStorage(),
+      users: () => this.pLink('ผู้ใช้งานและสิทธิ์', 'users',
+        'เปิดบัญชี ปิดบัญชี และเปลี่ยนสิทธิ์ ทำที่หน้าผู้ใช้งาน',
+        'เป็นงานที่ทำเรื่อย ๆ ไม่ใช่ค่าที่ตั้งครั้งเดียว จึงอยู่เป็นหน้าของตัวเอง ' +
+        'ผู้ดูแลระบบไม่เคยตั้งรหัสผ่านให้ใคร ระบบส่งลิงก์ให้เจ้าตัวตั้งเอง'),
+      privacy: () => this.pLink('ข้อมูลส่วนบุคคล', 'privacy',
+        'คำขอใช้สิทธิ์ตาม PDPA และบันทึกการเข้าถึงข้อมูล',
+        'ดูได้ว่าใครเปิดดูข้อมูลเด็กคนไหนเมื่อไหร่ และจัดการคำขอลบหรือขอสำเนาข้อมูล'),
+      courses: () => this.pLink('คอร์สและราคา', 'courses',
+        'ราคาคอร์ส จำนวนคาบ และค่าสอนต่อคาบ ตั้งที่หน้าคอร์ส',
+        'ค่าสอนเป็นของคอร์ส ไม่ใช่ค่ากลางของศูนย์ เพราะว่ายน้ำกับศิลปะจ่ายไม่เท่ากัน ' +
+        'และทับเป็นรายคนได้ที่หน้าผู้ฝึกสอน'),
+      hire:    () => this.pSoon('เงื่อนไขการจ้างผู้สอน',
+        'ตอนนี้จ่ายแบบรายคาบอย่างเดียว อัตรามาจากคอร์สและทับเป็นรายคนได้',
+        ['รูปแบบการจ้างอื่น เช่น เงินเดือน หรือเงินเดือนบวกคาบเกิน',
+         'ภาษีหัก ณ ที่จ่าย ต้องให้ผู้ทำบัญชียืนยันก่อนว่ากิจการเข้าเงื่อนไขไหน',
+         'เด็กไม่มาทั้งคาบแล้วจ่ายครูเท่าไหร่ ตอนนี้ตัดสินเป็นครั้ง ๆ ไป',
+         'ค่าเดินทางต่อคาบ และขั้นต่ำต่อเดือน']),
+      expense: () => this.pSoon('หมวดรายจ่ายและรายการประจำ',
+        'ตอนนี้รายจ่ายมีแต่ค่าสอน ซึ่งระบบคิดให้เองจากคาบที่สอนจริง',
+        ['หมวดรายจ่ายอื่น เช่น ค่าเช่า ค่าน้ำค่าไฟ อุปกรณ์',
+         'รายการประจำที่สร้างร่างให้ทุกเดือน',
+         'ที่เก็บสลิปใน Drive และกฎว่ายอดเท่าไหร่ต้องแนบสลิป']),
+      receipt: () => this.pSoon('ใบเสร็จและใบกำกับภาษี',
+        'แบบฟอร์มออกแบบไว้แล้วจากฟอร์มกระดาษจริงของศูนย์ แต่ยังไม่ได้ต่อกับข้อมูล',
+        ['ศูนย์จด VAT หรือยัง ตัวนี้ตัดสินว่าออกใบกำกับภาษีได้ไหม',
+         'เลขที่เอกสารที่เรียงต่อเนื่อง ห้ามข้ามห้ามซ้ำ และนับต่อจากเล่มกระดาษเดิม',
+         'โลโก้ ลายเซ็น และผู้มีอำนาจลงนาม',
+         'เลือกส่งเป็น e-Tax ทางอีเมล หรือพิมพ์ A4']),
+      acct:    () => this.pSoon('รอบบัญชีและยอดยกมา',
+        'ตอนนี้ตัวเลขทุกอย่างเริ่มนับจากวันที่เริ่มใช้ระบบ',
+        ['ยอดยกมาจากก่อนใช้ระบบ เงินสด ลูกหนี้ และคาบที่เก็บเงินแล้วแต่ยังไม่ได้สอน',
+         'ปิดเดือนแล้วล็อกไม่ให้แก้ย้อนหลัง',
+         'กระทบยอดธนาคาร ยืนยันว่าเงินเข้าบัญชีจริงไม่ใช่แค่มีสลิป']),
+    }[this.tab];
+
+    box.innerHTML = fn ? fn() : '';
+    this.bindPanel(box);
+  },
+
+  // ── ตัวช่วยสร้างแถว ───────────────────────────────────────
+  // แถวละค่า ชื่อซ้าย ช่องกรอกขวา ตามแบบใน mockup
+  val(key) {
+    return this.draft[key] !== undefined ? this.draft[key] : (this.data[key] || '');
+  },
+
+  frow(key, label, hint, opts) {
+    const o = opts || {};
+    return `
+      <div class="fieldrow">
+        <span class="fieldrow__k">${label}${hint ? `<small>${hint}</small>` : ''}</span>
+        <input class="field__input" id="f_${key}" data-set="${key}"
+          type="${o.type || 'text'}" value="${UI.esc(this.val(key))}"
+          placeholder="${UI.esc(o.ph || '')}">
       </div>`;
+  },
 
-    box.querySelector('[data-act="save"]').onclick = (e) =>
-      UI.run(e.currentTarget, 'กำลังบันทึก', () => Settings.save());
+  panel(title, note, body) {
+    return `
+      <section class="panel">
+        <div class="panel__h">${title}${note ? `<span>${note}</span>` : ''}</div>
+        <div class="panel__b">${body}</div>
+      </section>`;
+  },
 
-    this.bindAges(box);
+  bindPanel(box) {
+    box.querySelectorAll('[data-set]').forEach(el => {
+      el.oninput = () => {
+        Settings.draft[el.dataset.set] = el.value;
+        Settings.paintBar();
+      };
+    });
     box.querySelectorAll('[data-go]').forEach(b => {
       b.onclick = () => App.go(b.dataset.go);
     });
+    this.bindAges(box);
   },
 
   // ── ข้อมูลศูนย์ ───────────────────────────────────────────
-  center(s, d) {
-    return `
-      <section class="card stcard">
-        ${People.fgroup('ข้อมูลศูนย์',
-          'ชื่อศูนย์ขึ้นหัวอีเมลที่ระบบส่ง ที่เหลือขึ้นบนใบเสร็จและใบกำกับภาษี')}
-        ${People.finput('s_name', 'ชื่อศูนย์', s.centerName, d.centerName)}
-        ${People.finput('s_tax', 'เลขประจำตัวผู้เสียภาษี', s.taxId, '13 หลัก')}
-        ${People.finput('s_phone', 'โทรศัพท์', s.centerPhone, '')}
-        ${People.finput('s_email', 'อีเมลติดต่อ', s.centerEmail,
-          'ให้ผู้ปกครองตอบกลับมาที่นี่')}
-        ${People.finput('s_addr', 'ที่อยู่', s.centerAddress, '')}
-      </section>`;
+  pCenter() {
+    const d = this.info.defaults;
+    return this.panel('ข้อมูลศูนย์', 'ขึ้นบนอีเมลที่ระบบส่ง ใบเสร็จ และไฟล์สรุปการเงิน',
+      this.frow('centerName', 'ชื่อศูนย์', '', { ph: d.centerName }) +
+      this.frow('taxId', 'เลขประจำตัวผู้เสียภาษี', '13 หลัก') +
+      this.frow('centerPhone', 'โทรศัพท์') +
+      this.frow('centerEmail', 'อีเมลติดต่อ', 'ให้ผู้ปกครองตอบกลับมาที่นี่') +
+      this.frow('centerAddress', 'ที่อยู่'));
   },
 
   // ── การรับเงิน ────────────────────────────────────────────
-  money(s) {
-    return `
-      <section class="card stcard">
-        ${People.fgroup('การรับเงิน',
-          'ใช้สร้าง QR แบบล็อกยอดให้ผู้ปกครองสแกนจ่ายจากหน้ารับเงิน')}
-        ${People.finput('s_pp', 'เบอร์พร้อมเพย์ หรือเลขผู้เสียภาษี', s.promptpayId,
-          'เบอร์มือถือ 10 หลัก หรือเลขผู้เสียภาษี 13 หลัก')}
-        ${People.finput('s_ppname', 'ชื่อบัญชี', s.promptpayName,
-          'ชื่อที่จะขึ้นในแอปธนาคารของผู้โอน')}
-        <p class="fhint">
-          ยอดเงินถูกล็อกมากับ QR ผู้โอนแก้ยอดเองไม่ได้
-          และ QR สร้างในเครื่องทั้งหมด เลขบัญชีกับยอดเงินไม่ได้ถูกส่งออกไปข้างนอก
-        </p>
-      </section>`;
+  pMoney() {
+    return this.panel('พร้อมเพย์ของศูนย์',
+      'ใช้สร้าง QR แบบล็อกยอดให้ผู้ปกครองสแกนจ่าย',
+      this.frow('promptpayId', 'เบอร์พร้อมเพย์ หรือเลขผู้เสียภาษี',
+        'เบอร์มือถือ 10 หลัก หรือเลขผู้เสียภาษี 13 หลัก') +
+      this.frow('promptpayName', 'ชื่อบัญชี', 'ชื่อที่จะขึ้นในแอปธนาคารของผู้โอน') +
+      `<p class="fhint">ยอดเงินถูกล็อกมากับ QR ผู้โอนแก้ยอดเองไม่ได้
+        และ QR สร้างในเครื่องทั้งหมด เลขบัญชีกับยอดเงินไม่ได้ถูกส่งออกไปข้างนอก</p>`);
   },
 
-  // ── ลิงก์และอายุลิงก์ ─────────────────────────────────────
-  links(s, d) {
-    return `
-      <section class="card stcard">
-        ${People.fgroup('ลิงก์ในอีเมลและอายุการใช้งาน',
-          'ระบบส่งลิงก์ให้คนตั้งรหัสผ่านเอง ไม่มีใครรู้รหัสของคนอื่น')}
-        ${People.finput('s_site', 'ที่อยู่หน้าเว็บ', s.siteUrl, d.siteUrl)}
-        <p class="fhint">
-          ต้องตรงกับที่หน้าเว็บอยู่จริง ไม่งั้นลิงก์ในอีเมลจะเปิดไม่ขึ้น
-        </p>
+  // ── กฎของศูนย์ ────────────────────────────────────────────
+  pRules() {
+    return this.panel('ช่วงอายุของกลุ่มเด็ก',
+      'ใช้จัดกลุ่มในหน้าเด็กและผู้ปกครอง',
+      `<div class="ages" id="ageBox">${this.ageRows()}</div>
+       <div class="ages__act">
+         <button class="btn btn--ghost btn--sm" data-age="add">เพิ่มช่วง</button>
+         <button class="btn btn--ghost btn--sm" data-age="reset">คืนค่าตั้งต้น</button>
+       </div>
+       <p class="fhint">ช่วงต้องต่อกันพอดี อายุเริ่มของช่วงถัดไปคืออายุสิ้นสุดของช่วงก่อนบวกหนึ่ง
+         เว้นช่องไว้จะมีเด็กที่ไม่เข้ากลุ่มไหนเลย ซ้อนกันเด็กคนเดียวจะเข้าสองกลุ่ม</p>`)
 
-        <div class="frow">
-          ${People.finput('s_invite', 'ลิงก์เชิญใช้ได้ (ชั่วโมง)',
-            s.inviteTtlHours, String(d.inviteTtlHours), 'number')}
-          ${People.finput('s_reset', 'ลิงก์ตั้งรหัสใหม่ใช้ได้ (นาที)',
-            s.resetTtlMinutes, String(d.resetTtlMinutes), 'number')}
-        </div>
-        ${People.finput('s_session', 'ล็อกอินค้างได้ (ชั่วโมง)',
-          s.sessionTtlHours, String(d.sessionTtlHours), 'number')}
-        <p class="fhint">
-          ลิงก์เชิญสั้นไปจะหมดอายุก่อนผู้ปกครองเปิดอีเมลเจอ
-          ส่วนลิงก์ตั้งรหัสใหม่ควรสั้น เพราะใครที่เปิดอีเมลได้ก็เข้าบัญชีได้
-        </p>
-      </section>`;
+    + this.panel('การขาดเรียน', 'ตั้งใจไม่ให้ตัดสินอัตโนมัติ',
+      `<p class="sttext">เด็กขาดเรียนด้วยเหตุผลที่ต่างกันมาก ป่วย ติดธุระครอบครัว รถติด
+        หรือไม่ได้แจ้งล่วงหน้า กฎตายตัวข้อเดียวจะตัดสินผิดเป็นประจำ
+        ระบบจึงยกทุกกรณีขึ้นมาให้คนตัดสินเอง ว่าจะให้ชดเชย เลื่อน หรือหักคาบ</p>
+       <p class="sttext">รายการที่รอตัดสินอยู่ที่หน้าเช็กชื่อ แท็บ "รอตัดสิน"
+         และขึ้นเป็นงานค้างบนหน้าภาพรวมด้วย</p>
+       <button class="btn btn--ghost btn--sm" data-go="attendance">ไปหน้าเช็กชื่อ</button>`)
+
+    + this.panel('กฎที่ยังไม่ได้ทำ', 'อยู่ในแผน',
+      this.list([
+        'เตือนเมื่อคอร์สใกล้หมด ว่าเหลือกี่คาบถึงจะเตือน',
+        'อายุของการลงทะเบียน ว่าลงไว้แล้วไม่เริ่มเรียนภายในกี่เดือนถือว่าหมดอายุ',
+        'ให้คาบชดเชยอัตโนมัติเมื่อผู้ปกครองแจ้งล่วงหน้าตามเวลาที่กำหนด',
+      ]));
   },
 
-  // ── ช่วงอายุของกลุ่มเด็ก ──────────────────────────────────
-  ages() {
-    return `
-      <section class="card stcard">
-        ${People.fgroup('ช่วงอายุของกลุ่มเด็ก',
-          'ใช้จัดกลุ่มในหน้าเด็กและผู้ปกครอง แต่ละศูนย์แบ่งไม่เหมือนกัน')}
-        <div class="ages" id="ageBox">${this.ageRows()}</div>
-        <div class="ages__act">
-          <button class="btn btn--ghost btn--sm" data-age="add">เพิ่มช่วง</button>
-          <button class="btn btn--ghost btn--sm" data-age="reset">คืนค่าตั้งต้น</button>
-        </div>
-        <p class="fhint">
-          ช่วงต้องต่อกันพอดี อายุเริ่มของช่วงถัดไปคืออายุสิ้นสุดของช่วงก่อนบวกหนึ่ง
-          ถ้าเว้นช่องไว้จะมีเด็กที่ไม่เข้ากลุ่มไหนเลย ถ้าซ้อนกันเด็กคนเดียวจะเข้าสองกลุ่ม
-        </p>
-      </section>`;
+  // ── การแจ้งเตือน ──────────────────────────────────────────
+  pNotify() {
+    const q   = this.info.mailQuota;
+    const low = q >= 0 && q < 20;
+
+    return this.panel('อีเมลที่ระบบส่ง', 'ทั้งคู่ปิดไม่ได้ เพราะเป็นทางเข้าใช้งาน',
+      `<ul class="stlist">
+         <li><b>ลิงก์เชิญ</b> ส่งตอนเปิดบัญชีใหม่ ให้เจ้าตัวตั้งรหัสผ่านเอง</li>
+         <li><b>ลิงก์ตั้งรหัสใหม่</b> ส่งตอนมีคนกดลืมรหัสผ่านที่หน้าเข้าสู่ระบบ</li>
+       </ul>
+       <div class="stfact${low ? ' stfact--warn' : ''}">
+         <span class="stfact__k">โควตาอีเมลที่เหลือวันนี้</span>
+         <span class="stfact__v">${q < 0 ? 'ดูไม่ได้' : q + ' ฉบับ'}</span>
+       </div>
+       <p class="fhint">Google จำกัดจำนวนอีเมลต่อวัน ใช้หมดแล้วลิงก์จะส่งไม่ออกเงียบ ๆ
+         จนถึงเที่ยงคืน${low ? ' ตอนนี้เหลือน้อยแล้ว ถ้าต้องเปิดบัญชีหลายคนให้รอพรุ่งนี้' : ''}</p>`)
+
+    + this.panel('การแจ้งเตือนที่ยังไม่ได้ทำ', 'อยู่ในแผน',
+      this.list([
+        'แจ้งผู้ปกครองทาง LINE เมื่อใกล้ถึงวันเรียน หรือเมื่อมีบันทึกกิจกรรมใหม่',
+        'แจ้งเตือนยอดค้างชำระเมื่อเลยกำหนด',
+        'สรุปงานค้างประจำวันส่งให้ผู้ดูแลศูนย์ตอนเช้า',
+      ]));
   },
 
+  // ── เครื่องและความปลอดภัย ─────────────────────────────────
+  pSecurity() {
+    const d = this.info.defaults;
+    return this.panel('ลิงก์ในอีเมลและอายุการใช้งาน',
+      'ระบบส่งลิงก์ให้คนตั้งรหัสผ่านเอง ไม่มีใครรู้รหัสของคนอื่น',
+      this.frow('siteUrl', 'ที่อยู่หน้าเว็บ',
+        'ต้องตรงกับที่หน้าเว็บอยู่จริง ไม่งั้นลิงก์ในอีเมลจะเปิดไม่ขึ้น',
+        { ph: d.siteUrl }) +
+      this.frow('inviteTtlHours', 'ลิงก์เชิญใช้ได้ (ชั่วโมง)',
+        'สั้นไปจะหมดอายุก่อนผู้ปกครองเปิดอีเมลเจอ',
+        { type: 'number', ph: String(d.inviteTtlHours) }) +
+      this.frow('resetTtlMinutes', 'ลิงก์ตั้งรหัสใหม่ใช้ได้ (นาที)',
+        'ควรสั้น เพราะใครที่เปิดอีเมลได้ก็เข้าบัญชีได้',
+        { type: 'number', ph: String(d.resetTtlMinutes) }) +
+      this.frow('sessionTtlHours', 'ล็อกอินค้างได้ (ชั่วโมง)', '',
+        { type: 'number', ph: String(d.sessionTtlHours) }))
+
+    + this.panel('ด่านที่ยังไม่ได้ทำ', 'อยู่ในแผน',
+      this.list([
+        'ยืนยันเครื่องใหม่ทางอีเมล เข้าจากเครื่องที่ไม่รู้จักต้องใส่รหัสจากอีเมลก่อน',
+        'รายชื่อเครื่องที่เชื่อถือแล้ว และถอดออกได้ทุกเมื่อ',
+        'ล็อกบัญชีชั่วคราวเมื่อใส่รหัสผิดหลายครั้ง',
+      ]) +
+      `<div class="notice notice--warn">
+        ด่านพวกนี้ป้องกันบัญชีในระบบเท่านั้น <b>ตัวชีตที่เก็บข้อมูลจริงอยู่ใน Google Drive</b>
+        ใครเข้าถึงบัญชี Google ที่เป็นเจ้าของชีตได้ก็อ่านได้ทั้งหมดโดยไม่ผ่านระบบนี้เลย
+        จึงต้องเปิดการยืนยันสองชั้นของบัญชี Google ด้วย
+      </div>`);
+  },
+
+  // ── ที่เก็บข้อมูลและสำรอง ─────────────────────────────────
+  pStorage() {
+    const c = this.info.counts;
+    const rows = [
+      ['ผู้ใช้งาน', c.users], ['ผู้ปกครอง', c.parents], ['เด็ก', c.children],
+      ['ผู้ฝึกสอน', c.trainers], ['คอร์ส', c.courses],
+      ['นัดหมาย', c.sessions], ['รายการรับเงิน', c.payments],
+    ];
+
+    return this.panel('ข้อมูลอยู่ที่ไหน', UI.esc(this.info.sheetName || ''),
+      `<div class="stnums">
+         ${rows.map(([k, v]) => `<div class="stnum">
+           <span class="stnum__v">${v}</span><span class="stnum__k">${k}</span></div>`).join('')}
+       </div>
+       <p class="sttext">ข้อมูลทั้งหมดอยู่ในชีตเดียวใน Google Drive ของบัญชีที่รันสคริปต์
+         ระบบไม่ได้เก็บสำเนาไว้ที่อื่น</p>
+       <a class="btn btn--ghost btn--sm" target="_blank" rel="noopener"
+         href="${UI.esc(this.info.sheetUrl)}">เปิดชีตข้อมูล</a>`)
+
+    + this.panel('การสำรองข้อมูล', 'ไม่ต้องกดเอง',
+      `<p class="sttext">Google Drive เก็บประวัติทุกการแก้ไขให้อยู่แล้ว
+         ย้อนไปดูหรือกู้คืนได้จากเมนู ไฟล์ › ประวัติเวอร์ชัน ในตัวชีตเอง
+         ไม่มีปุ่มสำรองในหน้านี้เพราะจะกลายเป็นสำเนาที่เก่ากว่าของจริงเสมอ</p>
+       <p class="fhint">ชีตนี้คือข้อมูลจริงทั้งหมด ใครเปิดได้ก็เห็นข้อมูลเด็กและผู้ปกครอง
+         ทั้งศูนย์ อย่าแชร์ให้คนนอก และอย่าตั้งเป็นใครมีลิงก์ก็เปิดได้</p>`);
+  },
+
+  // ── แท็บที่พาไปหน้าอื่น ───────────────────────────────────
+  pLink(title, page, note, body) {
+    return this.panel(title, note,
+      `<p class="sttext">${body}</p>
+       <button class="btn btn--primary btn--sm" data-go="${page}">ไปหน้า${title}</button>`);
+  },
+
+  // ── แท็บที่ยังไม่ได้ทำ ────────────────────────────────────
+  // บอกว่าตอนนี้ระบบทำยังไงอยู่ แล้วค่อยบอกว่าจะเพิ่มอะไร
+  // ถ้าบอกแต่ของที่จะทำ คนอ่านจะไม่รู้ว่าตอนนี้ใช้อะไรอยู่แทน
+  pSoon(title, now, plan) {
+    return this.panel(title, 'ยังไม่ได้ทำ',
+      `<p class="sttext"><b>ตอนนี้:</b> ${now}</p>
+       <p class="sttext" style="margin-bottom:var(--sp-2)"><b>ที่วางไว้:</b></p>
+       ${this.list(plan)}`);
+  },
+
+  list(items) {
+    return '<ul class="stlist">' + items.map(t => `<li>${t}</li>`).join('') + '</ul>';
+  },
+
+  // ── ช่วงอายุ ──────────────────────────────────────────────
   ageRows() {
     return this.bands.map((b, i) => `
       <div class="ages__r">
@@ -164,25 +346,26 @@ const Settings = {
   },
 
   bindAges(box) {
+    const touch = () => { Settings.draft.ageBands = true; Settings.paintBar(); };
     const redraw = () => {
       const el = document.getElementById('ageBox');
-      if (el) { el.innerHTML = this.ageRows(); this.bindAges(box); }
+      if (el) { el.innerHTML = this.ageRows(); this.bindPanel(box); }
     };
 
     box.querySelectorAll('[data-age-label]').forEach(el => {
-      el.oninput = () => { Settings.bands[el.dataset.ageLabel].label = el.value; };
+      el.oninput = () => { Settings.bands[el.dataset.ageLabel].label = el.value; touch(); };
     });
     box.querySelectorAll('[data-age-min]').forEach(el => {
-      el.oninput = () => { Settings.bands[el.dataset.ageMin].min = Number(el.value); };
+      el.oninput = () => { Settings.bands[el.dataset.ageMin].min = Number(el.value); touch(); };
     });
     box.querySelectorAll('[data-age-max]').forEach(el => {
-      el.oninput = () => { Settings.bands[el.dataset.ageMax].max = Number(el.value); };
+      el.oninput = () => { Settings.bands[el.dataset.ageMax].max = Number(el.value); touch(); };
     });
     box.querySelectorAll('[data-age-del]').forEach(el => {
       el.onclick = () => {
         if (Settings.bands.length <= 1) return UI.toast('ต้องเหลืออย่างน้อยหนึ่งช่วง', 'error');
         Settings.bands.splice(Number(el.dataset.ageDel), 1);
-        redraw();
+        touch(); redraw();
       };
     });
 
@@ -191,128 +374,63 @@ const Settings = {
       const last = Settings.bands[Settings.bands.length - 1];
       const from = last ? Number(last.max) + 1 : 0;
       Settings.bands.push({ label: 'กลุ่มใหม่', min: from, max: from + 2 });
-      redraw();
+      touch(); redraw();
     };
 
     const reset = box.querySelector('[data-age="reset"]');
     if (reset) reset.onclick = () => {
       Settings.bands = (Settings.info.defaults.ageBands || []).slice();
-      redraw();
+      touch(); redraw();
     };
   },
 
-  // ── การแจ้งเตือน ──────────────────────────────────────────
-  // ไม่มีสวิตช์ให้ปิด เพราะอีเมลสองฉบับนี้เป็นกลไกของการเข้าใช้งาน
-  // ปิดแล้วคนใหม่จะเข้าระบบไม่ได้เลย สวิตช์ที่ปิดแล้วพังไม่ควรมีให้กด
-  mail(s) {
-    const q = this.info.mailQuota;
-    const low = q >= 0 && q < 20;
+  // ── แถบบันทึก ─────────────────────────────────────────────
+  // ขึ้นเฉพาะตอนมีของที่ยังไม่ได้บันทึก ไม่ใช่ปุ่มที่คาอยู่ตลอดเวลา
+  // ปุ่มที่กดได้ตลอดแม้ไม่ได้แก้อะไร ทำให้ไม่รู้ว่าแก้ไปแล้วหรือยัง
+  paintBar() {
+    const bar = document.getElementById('stBar');
+    if (!bar) return;
 
-    return `
-      <section class="card stcard">
-        ${People.fgroup('การแจ้งเตือนทางอีเมล', 'ระบบส่งอีเมลสองแบบ ทั้งคู่ปิดไม่ได้')}
-        <ul class="stlist">
-          <li><b>ลิงก์เชิญ</b> ส่งตอนเปิดบัญชีใหม่ ให้เจ้าตัวตั้งรหัสผ่านเอง</li>
-          <li><b>ลิงก์ตั้งรหัสใหม่</b> ส่งตอนมีคนกดลืมรหัสผ่านที่หน้าเข้าสู่ระบบ</li>
-        </ul>
-        <div class="stfact${low ? ' stfact--warn' : ''}">
-          <span class="stfact__k">โควตาอีเมลที่เหลือวันนี้</span>
-          <span class="stfact__v">${q < 0 ? 'ดูไม่ได้' : q + ' ฉบับ'}</span>
+    const n = Object.keys(this.draft).length;
+    if (!n) { bar.innerHTML = ''; return; }
+
+    bar.innerHTML = `
+      <div class="pickbar">
+        <div class="pickbar__txt">
+          <strong>แก้ไว้ ${n} อย่าง</strong> ยังไม่ได้บันทึก
         </div>
-        <p class="fhint">
-          Google จำกัดจำนวนอีเมลต่อวัน ใช้หมดแล้วลิงก์จะส่งไม่ออกเงียบ ๆ จนถึงเที่ยงคืน
-          ${low ? 'ตอนนี้เหลือน้อยแล้ว ถ้าต้องเปิดบัญชีหลายคนให้รอพรุ่งนี้' : ''}
-        </p>
-      </section>`;
-  },
-
-  // ── กฎการขาดเรียน ─────────────────────────────────────────
-  // ตั้งใจไม่ให้ตั้งเป็นกฎอัตโนมัติ เขียนบอกไว้ตรงนี้ว่าทำไม
-  // ไม่งั้นคนจะเปิดหน้านี้มาหาแล้วไม่เจอ แล้วคิดว่าลืมทำ
-  absence() {
-    return `
-      <section class="card stcard">
-        ${People.fgroup('กฎการขาดเรียน', 'ตั้งใจไม่ให้ตัดสินอัตโนมัติ')}
-        <p class="sttext">
-          เด็กขาดเรียนด้วยเหตุผลที่ต่างกันมาก ป่วย ติดธุระครอบครัว รถติด
-          หรือไม่ได้แจ้งล่วงหน้า กฎตายตัวข้อเดียวจะตัดสินผิดเป็นประจำ
-          ระบบจึงยกทุกกรณีขึ้นมาให้คนตัดสินเอง ว่าจะให้ชดเชย เลื่อน หรือหักคาบ
-        </p>
-        <p class="sttext">
-          รายการที่รอตัดสินอยู่ที่หน้าเช็กชื่อ แท็บ "รอตัดสิน"
-          และขึ้นเป็นงานค้างบนหน้าภาพรวมด้วย
-        </p>
-        <button class="btn btn--ghost btn--sm" data-go="attendance">ไปหน้าเช็กชื่อ</button>
-      </section>`;
-  },
-
-  // ── ของที่อยู่หน้าอื่น ────────────────────────────────────
-  // ไม่ย้ายมาไว้ที่นี่ เพราะสองเรื่องนี้เป็นงานที่ทำเป็นประจำ ไม่ใช่ค่าที่ตั้งครั้งเดียว
-  // แต่คนมาหาที่หน้าตั้งค่าก่อนเป็นปกติ จึงทำทางเดินไว้ให้
-  elsewhere() {
-    return `
-      <section class="card stcard">
-        ${People.fgroup('เรื่องที่อยู่หน้าอื่น', 'เป็นงานประจำ ไม่ใช่ค่าที่ตั้งครั้งเดียว')}
-        <div class="stgo">
-          <button class="btn btn--ghost" data-go="users">ผู้ใช้งานและสิทธิ์</button>
-          <button class="btn btn--ghost" data-go="privacy">ข้อมูลส่วนบุคคล · PDPA</button>
-          <button class="btn btn--ghost" data-go="courses">คอร์สและค่าสอนต่อคาบ</button>
+        <div class="pickbar__act">
+          <button class="btn btn--ghost btn--sm" data-act="undo">ทิ้งที่แก้</button>
+          <button class="btn btn--primary" data-act="save"
+            data-busy="กำลังบันทึก">บันทึก</button>
         </div>
-      </section>`;
-  },
+      </div>`;
 
-  // ── สำรองข้อมูล ───────────────────────────────────────────
-  backup() {
-    const c = this.info.counts;
-    const rows = [
-      ['ผู้ใช้งาน', c.users], ['ผู้ปกครอง', c.parents], ['เด็ก', c.children],
-      ['ผู้ฝึกสอน', c.trainers], ['คอร์ส', c.courses],
-      ['นัดหมาย', c.sessions], ['รายการรับเงิน', c.payments],
-    ];
-
-    return `
-      <section class="card stcard">
-        ${People.fgroup('ข้อมูลและการสำรอง', 'ข้อมูลทั้งหมดอยู่ใน Google Sheets ของศูนย์')}
-        <div class="stnums">
-          ${rows.map(([k, v]) => `<div class="stnum">
-            <span class="stnum__v">${v}</span>
-            <span class="stnum__k">${k}</span></div>`).join('')}
-        </div>
-        <p class="sttext">
-          ไม่ต้องกดสำรองเอง Google Drive เก็บประวัติทุกการแก้ไขให้อยู่แล้ว
-          ย้อนกลับไปดูหรือกู้คืนได้จากเมนู ไฟล์ › ประวัติเวอร์ชัน ในตัวชีตเอง
-        </p>
-        <p class="fhint">
-          ชีตนี้คือข้อมูลจริงทั้งหมด ใครเปิดได้ก็เห็นข้อมูลเด็กและผู้ปกครองทั้งศูนย์
-          อย่าแชร์ให้คนนอก และอย่าตั้งเป็นใครก็เปิดได้
-        </p>
-        <a class="btn btn--ghost btn--sm" target="_blank" rel="noopener"
-          href="${UI.esc(this.info.sheetUrl)}">เปิดชีตข้อมูล</a>
-      </section>`;
+    bar.querySelector('[data-act="undo"]').onclick = () => {
+      Settings.draft = {};
+      Settings.bands = (Settings.info.bands || []).slice();
+      Settings.paint(document.getElementById('stBody'));
+    };
+    bar.querySelector('[data-act="save"]').onclick = (e) =>
+      UI.run(e.currentTarget, 'กำลังบันทึก', () => Settings.save());
   },
 
   async save() {
-    const payload = {
-      centerName:      People.val('s_name'),
-      taxId:           People.val('s_tax'),
-      centerPhone:     People.val('s_phone'),
-      centerEmail:     People.val('s_email'),
-      centerAddress:   People.val('s_addr'),
-      promptpayId:     People.val('s_pp'),
-      promptpayName:   People.val('s_ppname'),
-      siteUrl:         People.val('s_site'),
-      inviteTtlHours:  People.val('s_invite'),
-      resetTtlMinutes: People.val('s_reset'),
-      sessionTtlHours: People.val('s_session'),
-      ageBands:        JSON.stringify(this.bands),
-    };
+    const payload = {};
+    Object.keys(this.draft).forEach(k => {
+      if (k !== 'ageBands') payload[k] = this.draft[k];
+    });
+    if (this.draft.ageBands) payload.ageBands = JSON.stringify(this.bands);
 
     const res = await API.call('saveSettings', payload);
     if (!res.ok) return UI.toast(res.message, 'error');
 
-    this.data = Object.assign({}, this.data, res.data || {});
+    this.data  = Object.assign({}, this.data, res.data || {});
+    this.draft = {};
+    this.info.bands = this.bands.slice();
     API.clearCache();
     UI.toast('บันทึกการตั้งค่าแล้ว');
+    this.paint(document.getElementById('stBody'));
   },
 };
 
