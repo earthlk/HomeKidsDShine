@@ -81,8 +81,9 @@ class Book {
   constructor() { this.sheets = {}; }
   getSheetByName(n) { return this.sheets[n] || null; }
   insertSheet(n) { this.sheets[n] = new Sheet(n); return this.sheets[n]; }
-  getId()  { return 'MEM'; }
-  getUrl() { return 'about:blank'; }
+  getId()   { return 'MEM'; }
+  getUrl()  { return 'about:blank'; }
+  getName() { return 'ชีตในหน่วยความจำ'; }
 }
 
 const pad = n => String(n).padStart(2, '0');

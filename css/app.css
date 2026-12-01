@@ -3329,3 +3329,105 @@ button.crow:hover { background: var(--cream); }
   .crow--pick .crow__when { grid-column: 2; }
   .crow--pick .irow__act { grid-column: 3; }
 }
+
+/* ── หน้าตั้งค่าศูนย์: ส่วนประกอบ ───────────────────────────
+   ค่าที่ตั้งครั้งเดียวแล้วทั้งระบบใช้ร่วมกัน อ่านมากกว่ากรอก
+   ข้อความอธิบายจึงมีน้ำหนักพอ ๆ กับช่องกรอก */
+.sttext {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--t-sm);
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+.sttext:last-of-type { margin-bottom: var(--sp-3); }
+
+.stlist {
+  margin: 0 0 var(--sp-3);
+  padding-left: var(--sp-4);
+  font-size: var(--t-sm);
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+.stlist b { color: var(--ink); font-weight: 600; }
+
+/* ตัวเลขที่ระบบรายงานกลับมา ไม่ใช่ช่องให้กรอก จึงไม่ทำหน้าตาเป็น input */
+.stfact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--cream);
+  border-radius: var(--r-md);
+  margin-bottom: var(--sp-2);
+}
+.stfact__k { font-size: var(--t-sm); color: var(--ink-soft); }
+.stfact__v { font-size: var(--t-md); font-weight: 600; color: var(--ink); }
+/* เหลือน้อยไม่ได้บอกด้วยสีอย่างเดียว มีเส้นขอบซ้ายเป็นตัวบอกอีกทาง */
+.stfact--warn {
+  background: var(--coral-tint);
+  border-left: 3px solid var(--coral);
+}
+
+.stgo { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+
+.stnums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.stnum {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--cream);
+  border-radius: var(--r-md);
+}
+.stnum__v { font-size: var(--t-md); font-weight: 600; color: var(--ink); }
+.stnum__k { font-size: var(--t-xs); color: var(--mist); }
+
+/* ── ช่วงอายุ: แถวแก้ไขได้ ──────────────────────────────────
+   ชื่อกลุ่มกว้างสุดเพราะเป็นของที่อ่านบ่อยที่สุด ตัวเลขแคบพอให้เห็นสองหลัก */
+.ages { display: flex; flex-direction: column; gap: var(--sp-2); }
+.ages__r {
+  display: grid;
+  grid-template-columns: 1fr 72px auto 72px 32px;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.ages__dash { font-size: var(--t-xs); color: var(--mist); }
+.ages__x {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--mist);
+  cursor: pointer;
+  font-size: var(--t-sm);
+}
+.ages__x:hover { background: var(--coral-tint); color: var(--coral); }
+.ages__act { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
+
+/* จอแคบ: ชื่อกลุ่มขึ้นบรรทัดของตัวเอง ตัวเลขค่อยเรียงข้างล่าง
+   บีบห้าช่องลงบรรทัดเดียวแล้วเลขสองหลักโดนตัด อ่านไม่ออกว่าถึงกี่ขวบ */
+@media (max-width: 520px) {
+  .ages__r {
+    grid-template-columns: 1fr auto 1fr 32px;
+    gap: var(--sp-2);
+  }
+  .ages__r > [data-age-label] { grid-column: 1 / -1; }
+}
+
+/* ปุ่มบันทึกลอยติดขอบล่าง หน้านี้ยาวแปดหัวข้อ
+   ถ้าปุ่มอยู่ล่างสุดจริง แก้ช่องบนสุดแล้วต้องเลื่อนผ่านทุกอย่างก่อนถึงจะบันทึกได้
+   และระหว่างเลื่อนจะไม่มีอะไรยืนยันว่าของที่แก้ไว้ยังอยู่ */
+.stbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: var(--sp-3) 0 calc(var(--sp-3) + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--cream) 60%, transparent);
+}

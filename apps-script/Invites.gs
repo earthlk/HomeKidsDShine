@@ -12,6 +12,17 @@
 // ถ้าชีตรั่วก็ยังสวมบัญชีคนอื่นไม่ได้
 // ============================================================
 
+// ── ค่าที่ศูนย์ตั้งเองได้จากหน้าตั้งค่าศูนย์ ────────────────
+// ค่าใน Config.gs เป็นค่าตั้งต้นเมื่อยังไม่เคยตั้ง ของเก่าจึงไม่พังตอนอัปเดต
+//
+// ที่ต้องตั้งได้เพราะสามค่านี้เปลี่ยนจริงในชีวิตจริง เปลี่ยนชื่อศูนย์
+// ย้ายที่อยู่เว็บ หรือพบว่าลิงก์สามวันสั้นไปสำหรับผู้ปกครองที่ไม่ได้เปิดอีเมลทุกวัน
+// ถ้าฝังไว้ในโค้ด การแก้เรื่องพวกนี้ต้องรอคนแก้โค้ดแล้ว deploy ใหม่
+function centerName() { return setting('centerName', CENTER_NAME); }
+function siteUrl()    { return setting('siteUrl', SITE_URL); }
+function inviteTtl()  { return settingNum('inviteTtlHours', INVITE_TTL_HOURS); }
+function resetTtl()   { return settingNum('resetTtlMinutes', RESET_TTL_MINUTES); }
+
 // ── สร้าง token ─────────────────────────────────────────────
 // ยาว 40 ตัวอักษรฐานสิบหก เดาไม่ได้ในทางปฏิบัติ
 function newInviteToken() {
@@ -41,7 +52,7 @@ function isVerified(user) {
 function issueInvite(user) {
   const token   = newInviteToken();
   const expires = Utilities.formatDate(
-    new Date(Date.now() + INVITE_TTL_HOURS * 3600 * 1000), TZ, 'yyyy-MM-dd HH:mm:ss'
+    new Date(Date.now() + inviteTtl() * 3600 * 1000), TZ, 'yyyy-MM-dd HH:mm:ss'
   );
 
   updateRow(SHEET.USERS, {
@@ -51,7 +62,7 @@ function issueInvite(user) {
     inviteExpires: expires,
   });
 
-  const link = String(SITE_URL).replace(/\/+$/, '/') + '?invite=' + token;
+  const link = String(siteUrl()).replace(/\/+$/, '/') + '?invite=' + token;
 
   let sent = false;
   try {
@@ -72,14 +83,14 @@ function sendInviteEmail(user, link) {
     parent:  'ผู้ปกครอง',
   }[user.role] || user.role;
 
-  const subject = 'ยืนยันอีเมลเพื่อเปิดใช้งานบัญชี ' + CENTER_NAME;
+  const subject = 'ยืนยันอีเมลเพื่อเปิดใช้งานบัญชี ' + centerName();
 
   const text =
     'สวัสดีค่ะ คุณ' + user.name + '\n\n' +
-    'ศูนย์ ' + CENTER_NAME + ' เปิดบัญชีสำหรับคุณไว้แล้ว ในสิทธิ์' + roleWord + '\n' +
+    'ศูนย์ ' + centerName() + ' เปิดบัญชีสำหรับคุณไว้แล้ว ในสิทธิ์' + roleWord + '\n' +
     'เปิดลิงก์ข้างล่างเพื่อยืนยันอีเมลและตั้งรหัสผ่านของตัวเอง\n\n' +
     link + '\n\n' +
-    'ลิงก์นี้ใช้ได้ภายใน ' + INVITE_TTL_HOURS + ' ชั่วโมง ถ้าหมดอายุแล้วแจ้งผู้ดูแลศูนย์ให้ส่งใหม่\n' +
+    'ลิงก์นี้ใช้ได้ภายใน ' + inviteTtl() + ' ชั่วโมง ถ้าหมดอายุแล้วแจ้งผู้ดูแลศูนย์ให้ส่งใหม่\n' +
     'ถ้าไม่ได้เป็นผู้ขอเปิดบัญชีนี้ ไม่ต้องทำอะไร บัญชีจะยังเปิดใช้งานไม่ได้\n';
 
   const html =
@@ -88,7 +99,7 @@ function sendInviteEmail(user, link) {
       '<div style="max-width:520px;margin:0 auto;background:#FFFFFF;' +
       'border:1px solid #E9DDC8;border-radius:20px;padding:28px">' +
 
-        '<p style="margin:0 0 4px;font-size:13px;color:#98876F">' + CENTER_NAME + '</p>' +
+        '<p style="margin:0 0 4px;font-size:13px;color:#98876F">' + centerName() + '</p>' +
         '<h1 style="margin:0 0 18px;font-size:21px;color:#A96246">ยืนยันอีเมลเพื่อเปิดใช้งานบัญชี</h1>' +
 
         '<p style="margin:0 0 14px">สวัสดีค่ะ คุณ' + escHtml(user.name) + '</p>' +
@@ -108,7 +119,7 @@ function sendInviteEmail(user, link) {
         '<hr style="border:none;border-top:1px solid #F3EBDC;margin:20px 0">' +
 
         '<p style="margin:0;font-size:13px;color:#98876F">' +
-          'ลิงก์นี้ใช้ได้ภายใน ' + INVITE_TTL_HOURS + ' ชั่วโมง ถ้าหมดอายุแล้วแจ้งผู้ดูแลศูนย์ให้ส่งใหม่<br>' +
+          'ลิงก์นี้ใช้ได้ภายใน ' + inviteTtl() + ' ชั่วโมง ถ้าหมดอายุแล้วแจ้งผู้ดูแลศูนย์ให้ส่งใหม่<br>' +
           'ถ้าไม่ได้เป็นผู้ขอเปิดบัญชีนี้ ไม่ต้องทำอะไร บัญชีจะยังเปิดใช้งานไม่ได้</p>' +
 
       '</div>' +
@@ -119,7 +130,7 @@ function sendInviteEmail(user, link) {
     subject:  subject,
     body:     text,            // สำรองไว้ให้โปรแกรมอ่านอีเมลที่ไม่รับ HTML
     htmlBody: html,
-    name:     CENTER_NAME,
+    name:     centerName(),
   });
 }
 
@@ -238,7 +249,7 @@ function requestReset(email) {
 function issueReset(user) {
   const token   = newInviteToken();
   const expires = Utilities.formatDate(
-    new Date(Date.now() + RESET_TTL_MINUTES * 60 * 1000), TZ, 'yyyy-MM-dd HH:mm:ss'
+    new Date(Date.now() + resetTtl() * 60 * 1000), TZ, 'yyyy-MM-dd HH:mm:ss'
   );
 
   updateRow(SHEET.USERS, {
@@ -247,7 +258,7 @@ function issueReset(user) {
     inviteExpires: expires,
   });
 
-  const link = String(SITE_URL).replace(/\/+$/, '/') + '?reset=' + token;
+  const link = String(siteUrl()).replace(/\/+$/, '/') + '?reset=' + token;
 
   let sent = false;
   try {
@@ -261,14 +272,14 @@ function issueReset(user) {
 }
 
 function sendResetEmail(user, link) {
-  const subject = 'ตั้งรหัสผ่านใหม่ของบัญชี ' + CENTER_NAME;
+  const subject = 'ตั้งรหัสผ่านใหม่ของบัญชี ' + centerName();
 
   const text =
     'สวัสดีค่ะ คุณ' + user.name + '\n\n' +
-    'มีการขอตั้งรหัสผ่านใหม่ของบัญชีนี้ที่ ' + CENTER_NAME + '\n' +
+    'มีการขอตั้งรหัสผ่านใหม่ของบัญชีนี้ที่ ' + centerName() + '\n' +
     'เปิดลิงก์ข้างล่างเพื่อตั้งรหัสผ่านใหม่\n\n' +
     link + '\n\n' +
-    'ลิงก์นี้ใช้ได้ภายใน ' + RESET_TTL_MINUTES + ' นาที\n' +
+    'ลิงก์นี้ใช้ได้ภายใน ' + resetTtl() + ' นาที\n' +
     'ถ้าไม่ได้เป็นผู้ขอ ไม่ต้องทำอะไร รหัสผ่านเดิมยังใช้ได้ตามปกติ\n';
 
   const html =
@@ -277,7 +288,7 @@ function sendResetEmail(user, link) {
       '<div style="max-width:520px;margin:0 auto;background:#FFFFFF;' +
       'border:1px solid #E9DDC8;border-radius:20px;padding:28px">' +
 
-        '<p style="margin:0 0 4px;font-size:13px;color:#98876F">' + CENTER_NAME + '</p>' +
+        '<p style="margin:0 0 4px;font-size:13px;color:#98876F">' + centerName() + '</p>' +
         '<h1 style="margin:0 0 18px;font-size:21px;color:#A96246">ตั้งรหัสผ่านใหม่</h1>' +
 
         '<p style="margin:0 0 14px">สวัสดีค่ะ คุณ' + escHtml(user.name) + '</p>' +
@@ -297,14 +308,14 @@ function sendResetEmail(user, link) {
         '<hr style="border:none;border-top:1px solid #F3EBDC;margin:20px 0">' +
 
         '<p style="margin:0;font-size:13px;color:#98876F">' +
-          'ลิงก์นี้ใช้ได้ภายใน ' + RESET_TTL_MINUTES + ' นาที<br>' +
+          'ลิงก์นี้ใช้ได้ภายใน ' + resetTtl() + ' นาที<br>' +
           'ถ้าไม่ได้เป็นผู้ขอ ไม่ต้องทำอะไร รหัสผ่านเดิมยังใช้ได้ตามปกติ</p>' +
 
       '</div>' +
     '</div>';
 
   MailApp.sendEmail({
-    to: user.email, subject: subject, body: text, htmlBody: html, name: CENTER_NAME,
+    to: user.email, subject: subject, body: text, htmlBody: html, name: centerName(),
   });
 }
 

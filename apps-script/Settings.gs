@@ -15,7 +15,39 @@ var SETTING_KEYS = {
   centerPhone:   true,
   centerAddress: true,
   taxId:         true,
+
+  // ── ค่าที่เคยเป็นค่าคงที่ใน Config.gs ────────────────────
+  // ย้ายมาอยู่ที่นี่เพราะเป็นของที่ศูนย์ควรแก้เองได้ ไม่ใช่ของที่ต้องรอ deploy
+  // ค่าใน Config.gs ยังอยู่ ทำหน้าที่เป็นค่าตั้งต้นเมื่อยังไม่เคยตั้งในชีต
+  centerName:      true,   // ขึ้นหัวอีเมลเชิญและอีเมลตั้งรหัสใหม่
+  centerEmail:     true,   // ที่อยู่ให้ผู้ปกครองติดต่อกลับ ขึ้นบนใบเสร็จ
+  siteUrl:         true,   // ที่อยู่หน้าเว็บ ใช้ประกอบลิงก์ในอีเมล
+  inviteTtlHours:  true,   // ลิงก์เชิญใช้ได้กี่ชั่วโมง
+  resetTtlMinutes: true,   // ลิงก์ตั้งรหัสใหม่ใช้ได้กี่นาที
+  sessionTtlHours: true,   // ล็อกอินค้างได้กี่ชั่วโมงก่อนต้องเข้าใหม่
+  ageBands:        true,   // ช่วงอายุของกลุ่มเด็ก เก็บเป็น JSON
 };
+
+// ค่าตัวเลขมีขอบเขตที่ยอมรับได้ ตั้งนอกช่วงนี้แล้วระบบจะใช้งานไม่ได้จริง
+// เช่น ลิงก์เชิญอายุ 5 นาทีคือลิงก์ที่หมดอายุก่อนคนเปิดอีเมลเจอ
+var SETTING_RANGE = {
+  inviteTtlHours:  { min: 1,  max: 720,  unit: 'ชั่วโมง' },
+  resetTtlMinutes: { min: 10, max: 1440, unit: 'นาที' },
+  sessionTtlHours: { min: 1,  max: 720,  unit: 'ชั่วโมง' },
+};
+
+// ── อ่านค่าเดียว พร้อมค่าตั้งต้น ────────────────────────────
+// ใช้แทนการอ้างค่าคงที่ตรง ๆ ทั่วระบบ
+// ยังไม่เคยตั้งในชีตก็ได้ค่าเดิมจาก Config.gs ของเก่าจึงไม่พังตอนอัปเดต
+function setting(key, fallback) {
+  const v = readSettings()[key];
+  return (v === '' || v === undefined || v === null) ? fallback : v;
+}
+
+function settingNum(key, fallback) {
+  const n = Number(setting(key, fallback));
+  return (isNaN(n) || n <= 0) ? fallback : n;
+}
 
 // ── อ่านค่าทั้งหมด ──────────────────────────────────────────
 function readSettings() {
@@ -65,6 +97,26 @@ function saveSettings(sess, p) {
       throw new Error('พร้อมเพย์ต้องเป็นเบอร์มือถือ 10 หลัก หรือเลขประจำตัวผู้เสียภาษี 13 หลัก');
     }
 
+    // ตัวเลขที่ตั้งนอกช่วงจะทำให้ระบบใช้งานไม่ได้จริง ตีกลับตั้งแต่ตรงนี้
+    if (SETTING_RANGE[k] && value) {
+      const lim = SETTING_RANGE[k];
+      const n   = Number(value);
+      if (isNaN(n) || n < lim.min || n > lim.max) {
+        throw new Error('ค่านี้ต้องอยู่ระหว่าง ' + lim.min + ' ถึง ' + lim.max + ' ' + lim.unit);
+      }
+      value = String(n);
+    }
+
+    if (k === 'siteUrl' && value && value.indexOf('http') !== 0) {
+      throw new Error('ที่อยู่หน้าเว็บต้องขึ้นต้นด้วย http หรือ https');
+    }
+
+    if (k === 'ageBands' && value) value = cleanAgeBands(value);
+
+    if (k === 'centerEmail' && value && value.indexOf('@') < 0) {
+      throw new Error('อีเมลศูนย์ไม่ถูกต้อง');
+    }
+
     if (current[k]) updateRow(SHEET.SETTINGS, { id: k, value: value });
     else            insertRow(SHEET.SETTINGS, { id: k, value: value });
     saved++;
@@ -73,6 +125,82 @@ function saveSettings(sess, p) {
   if (!saved) throw new Error('ไม่มีค่าที่บันทึกได้');
   audit(sess.userId, 'SAVE_SETTINGS', 'settings', Object.keys(incoming).join(','));
   return readSettings();
+}
+
+// ── ข้อมูลระบบสำหรับหน้าตั้งค่า ─────────────────────────────
+// ของจริงที่ตรวจสอบได้ ไม่ใช่สวิตช์ที่ไม่ได้ต่อกับอะไร
+//
+// โควตาอีเมลสำคัญกว่าที่คิด Google ให้วันละจำนวนจำกัด ใช้หมดแล้ว
+// ลิงก์เชิญกับลิงก์ตั้งรหัสใหม่จะส่งไม่ออกเงียบ ๆ จนถึงเที่ยงคืน
+// ถ้าไม่มีที่ไหนบอก จะรู้ตัวตอนมีคนบ่นว่าไม่ได้รับอีเมลเท่านั้น
+function getSystemInfo(sess) {
+  const ss = getSS();
+  const n  = name => readAll(name).length;
+
+  let quota = -1;
+  try { quota = MailApp.getRemainingDailyQuota(); } catch (e) {}
+
+  return {
+    version:    APP_VERSION,
+    sheetUrl:   ss.getUrl(),
+    sheetName:  ss.getName(),
+    mailQuota:  quota,
+    counts: {
+      users:    n(SHEET.USERS),
+      parents:  n(SHEET.PARENTS),
+      children: n(SHEET.CHILDREN),
+      trainers: n(SHEET.TRAINERS),
+      courses:  n(SHEET.COURSES),
+      sessions: n(SHEET.SESSIONS),
+      payments: n(SHEET.FEEPAYMENTS),
+    },
+    // ค่าตั้งต้นที่โค้ดใช้เมื่อยังไม่เคยตั้งค่าเอง ให้หน้าเว็บเอาไปขึ้นเป็น placeholder
+    defaults: {
+      centerName:      CENTER_NAME,
+      siteUrl:         SITE_URL,
+      inviteTtlHours:  INVITE_TTL_HOURS,
+      resetTtlMinutes: RESET_TTL_MINUTES,
+      sessionTtlHours: SESSION_TTL / 3600,
+      ageBands:        AGE_BANDS_DEFAULT,
+    },
+    bands: ageBands(),
+  };
+}
+
+// ── ช่วงอายุของกลุ่มเด็ก ────────────────────────────────────
+// เก็บเป็น JSON ก้อนเดียว เพราะเป็นรายการที่เพิ่มลดจำนวนได้
+// แยกเป็นคีย์ละช่วงจะต้องมีคีย์ว่างรออยู่ล่วงหน้า หรือคอยลบคีย์เก่าทิ้ง
+//
+// ตรวจที่นี่ที่เดียว ถ้าข้อมูลเพี้ยนแล้วหลุดลงชีต หน้าเด็กจะจัดกลุ่มมั่วทั้งหน้า
+// โดยไม่มี error ให้ใครเห็น
+function cleanAgeBands(raw) {
+  let list;
+  try { list = JSON.parse(raw); } catch (e) { throw new Error('ช่วงอายุผิดรูปแบบ'); }
+  if (!list || !list.length) throw new Error('ต้องมีช่วงอายุอย่างน้อยหนึ่งช่วง');
+
+  const out  = [];
+  let   prev = -1;
+
+  list.forEach((b, i) => {
+    const label = String(b.label || '').trim();
+    const min   = Number(b.min);
+    const max   = Number(b.max);
+
+    if (!label) throw new Error('ช่วงที่ ' + (i + 1) + ' ยังไม่ได้ตั้งชื่อ');
+    if (isNaN(min) || isNaN(max) || min < 0 || max < min) {
+      throw new Error(label + ': อายุเริ่มต้องไม่มากกว่าอายุสิ้นสุด');
+    }
+    // ช่วงต้องต่อกันพอดี ไม่เว้นและไม่ทับ ไม่งั้นจะมีเด็กที่ไม่เข้ากลุ่มไหนเลย
+    // หรือเข้าสองกลุ่มพร้อมกันแล้วแต่ว่าวนเจออันไหนก่อน
+    if (min !== prev + 1) {
+      throw new Error(label + ': อายุต้องเริ่มที่ ' + (prev + 1) +
+        ' เพื่อให้ต่อจากช่วงก่อนหน้าพอดี ไม่มีอายุไหนตกหล่นหรือซ้อนกัน');
+    }
+    prev = max;
+    out.push({ id: 'b' + (i + 1), label: label, min: min, max: max });
+  });
+
+  return JSON.stringify(out);
 }
 
 function isPromptPayId(value) {

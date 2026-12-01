@@ -144,6 +144,7 @@ const ROUTES = {
   getIncomeBoard:  { roles: [ROLE.ADMIN, ROLE.PARENT], fn: (s, p) => getIncomeBoard(s, p) },
   getPayQR:        { roles: [ROLE.ADMIN, ROLE.PARENT], fn: (s, p) => getPayQR(s, p) },
   getSettings:     { roles: [ROLE.ADMIN, ROLE.PARENT], fn: (s)    => getSettings(s) },
+  getSystemInfo:   { roles: [ROLE.ADMIN], fn: (s, p) => getSystemInfo(s) },
   saveSettings:    { roles: [ROLE.ADMIN], fn: (s, p) => saveSettings(s, p) },
   recordPayment:   { roles: [ROLE.ADMIN], fn: (s, p) => recordPayment(s, p) },
   recordPayments:  { roles: [ROLE.ADMIN], fn: (s, p) => recordPayments(s, p) },

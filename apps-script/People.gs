@@ -9,13 +9,29 @@
 // ── อายุและช่วงอายุ ─────────────────────────────────────────
 // คำนวณที่หลังบ้าน เพราะหน้าจอจัดกลุ่มและเรียงตามช่วงอายุ
 // ถ้าต่างคนต่างคำนวณ เด็กคนเดียวกันอาจตกคนละกลุ่มในคนละหน้า
-const AGE_BANDS = [
+const AGE_BANDS_DEFAULT = [
   { id: 'b1', label: 'เตาะแตะ 1–3 ขวบ',     min: 0,  max: 3  },
   { id: 'b2', label: 'อนุบาล 4–6 ขวบ',      min: 4,  max: 6  },
   { id: 'b3', label: 'ประถมต้น 7–9 ขวบ',    min: 7,  max: 9  },
   { id: 'b4', label: 'ประถมปลาย 10–12 ขวบ', min: 10, max: 12 },
   { id: 'b5', label: 'โตกว่า 12 ขวบ',       min: 13, max: 99 },
 ];
+
+// ศูนย์แต่ละที่แบ่งกลุ่มอายุไม่เหมือนกัน ตั้งได้ที่หน้าตั้งค่าศูนย์
+// ค่าข้างบนเป็นค่าตั้งต้นเมื่อยังไม่เคยตั้ง
+//
+// อ่านพังก็ใช้ค่าตั้งต้น ไม่โยน error ออกไป เพราะหน้าเด็กทั้งหน้าไม่ควรล่ม
+// เพราะค่าตั้งค่าเพี้ยนค่าเดียว — saveSettings ตรวจรูปแบบไว้แล้วตั้งแต่ตอนบันทึก
+function ageBands() {
+  const raw = setting('ageBands', '');
+  if (!raw) return AGE_BANDS_DEFAULT;
+  try {
+    const list = JSON.parse(raw);
+    return (list && list.length) ? list : AGE_BANDS_DEFAULT;
+  } catch (e) {
+    return AGE_BANDS_DEFAULT;
+  }
+}
 
 function ageOf(dob) {
   const s = String(dob || '');
@@ -31,8 +47,9 @@ function ageOf(dob) {
 
 function bandOf(age) {
   if (age === null) return 'b0';
-  for (let i = 0; i < AGE_BANDS.length; i++) {
-    if (age >= AGE_BANDS[i].min && age <= AGE_BANDS[i].max) return AGE_BANDS[i].id;
+  const bands = ageBands();
+  for (let i = 0; i < bands.length; i++) {
+    if (age >= bands[i].min && age <= bands[i].max) return bands[i].id;
   }
   return 'b0';
 }
@@ -98,7 +115,7 @@ function getPeople(sess) {
     .filter(c => String(c.parentId) === String(pid))
     .map(c => c.nickname || c.name || '');
 
-  const bands = AGE_BANDS.concat([{ id: 'b0', label: 'ยังไม่ได้กรอกวันเกิด' }]);
+  const bands = ageBands().concat([{ id: 'b0', label: 'ยังไม่ได้กรอกวันเกิด' }]);
 
   if (sess.role === ROLE.ADMIN) {
     return {

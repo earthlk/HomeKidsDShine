@@ -3,6 +3,12 @@
 // ล็อกอิน / session / สิทธิ์
 // ============================================================
 
+// อายุของการล็อกอิน ตั้งได้ที่หน้าตั้งค่าศูนย์
+// ค่าใน Config.gs เป็นค่าตั้งต้นเมื่อยังไม่เคยตั้ง
+function sessionTtl() {
+  return settingNum('sessionTtlHours', SESSION_TTL / 3600) * 3600;
+}
+
 // ── เข้ารหัสรหัสผ่าน ────────────────────────────────────────
 function hashPassword(pw) {
   const bytes = Utilities.computeDigest(
@@ -55,11 +61,11 @@ function createSession(user) {
     role:    user.role,
     name:    user.name,
     email:   user.email,
-    expires: Date.now() + SESSION_TTL * 1000,
+    expires: Date.now() + sessionTtl() * 1000,
   };
   const raw = JSON.stringify(sess);
 
-  CacheService.getScriptCache().put('s_' + token, raw, SESSION_TTL);
+  CacheService.getScriptCache().put('s_' + token, raw, sessionTtl());
   PropertiesService.getScriptProperties().setProperty('s_' + token, raw);
 
   // กวาด session ที่หมดอายุทิ้งตรงนี้ เพราะเป็นจุดเดียวที่ของใหม่งอกขึ้นมา
@@ -81,7 +87,7 @@ function validateToken(token) {
   if (!raw) {
     raw = props.getProperty('s_' + token);
     if (!raw) return null;
-    cache.put('s_' + token, raw, SESSION_TTL);   // ดึงกลับเข้า cache
+    cache.put('s_' + token, raw, sessionTtl());   // ดึงกลับเข้า cache
   }
 
   const sess = JSON.parse(raw);
@@ -92,9 +98,9 @@ function validateToken(token) {
   }
 
   // ต่ออายุทุกครั้งที่ใช้งาน
-  sess.expires = Date.now() + SESSION_TTL * 1000;
+  sess.expires = Date.now() + sessionTtl() * 1000;
   const updated = JSON.stringify(sess);
-  cache.put('s_' + token, updated, SESSION_TTL);
+  cache.put('s_' + token, updated, sessionTtl());
   props.setProperty('s_' + token, updated);
 
   // ติด token กลับไปด้วย เพื่อให้ฟังก์ชันที่แก้ข้อมูลของตัวเอง
@@ -113,7 +119,7 @@ function refreshSession(sess, patch) {
   delete next.token;
 
   const raw = JSON.stringify(next);
-  CacheService.getScriptCache().put('s_' + sess.token, raw, SESSION_TTL);
+  CacheService.getScriptCache().put('s_' + sess.token, raw, sessionTtl());
   PropertiesService.getScriptProperties().setProperty('s_' + sess.token, raw);
 }
 

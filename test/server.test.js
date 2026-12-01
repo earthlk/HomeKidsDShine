@@ -705,6 +705,93 @@ test('ย้ายผู้สอนแล้วคาบที่ชนเว�
   assert.ok(Array.isArray(r.data.skipped), 'ไม่ได้รายงานคาบที่ข้าม');
 });
 
+// ── ตั้งค่าศูนย์ ─────────────────────────────────────────────
+// ค่าพวกนี้เคยเป็นค่าคงที่ในโค้ด ย้ายมาอยู่ในชีตแล้วต้องมีคนคอยคุม
+// ว่าของเดิมยังทำงานเหมือนเดิมเมื่อยังไม่เคยตั้งค่า
+
+test('ยังไม่เคยตั้งค่า ระบบใช้ค่าตั้งต้นจาก Config.gs', () => {
+  const g = boot();
+  const t = admin(g);
+  const info = g.call('getSystemInfo', {}, t).data;
+  assert.strictEqual(info.defaults.inviteTtlHours, 72);
+  assert.ok(info.sheetUrl, 'ไม่มีลิงก์ชีต');
+  assert.ok(info.counts.children > 0, 'นับเด็กไม่ได้');
+  // เทียบเป็นข้อความ เพราะอาร์เรย์ที่มาจากใน VM คนละ realm กับของชุดทดสอบ
+  // deepStrictEqual จะไม่ผ่านทั้งที่ค่าเหมือนกันทุกตัว
+  assert.strictEqual(info.bands.map(b => b.id).join(','), 'b1,b2,b3,b4,b5');
+});
+
+test('ตั้งชื่อศูนย์แล้วอีเมลใช้ชื่อใหม่', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.ok(g.call('saveSettings', { centerName: 'ศูนย์ทดสอบชื่อใหม่' }, t).ok);
+
+  const before = g.mails.length;
+  const r = g.call('saveUser',
+    { name: 'ครูทดลอง', email: 'try@example.com', role: 'trainer' }, t);
+  assert.ok(r.ok, r.message);
+  assert.ok(g.mails.length > before, 'ไม่ได้ส่งอีเมลเชิญ');
+  assert.ok(g.mails[g.mails.length - 1].subject.indexOf('ศูนย์ทดสอบชื่อใหม่') >= 0,
+    'อีเมลยังใช้ชื่อเดิม: ' + g.mails[g.mails.length - 1].subject);
+});
+
+test('ตั้งช่วงอายุเองแล้วการจัดกลุ่มเด็กเปลี่ยนตาม', () => {
+  const g = boot();
+  const t = admin(g);
+  const bands = [
+    { label: 'เล็ก', min: 0, max: 5 },
+    { label: 'โต',  min: 6, max: 99 },
+  ];
+  assert.ok(g.call('saveSettings', { ageBands: JSON.stringify(bands) }, t).ok);
+
+  const groups = g.call('getPeople', {}, t).data.bands || [];
+  const names  = groups.map(b => b.label);
+  assert.ok(names.indexOf('เล็ก') >= 0 && names.indexOf('โต') >= 0,
+    'หน้าเด็กยังใช้ช่วงเดิม: ' + names.join(', '));
+});
+
+test('ช่วงอายุที่เว้นช่องไว้บันทึกไม่ได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const gap = [{ label: 'เล็ก', min: 0, max: 5 }, { label: 'โต', min: 8, max: 99 }];
+  const r = g.call('saveSettings', { ageBands: JSON.stringify(gap) }, t);
+  assert.strictEqual(r.ok, false, 'เว้นอายุ 6–7 ไว้แล้วยังบันทึกได้');
+  assert.ok(/ต่อจากช่วงก่อนหน้า/.test(r.message), r.message);
+});
+
+test('ช่วงอายุที่ซ้อนกันบันทึกไม่ได้', () => {
+  const g = boot();
+  const r = g.call('saveSettings', { ageBands: JSON.stringify(
+    [{ label: 'เล็ก', min: 0, max: 6 }, { label: 'โต', min: 5, max: 99 }]) }, admin(g));
+  assert.strictEqual(r.ok, false, 'ช่วงซ้อนกันแล้วยังบันทึกได้');
+});
+
+test('อายุลิงก์ที่ตั้งนอกช่วงที่ใช้งานได้จริงถูกตีกลับ', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.strictEqual(g.call('saveSettings', { inviteTtlHours: 0 }, t).ok, false);
+  assert.strictEqual(g.call('saveSettings', { resetTtlMinutes: 1 }, t).ok, false);
+  assert.ok(g.call('saveSettings', { inviteTtlHours: 48 }, t).ok);
+});
+
+test('ที่อยู่หน้าเว็บต้องเป็นลิงก์จริง', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.strictEqual(g.call('saveSettings', { siteUrl: 'ศูนย์ของเรา' }, t).ok, false);
+  assert.ok(g.call('saveSettings', { siteUrl: 'https://example.com/' }, t).ok);
+});
+
+test('ผู้ปกครองดูข้อมูลระบบไม่ได้ และเห็นค่าตั้งค่าแค่พร้อมเพย์', () => {
+  const g = boot();
+  const t = parent(g);
+  assert.strictEqual(g.call('getSystemInfo', {}, t).code, 'FORBIDDEN');
+
+  const s = g.call('getSettings', {}, t).data;
+  assert.strictEqual(s.readOnly, true);
+  assert.strictEqual(s.taxId, undefined, 'เลขผู้เสียภาษีของศูนย์หลุดไปถึงผู้ปกครอง');
+  assert.strictEqual(s.siteUrl, undefined);
+});
+
 // ── สรุปผล ──────────────────────────────────────────────────
 
 if (fails.length) {
