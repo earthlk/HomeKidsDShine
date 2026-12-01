@@ -128,6 +128,38 @@ const Payouts = {
     this.paintList();
   },
 
+  // ── หนึ่งแถว ──────────────────────────────────────────────
+  // คลิกทั้งแถวคือเลือก ส่วนปุ่มท้ายแถวคือจ่ายเฉพาะคาบนั้น
+  // เหมือนหน้ารับเงินทุกประการ งานชนิดเดียวกันควรกดเหมือนกัน
+  //
+  // เลือกได้แม้อยู่ในมุมมองทุกคน เพราะแถวที่กดบอกอยู่แล้วว่าเป็นของครูคนไหน
+  // ไม่ต้องให้คนไปตั้งตัวกรองเองก่อนแล้วค่อยกลับมากด
+  classRow(c, canPick) {
+    const admin = !this.board.isTrainer;
+    const on    = !!this.picked[c.key];
+
+    return `
+      <div class="crow${admin ? ' crow--pick' : ''}${on ? ' is-picked' : ''}"${
+        admin ? ` data-pick="${UI.esc(c.key)}"` : ''}>
+        ${admin ? `<span class="crow__box${on ? ' is-on' : ''}" aria-hidden="true"></span>` : ''}
+        <span class="crow__when">
+          <b>${UI.esc(UI.thaiDate(c.date, 'short'))}</b>
+          <small>${UI.esc(c.startTime)}</small>
+        </span>
+        <span class="crow__main">
+          <b>${UI.esc(c.courseName || 'ไม่พบคอร์ส')}</b>
+          <small>${this.board.isTrainer || this.who !== 'all'
+            ? '' : UI.esc(c.trainerName) + ' · '}เด็ก ${
+            c.children.length} คน${
+            c.children.length ? ' · ' + UI.esc(c.children.join(' ')) : ''}</small>
+        </span>
+        <span class="crow__fee">${UI.money(c.fee)}</span>
+        ${admin
+          ? `<button class="irow__act" data-payone="${UI.esc(c.key)}">จ่าย</button>`
+          : '<span class="irow__act irow__act--off" aria-hidden="true"></span>'}
+      </div>`;
+  },
+
   // ── มุมมองทุกคน จัดกลุ่มตามครู ────────────────────────────
   // งานจริงของหน้านี้คือ "สิ้นเดือนแล้ว จ่ายครูให้ครบ"
   // หน้าจึงควรเรียงตามคน ไม่ใช่เรียงตามคาบ เพราะเงินโอนเป็นรายคน
@@ -154,19 +186,7 @@ const Payouts = {
             <button class="btn btn--primary btn--sm" data-paytr="${UI.esc(k)}">
               จ่าย ${UI.money(sum)}</button>
           </header>
-          <div class="irows">${rows.map(c => `
-            <div class="crow">
-              <span class="crow__when">
-                <b>${UI.esc(UI.thaiDate(c.date, 'short'))}</b>
-                <small>${UI.esc(c.startTime)}</small>
-              </span>
-              <span class="crow__main">
-                <b>${UI.esc(c.courseName || 'ไม่พบคอร์ส')}</b>
-                <small>เด็ก ${c.children.length} คน${
-                  c.children.length ? ' · ' + UI.esc(c.children.join(' ')) : ''}</small>
-              </span>
-              <span class="crow__fee">${UI.money(c.fee)}</span>
-            </div>`).join('')}</div>
+          <div class="irows">${rows.map(c => this.classRow(c, false)).join('')}</div>
         </section>`;
     }).join('');
 
@@ -181,6 +201,59 @@ const Payouts = {
         Payouts.paintList();
       };
     });
+
+    this.bindRows(box);
+  },
+
+  // ── ผูกคลิกแถวและปุ่มจ่ายรายคาบ ───────────────────────────
+  // ใช้ร่วมกันทั้งมุมมองทุกคนและมุมมองรายคน
+  bindRows(box) {
+    box.querySelectorAll('[data-pick]').forEach(el => {
+      el.onclick = (e) => {
+        if (e.target.closest('[data-payone]')) return;   // ปุ่มท้ายแถวมีงานของมันเอง
+        Payouts.toggleRow(el.dataset.pick);
+      };
+    });
+
+    box.querySelectorAll('[data-payone]').forEach(b => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const c = Payouts.byKey(b.dataset.payone);
+        if (!c) return;
+        Payouts.who = String(c.trainerId);
+        Payouts.picked = {};
+        Payouts.picked[c.key] = true;
+        UI.run(b, 'กำลังเปิด',
+          () => Payouts.confirm([c], Number(c.fee || 0), c.trainerName || ''));
+      };
+    });
+  },
+
+  byKey(key) {
+    return ((this.board && this.board.classes) || [])
+      .find(c => String(c.key) === String(key));
+  },
+
+  // ── คลิกแถวเพื่อเลือก ─────────────────────────────────────
+  // กดแถวของครูที่ยังไม่ได้เลือกอยู่ = ตั้งตัวกรองให้เองแล้วเริ่มชุดใหม่
+  // เพราะหนึ่งรอบจ่ายเป็นของครูคนเดียว ขอบเขตจึงอ่านได้จากแถวที่กด
+  // ไม่ต้องให้คนไปตั้งตัวกรองเองก่อนแล้วค่อยกลับมากด
+  toggleRow(key) {
+    const c = this.byKey(key);
+    if (!c) return;
+
+    const scope = String(c.trainerId || '');
+    if (String(this.who) !== scope) {
+      this.who = scope;
+      this.picked = {};
+      this.picked[key] = true;
+      const body = document.getElementById('poBody');
+      if (body) { this.paint(body); return; }
+    }
+
+    if (this.picked[key]) delete this.picked[key];
+    else this.picked[key] = true;
+    this.paintList();
   },
 
   // ── ตัวกรองผู้ฝึกสอน ──────────────────────────────────────
@@ -272,46 +345,20 @@ const Payouts = {
           <span>เลือกทั้งหมด ${list.length} คาบ</span>
         </label>
       </div>` : '')
-      + '<div class="irows">' + list.map(c => `
-      <div class="crow${canPick ? ' crow--pick' : ''}${
-        canPick && this.picked[c.key] ? ' is-picked' : ''}"${
-        canPick ? ` data-pick="${UI.esc(c.key)}"` : ''}>
-        ${canPick ? `<span class="crow__box${this.picked[c.key] ? ' is-on' : ''}"
-          aria-hidden="true"></span>` : ''}
-        <span class="crow__when">
-          <b>${UI.esc(UI.thaiDate(c.date, 'short'))}</b>
-          <small>${UI.esc(c.startTime)}</small>
-        </span>
-        <span class="crow__main">
-          <b>${UI.esc(c.courseName || 'ไม่พบคอร์ส')}</b>
-          <small>${this.board.isTrainer || this.who !== 'all'
-            ? '' : UI.esc(c.trainerName) + ' · '}เด็ก ${
-            c.children.length} คน${
-            c.children.length ? ' · ' + UI.esc(c.children.join(' ')) : ''}</small>
-        </span>
-        <span class="crow__fee">${UI.money(c.fee)}</span>
-      </div>`).join('') + '</div>';
+      + '<div class="irows">' + list.map(c => this.classRow(c, canPick)).join('') + '</div>';
 
-    if (canPick) {
-      box.querySelectorAll('[data-pick]').forEach(el => {
-        el.onclick = () => {
-          const k = el.dataset.pick;
-          if (Payouts.picked[k]) delete Payouts.picked[k];
-          else Payouts.picked[k] = true;
-          Payouts.paintList();
-        };
+    this.bindRows(box);
+
+    const all = box.querySelector('#pickAll');
+    if (all) all.onclick = (e) => {
+      e.stopPropagation();
+      const on = all.checked;
+      list.forEach(c => {
+        if (on) Payouts.picked[c.key] = true;
+        else delete Payouts.picked[c.key];
       });
-      const all = box.querySelector('#pickAll');
-      all.onclick = (e) => {
-        e.stopPropagation();
-        const on = all.checked;
-        list.forEach(c => {
-          if (on) Payouts.picked[c.key] = true;
-          else delete Payouts.picked[c.key];
-        });
-        Payouts.paintList();
-      };
-    }
+      Payouts.paintList();
+    };
 
     this.paintBar();
   },
@@ -345,9 +392,14 @@ const Payouts = {
         </div>
       </div>`;
 
+    // ล้างแล้วคืนตัวกรองด้วย ไม่ใช่แค่เอาที่ติ๊กออก
+    // ตัวกรองถูกตั้งให้เองตอนกดปุ่มของคนนั้น มันจึงเป็นส่วนหนึ่งของสิ่งที่เลือกไว้
+    // ล้างครึ่งเดียวแล้วเหลือมุมมองที่เห็นคนเดียว คือสภาพที่ไม่มีใครตั้งใจให้เป็น
     bar.querySelector('[data-act="clear"]').onclick = () => {
       Payouts.picked = {};
-      Payouts.paintList();
+      Payouts.who = 'all';
+      const body = document.getElementById('poBody');
+      if (body) Payouts.paint(body); else Payouts.paintList();
     };
     bar.querySelector('[data-act="open"]').onclick = (e) =>
       UI.run(e.currentTarget, 'กำลังเปิด', () => Payouts.confirm(chosen, total, name));

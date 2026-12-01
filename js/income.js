@@ -240,9 +240,36 @@ const Income = {
     box.querySelectorAll('[data-fee]').forEach(b => {
       b.onclick = () => Income.openFee(b.dataset.fee);
     });
-    box.querySelectorAll('[data-pay]').forEach(b => {
-      b.onclick = () => Income.openPay(b.dataset.pay);
+    box.querySelectorAll('[data-isel]').forEach(b => {
+      b.onclick = () => Income.toggleRow(b.dataset.isel);
     });
+  },
+
+  // ── คลิกแถวเพื่อเลือก ─────────────────────────────────────
+  // กดแถวของบ้านที่ยังไม่ได้เลือกอยู่ = ตั้งตัวกรองให้เองแล้วเริ่มชุดใหม่
+  // เพราะเงินก้อนหนึ่งมาจากคนจ่ายคนเดียว ขอบเขตจึงอ่านได้จากแถวที่กด
+  // ไม่ต้องให้คนไปตั้งตัวกรองเองก่อนแล้วค่อยกลับมากด
+  //
+  // ของเดิมที่เลือกไว้ไม่ได้หายไปเฉย ๆ มันรวมกับบ้านใหม่ไม่ได้อยู่แล้ว
+  // และตัวกรองด้านบนเปลี่ยนให้เห็นว่าตอนนี้อยู่บ้านไหน
+  toggleRow(id) {
+    const r = this.find(id);
+    if (!r || !(r.due > 0) || r.status === 'noprice') return;
+
+    const scope = String(r.parentId || '');
+    if (!scope) return;
+
+    if (String(this.who) !== scope) {
+      this.who = scope;
+      this.picked = {};
+      this.picked[id] = true;
+      const body = document.getElementById('inBody');
+      if (body) { this.paint(body); return; }
+    }
+
+    if (this.picked[id]) delete this.picked[id];
+    else this.picked[id] = true;
+    this.paintList();
   },
 
   // ── ดูทุกบ้าน จัดกลุ่มตามครอบครัว ─────────────────────────
@@ -319,9 +346,14 @@ const Income = {
         </div>
       </div>`;
 
+    // ล้างแล้วคืนตัวกรองด้วย ไม่ใช่แค่เอาที่ติ๊กออก
+    // ตัวกรองถูกตั้งให้เองตอนกดปุ่มของคนนั้น มันจึงเป็นส่วนหนึ่งของสิ่งที่เลือกไว้
+    // ล้างครึ่งเดียวแล้วเหลือมุมมองที่เห็นคนเดียว คือสภาพที่ไม่มีใครตั้งใจให้เป็น
     bar.querySelector('[data-act="clear"]').onclick = () => {
       Income.picked = {};
-      Income.paintList();
+      Income.who = 'all';
+      const body = document.getElementById('inBody');
+      if (body) Income.paint(body); else Income.paintList();
     };
     bar.querySelector('[data-act="open"]').onclick = (e) =>
       UI.run(e.currentTarget, 'กำลังเปิด', () => Income.openBatch(chosen));
@@ -337,6 +369,11 @@ const Income = {
     const pick    = canPick && owed;
     const on      = pick && !!this.picked[r.id];
 
+    // คลิกทั้งแถวคือเลือก เหมือนหน้าจ่ายค่าสอน
+    // เลือกได้แม้ยังไม่ได้ตั้งตัวกรอง เพราะแถวที่กดบอกอยู่แล้วว่าเป็นของบ้านไหน
+    // ปุ่มท้ายแถวจึงเป็นทางเดียวที่เปิดรายละเอียด ไม่ใช่ทั้งแถวแบบเดิม
+    const selectable = admin && this.tab === 'due' && owed && !!String(r.parentId || '');
+
     return `
       <div class="irow${noPrice ? ' irow--alert' : ''}${on ? ' is-picked' : ''}">
         ${canPick ? `<label class="irow__pick">
@@ -344,7 +381,9 @@ const Income = {
             ${on ? 'checked' : ''}${pick ? '' : ' disabled'}
             aria-label="เลือก ${UI.esc(r.childName)} ${UI.esc(r.courseName)}">
         </label>` : ''}
-        <button class="irow__open" data-fee="${UI.esc(r.id)}">
+        <button class="irow__open"${selectable
+          ? ` data-isel="${UI.esc(r.id)}" aria-pressed="${on ? 'true' : 'false'}"`
+          : ` data-fee="${UI.esc(r.id)}"`}>
           <span class="irow__who">
             ${UI.esc(r.childName)}
             <small>${UI.esc(r.courseName)}${
@@ -360,7 +399,7 @@ const Income = {
           </span>
         </button>
         ${admin && owed
-          ? `<button class="irow__act" data-pay="${UI.esc(r.id)}">รับเงิน</button>`
+          ? `<button class="irow__act" data-fee="${UI.esc(r.id)}">รับเงิน</button>`
           : '<span class="irow__act irow__act--off" aria-hidden="true"></span>'}
       </div>`;
   },

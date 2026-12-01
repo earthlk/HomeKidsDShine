@@ -3319,3 +3319,13 @@ button.crow:hover { background: var(--cream); }
 @media (max-width: 520px) {
   .stbar .btn { width: 100%; }
 }
+
+/* แถวคาบสอนของผู้ดูแลระบบมีปุ่มจ่ายต่อท้าย เหมือนปุ่มรับเงินในหน้ารับเงิน
+   คลิกทั้งแถวคือเลือก ปุ่มท้ายแถวคือลงมือกับคาบนั้นคาบเดียว */
+.crow--pick { grid-template-columns: 20px 62px 1fr auto auto; }
+.crow--pick .irow__act { margin-left: var(--sp-2); }
+@media (max-width: 520px) {
+  .crow--pick { grid-template-columns: 20px 1fr auto; }
+  .crow--pick .crow__when { grid-column: 2; }
+  .crow--pick .irow__act { grid-column: 3; }
+}
