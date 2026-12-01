@@ -146,6 +146,7 @@ const ROUTES = {
   getSettings:     { roles: [ROLE.ADMIN, ROLE.PARENT], fn: (s)    => getSettings(s) },
   saveSettings:    { roles: [ROLE.ADMIN], fn: (s, p) => saveSettings(s, p) },
   recordPayment:   { roles: [ROLE.ADMIN], fn: (s, p) => recordPayment(s, p) },
+  recordPayments:  { roles: [ROLE.ADMIN], fn: (s, p) => recordPayments(s, p) },
   removePayment:   { roles: [ROLE.ADMIN], fn: (s, p) => removePayment(s, p) },
 
   // สรุปการเงิน — รวมรายรับรายจ่ายของศูนย์ ผู้ดูแลระบบเท่านั้น

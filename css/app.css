@@ -3200,3 +3200,89 @@ button.crow:hover { background: var(--cream); }
   background: var(--sage);
   vertical-align: middle;
 }
+
+/* ── รับเงิน: จัดกลุ่มตามครอบครัว ──────────────────────────
+   เงินก้อนหนึ่งมาจากคนจ่ายคนเดียว รายการจึงเรียงตามคนจ่าย
+   หัวกลุ่มบอกยอดรวมของบ้านนั้น และเป็นที่อยู่ของปุ่มรับรวม */
+.fam { margin-bottom: var(--sp-4); }
+.fam:last-child { margin-bottom: 0; }
+
+.fam__h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-1) var(--sp-2);
+}
+
+.fam__who {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.fam__who small { font-weight: 400; font-size: var(--t-xs); color: var(--mist); }
+
+/* ── รับเงินรวม: ช่องลงยอดรายตัว ───────────────────────────
+   ยอดรวมพิมพ์ครั้งเดียวข้างบน ตรงนี้คือผลที่ระบบไล่ลงให้
+   เปิดให้แก้ได้ เพราะบางบ้านสั่งมาว่าก้อนนี้จ่ายของคนโต */
+.alloc {
+  margin: var(--sp-3) 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.alloc__h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--cream);
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--t-xs);
+  color: var(--mist);
+}
+.alloc__sum { font-weight: 600; color: var(--ink); }
+
+.alloc__r {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+}
+.alloc__r:first-of-type { border-top: none; }
+
+.alloc__who {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: var(--t-sm);
+  color: var(--ink);
+}
+.alloc__who small { font-size: var(--t-xs); color: var(--mist); }
+
+.alloc__in { text-align: right; }
+
+/* คำเตือนยอดไม่ลงตัว ไม่ใช่แค่สีแดง เพราะคนตาบอดสีจะไม่เห็นความต่าง
+   ใช้เส้นขอบซ้ายหนา ๆ เป็นตัวบอกด้วยอีกทาง */
+.fhint--warn {
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--coral);
+  background: var(--coral-tint);
+  color: var(--ink-soft);
+}
+
+@media (max-width: 520px) {
+  .alloc__r { grid-template-columns: 1fr 96px; }
+  .fam__h { align-items: flex-start; }
+}

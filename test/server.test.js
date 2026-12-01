@@ -507,6 +507,149 @@ test('จ่ายครบแล้วสถานะเป็น paid แล�
   assert.strictEqual(after.due, 0);
 });
 
+// ── รับเงินรวมหลายรายการ ────────────────────────────────────
+// ผู้ปกครองโอนก้อนเดียวแต่มีลูกหลายคน หลายคอร์ส
+
+const famRows = (g, t) => {
+  const rows = g.call('getIncomeBoard', {}, t).data.rows
+    .filter(r => r.due > 0 && r.status !== 'noprice');
+  const by = {};
+  rows.forEach(r => { (by[r.parentId] = by[r.parentId] || []).push(r); });
+  const k = Object.keys(by).find(x => by[x].length > 1);
+  return { all: rows, fam: by[k] || [], by: by };
+};
+
+test('รับเงินรวมสองรายการของบ้านเดียวกันได้ ยอดค้างลดทั้งคู่', () => {
+  const g = boot();
+  const t = admin(g);
+  const { fam } = famRows(g, t);
+  assert.ok(fam.length > 1, 'ข้อมูลตัวอย่างไม่มีบ้านที่ค้างหลายรายการ');
+
+  const items = fam.map(r => ({ enrollmentId: r.id, amount: 100 }));
+  const res = g.call('recordPayments',
+    { items: items, method: 'cash', note: 'โอนรวม' }, t);
+  assert.ok(res.ok, res.message);
+  assert.strictEqual(res.data.count, items.length);
+  assert.strictEqual(res.data.total, 100 * items.length);
+
+  const after = g.call('getIncomeBoard', {}, t).data.rows;
+  fam.forEach(r => {
+    const now = after.find(x => x.id === r.id);
+    assert.strictEqual(now.due, r.due - 100, r.childName + ' ยอดค้างไม่ลด');
+  });
+});
+
+test('ทุกรายการในก้อนเดียวกันใช้ batchId เดียวกัน', () => {
+  const g = boot();
+  const t = admin(g);
+  const { fam } = famRows(g, t);
+  const res = g.call('recordPayments',
+    { items: fam.map(r => ({ enrollmentId: r.id, amount: 50 })), method: 'cash' }, t);
+  assert.ok(res.ok, res.message);
+
+  const made = g.api.readAll('FeePayments')
+    .filter(x => String(x.batchId) === String(res.data.batchId));
+  assert.strictEqual(made.length, fam.length, 'จำนวนแถวที่ผูก batchId ไม่ตรง');
+});
+
+test('รับเงินรวมข้ามครอบครัวไม่ได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const { all } = famRows(g, t);
+  const a = all[0];
+  const b = all.find(r => r.parentId !== a.parentId);
+  assert.ok(b, 'ข้อมูลตัวอย่างมีครอบครัวเดียว');
+
+  const res = g.call('recordPayments',
+    { items: [a, b].map(r => ({ enrollmentId: r.id, amount: 50 })), method: 'cash' }, t);
+  assert.strictEqual(res.ok, false);
+  assert.ok(/ครอบครัวเดียวกัน/.test(res.message), res.message);
+});
+
+test('รับเกินยอดค้างรายการใดรายการหนึ่งแล้วไม่บันทึกอะไรเลยทั้งก้อน', () => {
+  const g = boot();
+  const t = admin(g);
+  const { fam } = famRows(g, t);
+  const before = g.api.readAll('FeePayments').length;
+
+  // รายการแรกพอดี รายการที่สองเกินยอดค้าง
+  const items = [
+    { enrollmentId: fam[0].id, amount: 100 },
+    { enrollmentId: fam[1].id, amount: fam[1].due + 1 },
+  ];
+  const res = g.call('recordPayments', { items: items, method: 'cash' }, t);
+  assert.strictEqual(res.ok, false);
+  assert.ok(/รับเกิน/.test(res.message), res.message);
+  assert.strictEqual(g.api.readAll('FeePayments').length, before,
+    'ตรวจไม่ผ่านแล้วยังมีเงินเข้าไปบางรายการ — ยอดจะไม่ตรงโดยไม่มีอะไรฟ้อง');
+});
+
+test('ข้อความบอกด้วยว่ารายการไหนมีปัญหา', () => {
+  const g = boot();
+  const t = admin(g);
+  const { fam } = famRows(g, t);
+  const res = g.call('recordPayments', {
+    items: [{ enrollmentId: fam[1].id, amount: fam[1].due + 1 }], method: 'cash' }, t);
+  assert.ok(res.message.indexOf(fam[1].childName) >= 0,
+    'ไม่ได้บอกว่ารายการไหน: ' + res.message);
+});
+
+test('ส่งรายการซ้ำในก้อนเดียวกันไม่ได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const { fam } = famRows(g, t);
+  const res = g.call('recordPayments', {
+    items: [{ enrollmentId: fam[0].id, amount: 50 },
+            { enrollmentId: fam[0].id, amount: 50 }], method: 'cash' }, t);
+  assert.strictEqual(res.ok, false);
+  assert.ok(/ซ้ำ/.test(res.message), res.message);
+});
+
+test('โอนเงินต้องมีเลขอ้างอิง เงินสดไม่ต้อง', () => {
+  const g = boot();
+  const t = admin(g);
+  const { fam } = famRows(g, t);
+  const items = [{ enrollmentId: fam[0].id, amount: 50 }];
+
+  const noRef = g.call('recordPayments', { items: items, method: 'transfer' }, t);
+  assert.strictEqual(noRef.ok, false, 'โอนโดยไม่มีเลขอ้างอิงผ่านไปได้');
+
+  const cash = g.call('recordPayments', { items: items, method: 'cash' }, t);
+  assert.ok(cash.ok, cash.message);
+});
+
+test('ผู้ปกครองสั่งรับเงินรวมเองไม่ได้', () => {
+  const g = boot();
+  const r = g.call('recordPayments', { items: [], method: 'cash' }, parent(g));
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.code, 'FORBIDDEN');
+});
+
+test('QR รวมหลายรายการได้ยอดเท่าผลรวมที่ค้าง', () => {
+  const g = boot();
+  const t = admin(g);
+  const { fam } = famRows(g, t);
+  const sum = fam.reduce((n, r) => n + r.due, 0);
+
+  const r = g.call('getPayQR', { enrollmentIds: fam.map(x => x.id) }, t);
+  assert.ok(r.ok, r.message);
+  assert.strictEqual(r.data.due, sum);
+  assert.strictEqual(r.data.amount, sum, 'ไม่ได้ขอยอดมา ควรล็อกที่ยอดค้างรวม');
+
+  const over = g.call('getPayQR',
+    { enrollmentIds: fam.map(x => x.id), amount: sum + 1 }, t);
+  assert.strictEqual(over.ok, false, 'ขอ QR เกินยอดค้างรวมได้');
+});
+
+test('QR รายการเดียวยังทำงานเหมือนเดิม', () => {
+  const g = boot();
+  const t = admin(g);
+  const { all } = famRows(g, t);
+  const r = g.call('getPayQR', { enrollmentId: all[0].id }, t);
+  assert.ok(r.ok, r.message);
+  assert.strictEqual(r.data.due, all[0].due);
+});
+
 test('สมุดบัญชีบันทึกทั้งเงินเข้าและเงินออก', () => {
   const g = boot();
   const t = admin(g);

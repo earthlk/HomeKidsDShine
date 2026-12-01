@@ -124,6 +124,61 @@ const Payouts = {
     this.paintList();
   },
 
+  // ── มุมมองทุกคน จัดกลุ่มตามครู ────────────────────────────
+  // งานจริงของหน้านี้คือ "สิ้นเดือนแล้ว จ่ายครูให้ครบ"
+  // หน้าจึงควรเรียงตามคน ไม่ใช่เรียงตามคาบ เพราะเงินโอนเป็นรายคน
+  //
+  // กดปุ่มของครูคนไหนคือเลือกคาบของคนนั้นให้ทั้งหมดแล้วสลับไปมุมมองของเขา
+  // จากตรงนั้นยังเอาคาบออกทีละอันได้ถ้าจะจ่ายไม่ครบรอบ
+  paintByTrainer(box, list) {
+    const order = [];
+    const byId  = {};
+    list.forEach(c => {
+      const k = String(c.trainerId || '');
+      if (!byId[k]) { byId[k] = []; order.push(k); }
+      byId[k].push(c);
+    });
+
+    box.innerHTML = order.map(k => {
+      const rows = byId[k];
+      const sum  = rows.reduce((n, c) => n + Number(c.fee || 0), 0);
+      return `
+        <section class="fam">
+          <header class="fam__h">
+            <span class="fam__who">${UI.esc(rows[0].trainerName || 'ไม่พบผู้สอน')}
+              <small>${rows.length} คาบค้างจ่าย</small></span>
+            <button class="btn btn--primary btn--sm" data-paytr="${UI.esc(k)}">
+              จ่าย ${UI.money(sum)}</button>
+          </header>
+          <div class="irows">${rows.map(c => `
+            <div class="crow">
+              <span class="crow__when">
+                <b>${UI.esc(UI.thaiDate(c.date, 'short'))}</b>
+                <small>${UI.esc(c.startTime)}</small>
+              </span>
+              <span class="crow__main">
+                <b>${UI.esc(c.courseName || 'ไม่พบคอร์ส')}</b>
+                <small>เด็ก ${c.children.length} คน${
+                  c.children.length ? ' · ' + UI.esc(c.children.join(' ')) : ''}</small>
+              </span>
+              <span class="crow__fee">${UI.money(c.fee)}</span>
+            </div>`).join('')}</div>
+        </section>`;
+    }).join('');
+
+    box.querySelectorAll('[data-paytr]').forEach(b => {
+      b.onclick = () => {
+        const id = b.dataset.paytr;
+        Payouts.who = id;
+        Payouts.picked = {};
+        (byId[id] || []).forEach(c => { Payouts.picked[c.key] = true; });
+        const sel = document.getElementById('po_who');
+        if (sel) sel.value = id;
+        Payouts.paintList();
+      };
+    });
+  },
+
   // ── ตัวกรองผู้ฝึกสอน ──────────────────────────────────────
   // ใช้ช่องเลือกไม่ใช่ปุ่มเรียงกัน เพราะศูนย์ที่มีครูสิบกว่าคนปุ่มจะล้นหลายบรรทัด
   // ต้องเลือกคนก่อนถึงจะติ๊กเลือกคาบได้ เพราะการจ่ายหนึ่งครั้งเป็นของคนเดียว
@@ -191,6 +246,20 @@ const Payouts = {
     // ติ๊กเลือกได้เฉพาะตอนดูคาบค้างจ่ายของผู้สอนคนเดียว
     const canPick = !this.board.isTrainer && this.who !== 'all';
 
+    // มุมมองทุกคน: จัดกลุ่มตามครูพร้อมปุ่มจ่ายของแต่ละคน
+    //
+    // เดิมตรงนี้เป็นข้อความตัวเล็กบอกว่า "เลือกผู้ฝึกสอนด้านบนก่อน"
+    // ซึ่งบอกว่าต้องทำอะไร แต่ไม่ได้ทำให้ทำง่ายขึ้น และจางจนไม่มีใครอ่าน
+    // ผลคือเปิดหน้ามาเห็นแต่ยอด แล้วเข้าใจว่าหน้านี้จ่ายเงินไม่ได้
+    //
+    // กฎที่ว่าหนึ่งรอบจ่ายให้ครูคนเดียวยังอยู่เหมือนเดิม
+    // แต่ให้โครงหน้าเป็นตัวบอกแทนคำอธิบาย
+    if (!canPick && !this.board.isTrainer) {
+      this.paintByTrainer(box, list);
+      this.paintBar();
+      return;
+    }
+
     box.innerHTML = (canPick ? `
       <div class="pickhead">
         <label class="pickall">
@@ -198,8 +267,7 @@ const Payouts = {
             ${list.every(c => this.picked[c.key]) ? 'checked' : ''}>
           <span>เลือกทั้งหมด ${list.length} คาบ</span>
         </label>
-      </div>` : (!this.board.isTrainer ? `
-      <p class="fhint fhint--lead">เลือกผู้ฝึกสอนด้านบนก่อน แล้วจะติ๊กเลือกคาบที่จะจ่ายได้</p>` : ''))
+      </div>` : '')
       + '<div class="irows">' + list.map(c => `
       <div class="crow${canPick ? ' crow--pick' : ''}${
         canPick && this.picked[c.key] ? ' is-picked' : ''}"${
@@ -212,7 +280,8 @@ const Payouts = {
         </span>
         <span class="crow__main">
           <b>${UI.esc(c.courseName || 'ไม่พบคอร์ส')}</b>
-          <small>${this.board.isTrainer ? '' : UI.esc(c.trainerName) + ' · '}เด็ก ${
+          <small>${this.board.isTrainer || this.who !== 'all'
+            ? '' : UI.esc(c.trainerName) + ' · '}เด็ก ${
             c.children.length} คน${
             c.children.length ? ' · ' + UI.esc(c.children.join(' ')) : ''}</small>
         </span>

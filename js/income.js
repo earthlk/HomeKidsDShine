@@ -146,7 +146,9 @@ const Income = {
       return;
     }
 
-    box.innerHTML = '<div class="irows">' + list.map(r => this.row(r, admin)).join('') + '</div>';
+    box.innerHTML = this.groupable(admin)
+      ? this.byFamily(list, admin)
+      : '<div class="irows">' + list.map(r => this.row(r, admin)).join('') + '</div>';
 
     box.querySelectorAll('[data-fee]').forEach(b => {
       b.onclick = () => Income.openFee(b.dataset.fee);
@@ -154,13 +156,63 @@ const Income = {
     box.querySelectorAll('[data-pay]').forEach(b => {
       b.onclick = () => Income.openPay(b.dataset.pay);
     });
+    box.querySelectorAll('[data-batch]').forEach(b => {
+      b.onclick = () => Income.openBatch(b.dataset.batch);
+    });
+  },
+
+  // จัดกลุ่มเฉพาะแท็บค้างชำระฝั่งผู้ดูแลระบบ
+  // แท็บอื่นเป็นการไล่ดูประวัติ ไม่ได้ไล่เก็บเงิน จัดกลุ่มแล้วรกเปล่า ๆ
+  groupable(admin) {
+    return admin && this.tab === 'due';
+  },
+
+  // ── จัดกลุ่มตามครอบครัว ───────────────────────────────────
+  // เงินก้อนหนึ่งมาจากคนจ่ายคนเดียว หน้าจึงควรเรียงตามคนจ่าย ไม่ใช่ตามเด็ก
+  // บ้านที่ค้างหลายรายการจะได้กดรับทีเดียว ไม่ต้องไล่คีย์ทีละบรรทัด
+  // ด้วยเลขสลิปเดียวกัน
+  //
+  // ไม่ใช้ช่องติ๊กลอย ๆ ทั้งหน้าแล้วค่อยไปเตือนว่าเลือกข้ามครอบครัวไม่ได้
+  // เพราะกฎที่บังคับด้วยข้อความเตือนคือกฎที่ผู้ใช้ต้องชนก่อนถึงจะรู้
+  byFamily(list, admin) {
+    const order  = [];
+    const byId   = {};
+
+    list.forEach(r => {
+      const k = String(r.parentId || '') || ('_' + r.childId);
+      if (!byId[k]) { byId[k] = []; order.push(k); }
+      byId[k].push(r);
+    });
+
+    return order.map(k => {
+      const rows = byId[k];
+      const owed = rows.filter(r => r.due > 0);
+      const sum  = owed.reduce((n, r) => n + r.due, 0);
+      const name = rows[0].parentName || 'ไม่ได้ผูกผู้ปกครอง';
+
+      // ปุ่มรับรวมโผล่เฉพาะบ้านที่ค้างตั้งแต่สองรายการ
+      // บ้านที่ค้างรายการเดียวใช้ปุ่มบนแถวเดิมก็จบ เพิ่มปุ่มมาก็มีแต่ทางให้เลือก
+      const many = admin && owed.length > 1 && k.charAt(0) !== '_';
+
+      return `
+        <section class="fam">
+          <header class="fam__h">
+            <span class="fam__who">${UI.esc(name)}
+              <small>${rows.length} รายการ${
+                sum ? ' · ค้างรวม ' + UI.money(sum) : ''}</small></span>
+            ${many ? `<button class="btn btn--primary btn--sm"
+              data-batch="${UI.esc(k)}">รับเงินรวม ${UI.money(sum)}</button>` : ''}
+          </header>
+          <div class="irows">${rows.map(r => this.row(r, admin, true)).join('')}</div>
+        </section>`;
+    }).join('');
   },
 
   // ── หนึ่งแถว ──────────────────────────────────────────────
   // ตัวเลขฝั่งขวาบอกยอดที่ต้องทำอะไรต่อ บรรทัดเล็กใต้มันบอกที่มา
   // เลิกใส่ป้ายสถานะซ้ำ เพราะตัวเลขกับบรรทัดเล็กบอกครบแล้ว
   // เหลือป้ายไว้เฉพาะกรณียังไม่ได้ตั้งราคา ซึ่งเป็นเรื่องผิดปกติที่ต้องสะดุดตา
-  row(r, admin) {
+  row(r, admin, grouped) {
     const noPrice = r.status === 'noprice';
     const owed    = !noPrice && r.due > 0;
 
@@ -170,7 +222,7 @@ const Income = {
           <span class="irow__who">
             ${UI.esc(r.childName)}
             <small>${UI.esc(r.courseName)}${
-              r.parentName && admin ? ' · ' + UI.esc(r.parentName) : ''}</small>
+              r.parentName && admin && !grouped ? ' · ' + UI.esc(r.parentName) : ''}</small>
           </span>
           <span class="irow__num${owed ? ' irow__num--due' : ''}">
             ${noPrice
@@ -227,6 +279,172 @@ const Income = {
       // พิมพ์ยอดไว้เท่าไหร่ให้ QR ล็อคยอดนั้น ไม่ใช่ยอดค้างทั้งก้อน
       qr:    () => Income.openQR(r, People.val('g_amount'), 'pay'),
     });
+  },
+
+  // ══════════════════════════════════════════════════════════
+  // รับเงินรวมหลายรายการของบ้านเดียวกัน
+  // ══════════════════════════════════════════════════════════
+  //
+  // ใส่ยอดรวมที่โอนมาจริงก้อนเดียว แล้วระบบไล่ลงให้ทีละรายการตามยอดค้าง
+  // รายการแรก ๆ เต็มก่อน ที่เหลือตกไปรายการถัดไป
+  //
+  // ที่ไล่ลงตามลำดับ ไม่ใช่หารเฉลี่ยเท่า ๆ กัน เพราะคนจ่ายไม่ได้คิดแบบหาร
+  // เขาจ่ายเพื่อปิดเป็นรายการ ๆ การหารเฉลี่ยจะได้เศษสตางค์ทุกบรรทัด
+  // แล้วไม่มีรายการไหนปิดสักรายการ
+  //
+  // แก้รายตัวได้ เพราะบางบ้านสั่งมาเลยว่าก้อนนี้จ่ายของคนโต
+  batch: { rows: [], manual: {} },
+
+  openBatch(parentId) {
+    const rows = this.rowsOf('due')
+      .filter(r => String(r.parentId || '') === String(parentId) && r.due > 0);
+    if (!rows.length) return;
+
+    this.batch = { rows: rows, manual: {} };
+    const total = rows.reduce((n, r) => n + r.due, 0);
+    const who   = rows[0].parentName || '';
+
+    UI.openSheet(`
+      <div class="sheet__title">รับเงินรวม</div>
+      <p class="sheet__sub">${UI.esc(who)} · ${rows.length} รายการ</p>
+
+      <div class="duebar">
+        <span class="duebar__k">ค้างรวมทั้งบ้าน</span>
+        <span class="duebar__v">${UI.money(total)}</span>
+        <span class="duebar__u">บาท</span>
+      </div>
+
+      <div class="frow">
+        ${People.finput('g_amount', 'ยอดที่รับมา', total, 'โอนมาเท่าไหร่', 'number')}
+        ${People.finput('g_date', 'วันที่รับ', UI.today(), '', 'date')}
+      </div>
+
+      <div class="alloc" id="allocBox"></div>
+
+      ${People.fselect('g_method', 'วิธีรับเงิน',
+        [['transfer', 'โอนเงิน'], ['cash', 'เงินสด']], 'transfer')}
+      ${People.finput('g_ref', 'เลขอ้างอิง', '', 'เลขรายการจากสลิป')}
+      ${People.finput('g_note', 'หมายเหตุ', '', 'เช่น ค่าเทอม 2/2569')}
+
+      <div class="sheet__actions">
+        <button class="btn btn--ghost" data-act="qr" data-busy="กำลังสร้าง">QR พร้อมเพย์</button>
+        <button class="btn btn--ghost" data-act="close">ยกเลิก</button>
+        <button class="btn btn--primary" data-act="save" data-busy="กำลังบันทึก">บันทึก</button>
+      </div>`);
+
+    this.syncRef('g_method', 'g_ref');
+    this.spread();
+
+    const amt = document.getElementById('g_amount');
+    if (amt) amt.addEventListener('input', () => { Income.batch.manual = {}; Income.spread(); });
+
+    People.bindSheet({
+      close: () => UI.closeSheet(),
+      save:  () => Income.saveBatch(),
+      qr:    () => Income.openBatchQR(),
+    });
+  },
+
+  // ไล่ยอดลงแต่ละรายการ รายการที่ผู้ใช้พิมพ์เองจะไม่ถูกเขียนทับ
+  alloc() {
+    const rows = this.batch.rows;
+    let left = Math.max(0, Number(People.val('g_amount')) || 0);
+    const out = {};
+
+    // หักส่วนที่พิมพ์เองออกก่อน ที่เหลือค่อยไล่ลงรายการอื่น
+    rows.forEach(r => {
+      const m = this.batch.manual[r.id];
+      if (m === undefined) return;
+      const v = Math.min(Math.max(0, Number(m) || 0), r.due);
+      out[r.id] = v;
+      left -= v;
+    });
+
+    rows.forEach(r => {
+      if (out[r.id] !== undefined) return;
+      const take = Math.max(0, Math.min(r.due, left));
+      out[r.id] = take;
+      left -= take;
+    });
+
+    return { map: out, left: left };
+  },
+
+  spread() {
+    const box = document.getElementById('allocBox');
+    if (!box) return;
+
+    const { map, left } = this.alloc();
+    const used = Object.keys(map).reduce((n, k) => n + map[k], 0);
+
+    box.innerHTML = `
+      <div class="alloc__h">
+        <span>ลงยอดให้แต่ละรายการ</span>
+        <span class="alloc__sum">รวม ${UI.money(used)}</span>
+      </div>
+      ${this.batch.rows.map(r => `
+        <label class="alloc__r">
+          <span class="alloc__who">${UI.esc(r.childName)}
+            <small>${UI.esc(r.courseName)} · ค้าง ${UI.money(r.due)}</small></span>
+          <input class="field__input alloc__in" type="number" min="0" max="${r.due}"
+            data-alloc="${UI.esc(r.id)}" value="${map[r.id] || 0}">
+        </label>`).join('')}
+      ${left > 0 ? `<p class="fhint fhint--warn">เหลือ ${UI.money(left)} ที่ยังไม่ได้ลงรายการไหน
+        ลดยอดที่รับมา หรือแก้ยอดรายตัวให้ครบก่อนบันทึก</p>` : ''}`;
+
+    box.querySelectorAll('[data-alloc]').forEach(el => {
+      el.oninput = () => {
+        Income.batch.manual[el.dataset.alloc] = el.value;
+        // ไม่วาดใหม่ทั้งก้อนระหว่างพิมพ์ ไม่งั้นเคอร์เซอร์จะกระโดด
+        // อัปเดตแค่ยอดรวมกับคำเตือน พอให้เห็นผลทันทีโดยไม่ขัดจังหวะ
+        const a = Income.alloc();
+        const n = Object.keys(a.map).reduce((s, k) => s + a.map[k], 0);
+        const sum = box.querySelector('.alloc__sum');
+        if (sum) sum.textContent = 'รวม ' + UI.money(n);
+      };
+    });
+  },
+
+  // QR ของทั้งบ้าน ยอดรวมหลายรายการจึงต้องส่ง id ไปทุกตัว
+  // ไม่งั้นหลังบ้านจะล็อกยอดไว้ที่ค้างของรายการเดียวแล้วตีกลับว่าเกิน
+  async openBatchQR() {
+    const rows   = this.batch.rows;
+    const amount = People.val('g_amount');
+    const parentId = String(rows[0].parentId || '');
+
+    UI.openSheet(UI.loading('กำลังสร้าง QR'));
+    const res = await API.call('getPayQR',
+      { enrollmentIds: rows.map(r => r.id), amount: amount });
+    if (!res.ok) { UI.toast(res.message, 'error'); this.openBatch(parentId); return; }
+
+    this.paintQR(res.data, rows[0].parentName || '',
+      rows.length + ' รายการ', () => Income.openBatch(parentId));
+  },
+
+  async saveBatch() {
+    const { map, left } = this.alloc();
+    const items = this.batch.rows
+      .filter(r => (map[r.id] || 0) > 0)
+      .map(r => ({ enrollmentId: r.id, amount: map[r.id] }));
+
+    if (!items.length) return UI.toast('ยังไม่ได้ลงยอดให้รายการไหนเลย', 'error');
+    if (left > 0) {
+      return UI.toast('ยังเหลือ ' + UI.money(left) + ' ที่ไม่ได้ลงรายการไหน', 'error');
+    }
+
+    const res = await API.call('recordPayments', {
+      items:     items,
+      method:    People.val('g_method'),
+      reference: People.val('g_ref'),
+      paidAt:    People.val('g_date'),
+      note:      People.val('g_note'),
+    });
+    if (!res.ok) return UI.toast(res.message, 'error');
+
+    UI.closeSheet();
+    UI.toast('รับเงิน ' + UI.money(res.data.total) + ' ลง ' + res.data.count + ' รายการแล้ว');
+    API.clearCache();
+    App.go('income');
   },
 
   // เลขอ้างอิงมีความหมายกับการโอนเท่านั้น จ่ายเงินสดไม่มีเลขให้กรอก
@@ -399,18 +617,24 @@ const Income = {
     const res = await API.call('getPayQR', { enrollmentId: r.id, amount: amount });
     if (!res.ok) { fail(res.message); return; }
 
-    const q = res.data;
+    this.paintQR(res.data, r.childName, r.courseName, home);
+  },
+
+  // วาดใบ QR ใช้ร่วมกันทั้งรับรายการเดียวและรับรวมทั้งบ้าน
+  // แยกออกมาเพราะเนื้อในใบเดียวกันเป๊ะ ต่างแค่หัวเรื่องกับทางกลับ
+  paintQR(q, title, sub, home) {
     let svg;
     try {
       svg = QR.svg(q.payload);
     } catch (err) {
-      fail('สร้าง QR ไม่สำเร็จ: ' + err.message);
+      UI.toast('สร้าง QR ไม่สำเร็จ: ' + err.message, 'error');
+      home();
       return;
     }
 
     UI.fillSheet(`
       <div class="sheet__title">สแกนจ่าย</div>
-      <p class="sheet__sub">${UI.esc(r.childName)} · ${UI.esc(r.courseName)}</p>
+      <p class="sheet__sub">${UI.esc(title)} · ${UI.esc(sub)}</p>
 
       <div class="qrbox">
         <div class="qrbox__img">${svg}</div>

@@ -432,6 +432,8 @@ function getIncomeBoard(sess, p) {
     return {
       id:          e.id,
       childId:     e.childId,
+      // ต้องใช้จับกลุ่มตอนรับเงินรวม ชื่อผู้ปกครองซ้ำกันได้ จึงเทียบด้วยชื่อไม่ได้
+      parentId:    String(child.parentId || ''),
       childName:   child.nickname || child.name || '',
       childFull:   child.name || '',
       parentName:  parent.name || '',
@@ -469,21 +471,41 @@ function getIncomeBoard(sess, p) {
 }
 
 // ── บันทึกรับเงินหนึ่งงวด ───────────────────────────────────
-function recordPayment(sess, p) {
-  const enrollment = readOne(SHEET.ENROLLMENTS, p.enrollmentId);
-  if (!enrollment) throw new Error('ไม่พบรายการลงทะเบียน');
+// ── ตรวจว่ารายการนี้รับเงินจำนวนนี้ได้ไหม ───────────────────
+// ใช้ร่วมกันทั้งรับทีละรายการและรับรวมหลายรายการ
+// แยกออกมาเพราะถ้าเขียนไว้สองที่ วันหนึ่งกฎจะต่างกันโดยไม่มีใครรู้ตัว
+// แล้วจะมีทางหนึ่งที่รับเกินยอดได้ ส่วนอีกทางรับไม่ได้
+function payableOrThrow(enrollmentId, amount, label) {
+  const who = label ? label + ' — ' : '';
 
-  const amount = Number(p.amount);
-  if (!amount || isNaN(amount) || amount <= 0) throw new Error('ใส่จำนวนเงินที่รับก่อน');
+  const enrollment = readOne(SHEET.ENROLLMENTS, enrollmentId);
+  if (!enrollment) throw new Error(who + 'ไม่พบรายการลงทะเบียน');
+
+  const amt = Number(amount);
+  if (!amt || isNaN(amt) || amt <= 0) throw new Error(who + 'ใส่จำนวนเงินที่รับก่อน');
 
   // ไม่มีราคาก็ไม่รู้ว่ารับครบหรือยัง ต้องไปตั้งราคาที่รายการลงทะเบียนก่อน
-  const priceCheck = Number(enrollment.price !== '' && enrollment.price !== null &&
-    enrollment.price !== undefined ? enrollment.price
-    : ((readOne(SHEET.COURSES, enrollment.courseId) || {}).price || 0));
-  if (priceCheck <= 0) {
-    throw new Error('รายการนี้ยังไม่ได้ตั้งราคา แก้ราคาที่หน้าคอร์ส > รายการลงทะเบียน ก่อน');
+  const course = readOne(SHEET.COURSES, enrollment.courseId) || {};
+  const price  = Number(enrollment.price !== '' && enrollment.price !== null &&
+    enrollment.price !== undefined ? enrollment.price : (course.price || 0));
+  if (price <= 0) {
+    throw new Error(who + 'ยังไม่ได้ตั้งราคา แก้ราคาที่หน้าคอร์ส > รายการลงทะเบียน ก่อน');
   }
 
+  // กันรับเกินราคาที่ตกลงไว้ ถ้าจะคืนเงินให้ลบงวดเดิมแล้วบันทึกใหม่
+  const already = readAll(SHEET.FEEPAYMENTS)
+    .filter(x => String(x.enrollmentId) === String(enrollmentId))
+    .reduce((sum, x) => sum + Number(x.amount || 0), 0);
+
+  if (already + amt > price) {
+    throw new Error(who + 'รับเกินยอดที่ต้องชำระ เหลือค้างอีก ' + (price - already) + ' บาท');
+  }
+
+  return { enrollment: enrollment, price: price, already: already, amount: amt };
+}
+
+// ── ตรวจวิธีรับเงิน เลขอ้างอิง และวันที่ ───────────────────
+function payMetaOrThrow(p) {
   const method = String(p.method || '').trim();
   if (['transfer', 'cash'].indexOf(method) < 0) throw new Error('เลือกวิธีรับเงินก่อน');
 
@@ -495,31 +517,101 @@ function recordPayment(sess, p) {
   const paidAt = String(p.paidAt || '').trim() || todayTH();
   if (paidAt > todayTH()) throw new Error('วันที่รับเงินเป็นวันในอนาคตไม่ได้');
 
-  // กันรับเกินราคาที่ตกลงไว้ ถ้าจะคืนเงินให้ลบงวดเดิมแล้วบันทึกใหม่
-  const course = readOne(SHEET.COURSES, enrollment.courseId) || {};
-  const price  = Number(enrollment.price !== '' && enrollment.price !== null &&
-    enrollment.price !== undefined ? enrollment.price : (course.price || 0));
+  return { method: method, reference: method === 'cash' ? '' : reference, paidAt: paidAt };
+}
 
-  const already = readAll(SHEET.FEEPAYMENTS)
-    .filter(x => String(x.enrollmentId) === String(p.enrollmentId))
-    .reduce((sum, x) => sum + Number(x.amount || 0), 0);
-
-  if (already + amount > price) {
-    throw new Error('รับเกินยอดที่ต้องชำระ เหลือค้างอีก ' + (price - already) + ' บาท');
-  }
+function recordPayment(sess, p) {
+  const ok   = payableOrThrow(p.enrollmentId, p.amount, '');
+  const meta = payMetaOrThrow(p);
 
   const row = insertRow(SHEET.FEEPAYMENTS, {
     enrollmentId: String(p.enrollmentId),
-    amount:       amount,
-    method:       method,
-    reference:    method === 'cash' ? '' : reference,
+    amount:       ok.amount,
+    method:       meta.method,
+    reference:    meta.reference,
     note:         String(p.note || '').trim(),
-    paidAt:       paidAt,
+    paidAt:       meta.paidAt,
     recordedBy:   String(sess.userId),
   });
 
   audit(sess.userId, 'RECORD_PAYMENT', 'enrollment', p.enrollmentId);
-  return { id: row.id, paid: already + amount, due: Math.max(0, price - already - amount) };
+  return { id: row.id, paid: ok.already + ok.amount,
+    due: Math.max(0, ok.price - ok.already - ok.amount) };
+}
+
+// ── รับเงินก้อนเดียวที่ครอบหลายรายการ ──────────────────────
+// ผู้ปกครองมีลูกสองคน คนละสองคอร์ส โอนมาก้อนเดียว
+// เดิมต้องคีย์สี่รอบด้วยเลขสลิปเดียวกัน ซึ่งทั้งช้าและพลาดง่าย
+// พลาดแล้วยอดรวมที่เก็บได้จะไม่ตรงกับเงินที่เข้าบัญชีจริง
+//
+// จำกัดอยู่ในครอบครัวเดียว เพราะเงินก้อนหนึ่งมาจากคนจ่ายคนเดียว
+// ถ้าปล่อยให้ปนข้ามครอบครัว เลขสลิปใบเดียวจะไปโผล่อยู่หลายบ้าน
+// เวลาตามย้อนว่าใครจ่ายอะไรจะแกะไม่ออก และออกใบเสร็จให้ใครก็ไม่รู้
+function recordPayments(sess, p) {
+  const items = [].concat(p.items || []);
+  if (!items.length) throw new Error('เลือกรายการที่จะรับเงินก่อน');
+
+  const meta     = payMetaOrThrow(p);
+  const children = indexBy(readAll(SHEET.CHILDREN), 'id');
+  const parents  = indexBy(readAll(SHEET.PARENTS), 'id');
+  const courses  = indexBy(readAll(SHEET.COURSES), 'id');
+
+  // ตรวจให้ครบทุกรายการก่อน แล้วค่อยเขียนทีเดียว
+  // ถ้าเขียนไปตรวจไป แล้วรายการที่สามไม่ผ่าน จะเหลือเงินเข้าไปแล้วสองรายการ
+  // ที่ไม่มีใครรู้ว่าเข้าไปแล้ว — ยอดจะไม่ตรงโดยไม่มีอะไรฟ้อง
+  const checked = [];
+  let parentId  = null;
+  let seen      = {};
+
+  items.forEach(it => {
+    const id = String(it.enrollmentId || '');
+    if (seen[id]) throw new Error('มีรายการซ้ำกันในรายการที่เลือก');
+    seen[id] = true;
+
+    const probe = readOne(SHEET.ENROLLMENTS, id) || {};
+    const child = children[String(probe.childId)] || {};
+    const label = (child.nickname || child.name || '') +
+      ((courses[String(probe.courseId)] || {}).name
+        ? ' · ' + courses[String(probe.courseId)].name : '');
+
+    const ok = payableOrThrow(id, it.amount, label);
+
+    const pid = String(child.parentId || '');
+    if (parentId === null) parentId = pid;
+    else if (pid !== parentId) {
+      throw new Error('รับเงินรวมได้เฉพาะรายการของครอบครัวเดียวกัน ' +
+        'เพราะเงินก้อนหนึ่งมาจากคนจ่ายคนเดียว');
+    }
+
+    checked.push({ id: id, ok: ok, label: label });
+  });
+
+  // batchId ผูกทุกแถวที่มาจากเงินก้อนเดียวกันไว้ด้วยกัน
+  // เงินสดไม่มีเลขอ้างอิงให้จับคู่ย้อนหลัง ถ้าไม่มีตัวนี้ก็หาไม่เจอว่ามาด้วยกัน
+  const batchId = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+  const note    = String(p.note || '').trim();
+
+  checked.forEach(c => {
+    insertRow(SHEET.FEEPAYMENTS, {
+      enrollmentId: c.id,
+      amount:       c.ok.amount,
+      method:       meta.method,
+      reference:    meta.reference,
+      note:         note,
+      paidAt:       meta.paidAt,
+      recordedBy:   String(sess.userId),
+      batchId:      batchId,
+    });
+    audit(sess.userId, 'RECORD_PAYMENT', 'enrollment', c.id);
+  });
+
+  const total = checked.reduce((s, c) => s + c.ok.amount, 0);
+  return {
+    batchId:    batchId,
+    count:      checked.length,
+    total:      total,
+    parentName: (parents[parentId] || {}).name || '',
+  };
 }
 
 // ── ลบงวดที่บันทึกผิด ───────────────────────────────────────

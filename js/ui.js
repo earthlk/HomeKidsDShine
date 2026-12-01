@@ -62,6 +62,12 @@ const UI = {
 
     // คลิกพื้นหลังเพื่อปิด
     wrap.addEventListener('click', e => { if (e.target === wrap) UI.closeSheet(); });
+
+    // Esc ปิดกล่องด้วย เป็นสิ่งที่คนคาดว่าจะได้จากกล่องทับหน้าทุกใบ
+    // พอกดแล้วไม่มีอะไรเกิดขึ้น คนจะไม่รู้ว่ากดผิดหรือหน้าค้าง
+    this.escHandler = (e) => { if (e.key === 'Escape') UI.closeSheet(); };
+    document.addEventListener('keydown', this.escHandler);
+
     document.body.appendChild(wrap);
     document.body.style.overflow = 'hidden';
   },
@@ -75,6 +81,10 @@ const UI = {
   closeSheet() {
     const el = document.getElementById('sheet');
     if (el) el.remove();
+    if (this.escHandler) {
+      document.removeEventListener('keydown', this.escHandler);
+      this.escHandler = null;
+    }
     document.body.style.overflow = '';
   },
 

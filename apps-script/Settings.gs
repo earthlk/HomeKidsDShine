@@ -159,32 +159,46 @@ function getPayQR(sess, p) {
     throw new Error('ยังไม่ได้ตั้งพร้อมเพย์ของศูนย์ ตั้งที่หน้าการเงิน > ตั้งค่าการรับเงิน');
   }
 
-  const enrollment = readOne(SHEET.ENROLLMENTS, p.enrollmentId);
-  if (!enrollment) throw new Error('ไม่พบรายการลงทะเบียน');
+  // รับได้ทั้งรายการเดียวและหลายรายการ
+  // บ้านที่ค้างหลายคอร์สจะได้สแกนทีเดียวจบ ไม่ต้องโอนทีละใบ
+  const ids = [].concat(p.enrollmentIds || (p.enrollmentId ? [p.enrollmentId] : []))
+    .map(x => String(x));
+  if (!ids.length) throw new Error('ไม่พบรายการลงทะเบียน');
 
-  // ผู้ปกครองขอได้เฉพาะของบุตรหลานตัวเอง
-  if (sess.role === ROLE.PARENT) {
-    const child = readOne(SHEET.CHILDREN, enrollment.childId) || {};
-    const mine  = readAll(SHEET.PARENTS)
-      .filter(x => String(x.userId) === String(sess.userId))
-      .map(x => String(x.id));
-    if (mine.indexOf(String(child.parentId)) < 0) {
-      throw new Error('ดูได้เฉพาะรายการของบุตรหลานตัวเอง');
+  const payments = readAll(SHEET.FEEPAYMENTS);
+  const mine = sess.role === ROLE.PARENT
+    ? readAll(SHEET.PARENTS).filter(x => String(x.userId) === String(sess.userId))
+        .map(x => String(x.id))
+    : null;
+
+  let due = 0;
+  ids.forEach(id => {
+    const enrollment = readOne(SHEET.ENROLLMENTS, id);
+    if (!enrollment) throw new Error('ไม่พบรายการลงทะเบียน');
+
+    // ผู้ปกครองขอได้เฉพาะของบุตรหลานตัวเอง
+    if (mine) {
+      const child = readOne(SHEET.CHILDREN, enrollment.childId) || {};
+      if (mine.indexOf(String(child.parentId)) < 0) {
+        throw new Error('ดูได้เฉพาะรายการของบุตรหลานตัวเอง');
+      }
     }
-  }
 
-  const course = readOne(SHEET.COURSES, enrollment.courseId) || {};
-  const price  = Number(enrollment.price !== '' && enrollment.price !== null &&
-    enrollment.price !== undefined ? enrollment.price : (course.price || 0));
-  if (price <= 0) throw new Error('รายการนี้ยังไม่ได้ตั้งราคา สร้าง QR ไม่ได้');
+    const course = readOne(SHEET.COURSES, enrollment.courseId) || {};
+    const price  = Number(enrollment.price !== '' && enrollment.price !== null &&
+      enrollment.price !== undefined ? enrollment.price : (course.price || 0));
+    if (price <= 0) throw new Error('มีรายการที่ยังไม่ได้ตั้งราคา สร้าง QR ไม่ได้');
 
-  const paid = readAll(SHEET.FEEPAYMENTS)
-    .filter(x => String(x.enrollmentId) === String(p.enrollmentId))
-    .reduce((sum, x) => sum + Number(x.amount || 0), 0);
+    const paid = payments
+      .filter(x => String(x.enrollmentId) === id)
+      .reduce((sum, x) => sum + Number(x.amount || 0), 0);
+
+    due += Math.max(0, price - paid);
+  });
 
   // ยอดที่ขอมาต้องไม่เกินยอดค้าง แบ่งจ่ายได้แต่จ่ายเกินไม่ได้
-  const due = Math.max(0, price - paid);
-  if (due <= 0) throw new Error('รายการนี้ชำระครบแล้ว');
+  if (due <= 0) throw new Error(ids.length > 1
+    ? 'รายการที่เลือกชำระครบแล้วทั้งหมด' : 'รายการนี้ชำระครบแล้ว');
 
   let amount = Number(p.amount);
   if (!amount || isNaN(amount) || amount <= 0) amount = due;
