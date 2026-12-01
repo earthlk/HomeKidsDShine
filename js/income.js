@@ -165,11 +165,23 @@ const Income = {
       </label>`;
   },
 
-  // เฉพาะรายการที่ติ๊กเลือกได้: ค้างชำระ ตั้งราคาแล้ว และอยู่ในบ้านที่เลือก
+  // ── ขอบเขตของชุดที่เลือกอยู่ ──────────────────────────────
+  // เงินก้อนหนึ่งมาจากคนจ่ายคนเดียว ขอบเขตจึงมาจากแถวแรกที่เลือกไว้
+  // ไม่ได้มาจากตัวกรอง ตัวกรองเป็นเรื่องของการหา ไม่ใช่เรื่องของการเลือก
+  scope() {
+    const ids = Object.keys(this.picked);
+    if (!ids.length) return '';
+    const r = this.find(ids[0]);
+    return r ? String(r.parentId || '') : '';
+  },
+
+  // รายการที่ติ๊กเลือกได้ตอนนี้: ค้างชำระ ตั้งราคาแล้ว และอยู่ในขอบเขตเดียวกัน
   pickable() {
-    if (this.board.isParent || this.tab !== 'due' || this.who === 'all') return [];
-    return this.rowsOf('due')
-      .filter(r => String(r.parentId || '') === String(this.who) && r.due > 0);
+    if (this.board.isParent || this.tab !== 'due') return [];
+    const sc = this.scope();
+    return this.rowsOf('due').filter(r =>
+      r.due > 0 && String(r.parentId || '') &&
+      (!sc || String(r.parentId) === sc));
   },
 
   // ── รายการ ────────────────────────────────────────────────
@@ -222,14 +234,10 @@ const Income = {
       Income.paintList();
     };
 
+    // ช่องติ๊กเดินทางเดียวกับการคลิกแถว ไม่งั้นมันจะข้ามการตรวจขอบเขต
+    // แล้วติ๊กข้ามบ้านได้ทั้งที่คลิกแถวทำไม่ได้ — ทางเข้าสองทางต้องให้ผลเดียวกัน
     box.querySelectorAll('[data-ipick]').forEach(el => {
-      el.onchange = () => {
-        if (el.checked) Income.picked[el.dataset.ipick] = true;
-        else delete Income.picked[el.dataset.ipick];
-        Income.paintBar();
-        const head = document.getElementById('inPickAll');
-        if (head) head.checked = Income.pickable().every(r => Income.picked[r.id]);
-      };
+      el.onchange = () => Income.toggleRow(el.dataset.ipick);
     });
 
     this.bindRowActions(box);
@@ -256,16 +264,12 @@ const Income = {
     const r = this.find(id);
     if (!r || !(r.due > 0) || r.status === 'noprice') return;
 
-    const scope = String(r.parentId || '');
-    if (!scope) return;
+    const mine = String(r.parentId || '');
+    if (!mine) return;
 
-    if (String(this.who) !== scope) {
-      this.who = scope;
-      this.picked = {};
-      this.picked[id] = true;
-      const body = document.getElementById('inBody');
-      if (body) { this.paint(body); return; }
-    }
+    // กดแถวของบ้านอื่น = เริ่มชุดใหม่ เพราะรวมข้ามบ้านไม่ได้อยู่แล้ว
+    const sc = this.scope();
+    if (sc && mine !== sc) this.picked = {};
 
     if (this.picked[id]) delete this.picked[id];
     else this.picked[id] = true;
@@ -303,19 +307,16 @@ const Income = {
             ${real ? `<button class="btn btn--primary btn--sm"
               data-payfam="${UI.esc(k)}">รับเงิน ${UI.money(sum)}</button>` : ''}
           </header>
-          <div class="irows">${rows.map(r => this.row(r, true, true)).join('')}</div>
+          <div class="irows">${rows.map(r => this.row(r, true, true, true)).join('')}</div>
         </section>`;
     }).join('');
 
     box.querySelectorAll('[data-payfam]').forEach(b => {
       b.onclick = () => {
         const k = b.dataset.payfam;
-        Income.who = k;
         Income.picked = {};
         (byId[k] || []).filter(r => r.due > 0)
           .forEach(r => { Income.picked[r.id] = true; });
-        const sel = document.getElementById('in_who');
-        if (sel) sel.value = k;
         Income.paintList();
       };
     });
@@ -328,7 +329,9 @@ const Income = {
     const bar = document.getElementById('inBar');
     if (!bar) return;
 
-    const chosen = this.pickable().filter(r => this.picked[r.id]);
+    // นับจากของทั้งหมด ไม่ใช่จากที่กรองไว้ ไม่งั้นเลือกไว้แล้วไปพิมพ์ค้นหา
+    // ยอดบนแถบจะลดลงเองทั้งที่ยังไม่ได้เอาอะไรออก
+    const chosen = this.rowsOf('due').filter(r => this.picked[r.id]);
     if (!chosen.length) { bar.innerHTML = ''; return; }
 
     const total = chosen.reduce((n, r) => n + r.due, 0);
@@ -373,9 +376,12 @@ const Income = {
     // เลือกได้แม้ยังไม่ได้ตั้งตัวกรอง เพราะแถวที่กดบอกอยู่แล้วว่าเป็นของบ้านไหน
     // ปุ่มท้ายแถวจึงเป็นทางเดียวที่เปิดรายละเอียด ไม่ใช่ทั้งแถวแบบเดิม
     const selectable = admin && this.tab === 'due' && owed && !!String(r.parentId || '');
+    const sc  = admin ? this.scope() : '';
+    const dim = sc && String(r.parentId || '') !== sc;
 
     return `
-      <div class="irow${noPrice ? ' irow--alert' : ''}${on ? ' is-picked' : ''}">
+      <div class="irow${noPrice ? ' irow--alert' : ''}${on ? ' is-picked' : ''}${
+        dim ? ' is-dim' : ''}">
         ${canPick ? `<label class="irow__pick">
           <input type="checkbox" data-ipick="${UI.esc(r.id)}"
             ${on ? 'checked' : ''}${pick ? '' : ' disabled'}

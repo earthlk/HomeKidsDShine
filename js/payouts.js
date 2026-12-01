@@ -137,10 +137,12 @@ const Payouts = {
   classRow(c, canPick) {
     const admin = !this.board.isTrainer;
     const on    = !!this.picked[c.key];
+    const sc    = this.scope();
+    const dim   = admin && sc && String(c.trainerId || '') !== sc;
 
     return `
-      <div class="crow${admin ? ' crow--pick' : ''}${on ? ' is-picked' : ''}"${
-        admin ? ` data-pick="${UI.esc(c.key)}"` : ''}>
+      <div class="crow${admin ? ' crow--pick' : ''}${on ? ' is-picked' : ''}${
+        dim ? ' is-dim' : ''}"${admin ? ` data-pick="${UI.esc(c.key)}"` : ''}>
         ${admin ? `<span class="crow__box${on ? ' is-on' : ''}" aria-hidden="true"></span>` : ''}
         <span class="crow__when">
           <b>${UI.esc(UI.thaiDate(c.date, 'short'))}</b>
@@ -193,11 +195,8 @@ const Payouts = {
     box.querySelectorAll('[data-paytr]').forEach(b => {
       b.onclick = () => {
         const id = b.dataset.paytr;
-        Payouts.who = id;
         Payouts.picked = {};
         (byId[id] || []).forEach(c => { Payouts.picked[c.key] = true; });
-        const sel = document.getElementById('po_who');
-        if (sel) sel.value = id;
         Payouts.paintList();
       };
     });
@@ -220,7 +219,6 @@ const Payouts = {
         e.stopPropagation();
         const c = Payouts.byKey(b.dataset.payone);
         if (!c) return;
-        Payouts.who = String(c.trainerId);
         Payouts.picked = {};
         Payouts.picked[c.key] = true;
         UI.run(b, 'กำลังเปิด',
@@ -234,22 +232,28 @@ const Payouts = {
       .find(c => String(c.key) === String(key));
   },
 
+  // ── ขอบเขตของชุดที่เลือกอยู่ ──────────────────────────────
+  // หนึ่งรอบจ่ายเป็นของครูคนเดียว ขอบเขตจึงมาจากแถวแรกที่เลือกไว้
+  // ไม่ได้มาจากตัวกรอง ตัวกรองเป็นเรื่องของการหา ไม่ใช่เรื่องของการเลือก
+  scope() {
+    const keys = Object.keys(this.picked);
+    if (keys.length) {
+      const c = this.byKey(keys[0]);
+      if (c) return String(c.trainerId || '');
+    }
+    return '';
+  },
+
   // ── คลิกแถวเพื่อเลือก ─────────────────────────────────────
-  // กดแถวของครูที่ยังไม่ได้เลือกอยู่ = ตั้งตัวกรองให้เองแล้วเริ่มชุดใหม่
-  // เพราะหนึ่งรอบจ่ายเป็นของครูคนเดียว ขอบเขตจึงอ่านได้จากแถวที่กด
-  // ไม่ต้องให้คนไปตั้งตัวกรองเองก่อนแล้วค่อยกลับมากด
+  // ไม่ไปยุ่งกับตัวกรอง แถวที่รวมกันไม่ได้แค่จางลง ยังเห็นอยู่ทั้งหน้า
+  // ถ้ากรองออกไปเลย ของที่เหลือจะดูเหมือนหายไปโดยไม่มีอะไรบอกว่าทำไม
   toggleRow(key) {
     const c = this.byKey(key);
     if (!c) return;
 
-    const scope = String(c.trainerId || '');
-    if (String(this.who) !== scope) {
-      this.who = scope;
-      this.picked = {};
-      this.picked[key] = true;
-      const body = document.getElementById('poBody');
-      if (body) { this.paint(body); return; }
-    }
+    // กดแถวของครูคนอื่น = เริ่มชุดใหม่ เพราะรวมข้ามคนไม่ได้อยู่แล้ว
+    const sc = this.scope();
+    if (sc && String(c.trainerId || '') !== sc) this.picked = {};
 
     if (this.picked[key]) delete this.picked[key];
     else this.picked[key] = true;
@@ -369,16 +373,16 @@ const Payouts = {
     if (!bar) return;
 
     const keys = Object.keys(this.picked);
-    if (!keys.length || this.tab !== 'due' || this.who === 'all') {
-      bar.innerHTML = '';
-      return;
-    }
+    if (!keys.length || this.tab !== 'due') { bar.innerHTML = ''; return; }
 
-    const chosen = this.classes().filter(c => this.picked[c.key]);
-    const total  = chosen.reduce((n, c) => n + Number(c.fee || 0), 0);
-    const name   = (this.board.trainers || [])
-      .filter(t => String(t.id) === String(this.who))
-      .map(t => t.name)[0] || '';
+    // นับจากของทั้งหมด ไม่ใช่จากที่กรองไว้ ไม่งั้นเลือกไว้แล้วไปพิมพ์ค้นหา
+    // ยอดบนแถบจะลดลงเองทั้งที่ยังไม่ได้เอาอะไรออก
+    const all    = (this.board && this.board.classes) || [];
+    const chosen = all.filter(c => this.picked[c.key]);
+    if (!chosen.length) { bar.innerHTML = ''; return; }
+
+    const total = chosen.reduce((n, c) => n + Number(c.fee || 0), 0);
+    const name  = chosen[0].trainerName || '';
 
     bar.innerHTML = `
       <div class="pickbar">
@@ -472,7 +476,7 @@ const Payouts = {
     chosen.forEach(c => { (c.sessionIds || []).forEach(id => sessionIds.push(id)); });
 
     const res = await API.call('createPayout', {
-      trainerId:  this.who,
+      trainerId:  this.scope(),
       sessionIds: sessionIds,
       method:     People.val('p_method'),
       reference:  People.val('p_ref'),

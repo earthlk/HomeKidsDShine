@@ -3289,8 +3289,27 @@ button.crow:hover { background: var(--cream); }
 
 /* แถบสรุปที่เหลือการ์ดเดียว ไม่ต้องยืดเต็มความกว้าง
    เลขตัวเดียวกลางแผ่นกว้าง ๆ อ่านแล้วเหมือนหน้ายังโหลดไม่เสร็จ */
-.lstrip--one { grid-auto-flow: row; max-width: 420px; }
-@media (max-width: 520px) { .lstrip--one { max-width: none; } }
+/* แถบสรุปที่เหลือตัวเลขเดียว กินเต็มความกว้างและวางเป็นแนวนอน
+   คำอธิบายซ้าย ตัวเลขขวาตัวใหญ่ — ของเดิมบีบไว้แคบแล้วเหลือที่ว่างครึ่งจอ
+   ทั้งที่ตัวเลขนี้คือเหตุผลเดียวที่คนเปิดหน้านี้ */
+.lstrip--one .lstrip__i {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--sp-4);
+  padding: var(--sp-4);
+}
+.lstrip--one .lstrip__k { grid-area: 1 / 1 / 2 / 2; font-size: var(--t-sm); }
+.lstrip--one .lstrip__n { grid-area: 2 / 1 / 3 / 2; white-space: normal; }
+.lstrip--one .lstrip__v {
+  grid-area: 1 / 2 / 3 / 3;
+  font-size: var(--t-xl);
+  line-height: 1;
+}
+
+@media (max-width: 520px) {
+  .lstrip--one .lstrip__v { font-size: var(--t-lg); }
+}
 
 /* ── ช่องติ๊กหน้าแถวรับเงิน ─────────────────────────────────
    ใช้ checkbox จริงไม่ใช่กล่องวาดเอง เพราะแถวนี้มีปุ่มอยู่แล้วสองปุ่ม
@@ -3501,3 +3520,35 @@ button.crow:hover { background: var(--cream); }
   .set__soon { display: none; }
   .fieldrow { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
 }
+
+/* ── แถวคาบสอนที่มีปุ่มจ่ายต่อท้าย ──────────────────────────
+   ห้าช่อง: ช่องติ๊ก เวลา เนื้อหา ค่าสอน ปุ่ม
+   ถ้าประกาศคอลัมน์ไม่ครบห้า ปุ่มจะตกลงไปบรรทัดที่สองแล้วทะลุกรอบแถวออกมา */
+.crow--pick { grid-template-columns: 20px 62px minmax(0, 1fr) auto auto; }
+
+/* จอแคบวางสองบรรทัด เวลากับเนื้อหาซ้อนกันซ้าย ค่าสอนกับปุ่มซ้อนกันขวา
+   บีบห้าช่องลงบรรทัดเดียวแล้วไม่เหลือที่ให้ชื่อคอร์ส */
+@media (max-width: 640px) {
+  .crow--pick {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+  .crow--pick .crow__box  { grid-area: 1 / 1 / 3 / 2; align-self: center; }
+  .crow--pick .crow__when { grid-area: 1 / 2 / 2 / 3; }
+  .crow--pick .crow__main { grid-area: 2 / 2 / 3 / 3; }
+  .crow--pick .crow__fee  { grid-area: 1 / 3 / 2 / 4; text-align: right; }
+  .crow--pick .irow__act  { grid-area: 2 / 3 / 3 / 4; }
+}
+
+/* ── แถวที่รวมกับของที่เลือกไว้ไม่ได้ ───────────────────────
+   จางลงแทนที่จะหายไป คนจะได้ยังเห็นว่ามีอะไรอยู่บ้างทั้งหน้า
+   ถ้ากรองออกไปเลย ของที่เหลือจะดูเหมือนหายไป แล้วต้องไปหาว่าตัวกรองอยู่ไหน
+   ไม่ได้ใช้ความจางอย่างเดียวบอก ช่องติ๊กก็ถูกปิดไปด้วย */
+.is-dim { opacity: .4; }
+.is-dim:hover { opacity: .6; }
+
+/* แถวที่เลือกไว้ต้องแยกออกจากแถวสีแดงของรายการที่ยังไม่ได้ตั้งราคา
+   สองอันนี้เป็นสีชมพูคล้ายกัน ถ้าบอกด้วยพื้นหลังอย่างเดียวจะอ่านผิด
+   เพิ่มแถบซ้ายเป็นตัวบอกอีกทาง เหมือนที่ใช้กับคำเตือนในหน้าอื่น */
+.irow.is-picked { box-shadow: inset 3px 0 0 var(--clay); }
+.crow.is-picked { box-shadow: inset 3px 0 0 var(--clay); }
