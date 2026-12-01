@@ -519,6 +519,21 @@ const famRows = (g, t) => {
   return { all: rows, fam: by[k] || [], by: by };
 };
 
+test('ชีตที่หัวคอลัมน์ไม่ครบจะถูกเติมให้เอง ไม่ต้องรอใครไปกดซ่อม', () => {
+  const g = boot();
+  const sheet = g.book.sheets['FeePayments'];
+  const full  = g.api.SCHEMA['FeePayments'].slice();
+
+  // จำลองชีตของจริงที่ยังไม่รู้จักคอลัมน์ที่เพิ่งเพิ่มใน SCHEMA
+  sheet.rows[0] = full.slice(0, full.length - 1);
+  g.ctx.HEADERS_CHECKED = {};
+
+  const t = admin(g);
+  const r = g.call('getIncomeBoard', {}, t);
+  assert.ok(r.ok, r.message);
+  assert.deepStrictEqual(sheet.rows[0], full, 'หัวคอลัมน์ยังไม่ครบหลังเรียกใช้งาน');
+});
+
 test('รับเงินรวมสองรายการของบ้านเดียวกันได้ ยอดค้างลดทั้งคู่', () => {
   const g = boot();
   const t = admin(g);

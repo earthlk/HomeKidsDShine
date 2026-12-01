@@ -12,7 +12,44 @@ function getSS() {
 function getSheet(name) {
   const sheet = getSS().getSheetByName(name);
   if (!sheet) throw new Error('ไม่พบชีต: ' + name);
+  ensureHeaders(sheet, name);
   return sheet;
+}
+
+// ── เติมหัวคอลัมน์ที่ SCHEMA มีแต่ชีตยังไม่มี ───────────────
+//
+// insertRow เขียนตามจำนวนคอลัมน์ของ SCHEMA เสมอ ถ้าชีตมีหัวไม่ครบ
+// ค่าจะลงไปอยู่ในคอลัมน์ที่ไม่มีชื่อ แล้วอ่านกลับไม่เจอ
+// ข้อมูลไม่ได้หาย แต่มองไม่เห็น ซึ่งแย่กว่าหาย เพราะไม่มีใครรู้ว่าต้องไปตามหา
+//
+// repairSheets() ทำงานนี้อยู่แล้ว แต่ต้องมีคนไปกดรันหลังแก้ SCHEMA ทุกครั้ง
+// และสิ่งที่ต้องมีคนไปกดคือสิ่งที่ไม่ได้กด
+//
+// ตรวจครั้งเดียวต่อหนึ่งคำขอ ถ้าหัวครบอยู่แล้วก็ไม่เขียนอะไรเลย
+var HEADERS_CHECKED = {};
+
+function ensureHeaders(sheet, name) {
+  if (HEADERS_CHECKED[name]) return;
+  HEADERS_CHECKED[name] = true;
+
+  const want = SCHEMA[name];
+  if (!want) return;
+
+  const lastCol = sheet.getLastColumn();
+  const have = lastCol
+    ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h).trim())
+    : [];
+
+  const missing = want.filter(h => h && have.indexOf(h) < 0);
+  if (!missing.length) return;
+
+  // ต่อท้ายคอลัมน์สุดท้ายที่มีชื่อจริง ไม่ใช่ท้ายสุดของชีต
+  // ชีตที่เคยมีคอลัมน์ว่างต่อท้ายจะได้ไม่เกิดช่องโหว่คั่นกลาง
+  let end = 0;
+  have.forEach((h, i) => { if (h) end = i + 1; });
+
+  sheet.getRange(1, end + 1, 1, missing.length).setValues([missing]);
+  Logger.log('เติมหัวคอลัมน์ให้ ' + name + ': ' + missing.join(', '));
 }
 
 // ── วันที่/เวลา (อ้างอิงเวลาไทยเสมอ) ────────────────────────
