@@ -3552,3 +3552,37 @@ button.crow:hover { background: var(--cream); }
    เพิ่มแถบซ้ายเป็นตัวบอกอีกทาง เหมือนที่ใช้กับคำเตือนในหน้าอื่น */
 .irow.is-picked { box-shadow: inset 3px 0 0 var(--clay); }
 .crow.is-picked { box-shadow: inset 3px 0 0 var(--clay); }
+
+/* ── จอใหญ่: ไม่ต้องมีแถบบน ─────────────────────────────────
+   แถบบนสูง 67px และในนั้นมีสามอย่างที่แถบซ้ายทำอยู่แล้ว
+   โลโก้ ชื่อหน้า และปุ่มบัญชี เหลือของที่ไม่ซ้ำแค่วันที่กับปุ่มโหลดใหม่
+   ย้ายสองอันนั้นลงไปอยู่ท้ายแถบซ้าย แล้วได้พื้นที่คืน 67px ทุกหน้า
+
+   บนมือถือแถบบนยังอยู่ เพราะแถบล่างโชว์ได้สี่จากสิบสี่เมนู
+   ชื่อหน้าจึงเป็นอย่างเดียวที่บอกว่าตอนนี้อยู่ไหน */
+@media (min-width: 769px) {
+  .topbar { display: none; }
+}
+
+/* ของสองอย่างที่ย้ายมา โผล่เฉพาะจอใหญ่ที่ไม่มีแถบบนแล้ว */
+.rail__now { display: none; }
+
+@media (min-width: 769px) {
+  .rail__now {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-2);
+    border-top: 1px solid var(--line-soft);
+  }
+  .rail__date {
+    font-size: var(--t-xs);
+    color: var(--mist);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

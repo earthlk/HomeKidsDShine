@@ -113,6 +113,16 @@ const App = {
           </div>
           <nav class="rail__nav">${railLinks}</nav>
           <div class="rail__foot">
+            <!-- วันที่กับปุ่มโหลดใหม่ย้ายมาจากแถบบน เพราะแถบบนเหลือแต่ของซ้ำ
+                 โลโก้ ชื่อหน้า และปุ่มบัญชี มีอยู่ในแถบนี้อยู่แล้วทั้งสามอย่าง
+                 บนมือถือแถบบนยังอยู่ เพราะแถบล่างโชว์แค่สี่จากสิบสี่เมนู
+                 ถ้าไม่มีชื่อหน้าก็ไม่มีอะไรบอกว่าตอนนี้อยู่หน้าไหน -->
+            <div class="rail__now">
+              <span class="rail__date">${UI.thaiDate(UI.today())}</span>
+              <button class="syncbtn" id="syncBtnRail" title="โหลดข้อมูลใหม่">
+                ${ICON.refresh}<span class="syncbtn__t" id="syncTimeRail"></span>
+              </button>
+            </div>
             <button class="rail__user" id="railUser" title="บัญชีของฉัน">
               <div class="rail__avatar">${UI.esc((name || '?').charAt(0))}</div>
               <div style="min-width:0">
@@ -151,7 +161,7 @@ const App = {
     const moreTab = document.getElementById('moreTab');
     if (moreTab) moreTab.onclick = () => App.openMenu(items);
 
-    document.getElementById('syncBtn').onclick     = () => Sync.now();
+    document.querySelectorAll('.syncbtn').forEach(b => { b.onclick = () => Sync.now(); });
     Sync.start();
 
     this.refreshAlerts();
@@ -519,16 +529,17 @@ const Sync = {
   },
 
   paint() {
-    const el = document.getElementById('syncTime');
-    if (!el) return;
+    const list = document.querySelectorAll('.syncbtn__t');
+    if (!list.length) return;
     const m = Math.max(0, Math.floor(this.left / 60));
     const s = Math.max(0, this.left % 60);
-    el.textContent = m + ':' + String(s).padStart(2, '0');
+    const txt = m + ':' + String(s).padStart(2, '0');
+    list.forEach(el => { el.textContent = txt; });
   },
 
   async now() {
-    const btn = document.getElementById('syncBtn');
-    if (!btn) return;
+    const btns = document.querySelectorAll('.syncbtn');
+    if (!btns.length) return;
 
     // ห้ามโหลดทับระหว่างที่ผู้ใช้กำลังกรอกฟอร์มอยู่ ข้อมูลที่พิมพ์จะหาย
     if (document.getElementById('sheet') || UI._busy) {
@@ -536,11 +547,11 @@ const Sync = {
       return;
     }
 
-    btn.classList.add('is-spinning');
+    btns.forEach(b => b.classList.add('is-spinning'));
     try {
       await App.refresh();
     } finally {
-      btn.classList.remove('is-spinning');
+      btns.forEach(b => b.classList.remove('is-spinning'));
       this.reset();
     }
   },
