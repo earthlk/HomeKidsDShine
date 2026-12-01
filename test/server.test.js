@@ -792,6 +792,80 @@ test('ผู้ปกครองดูข้อมูลระบบไม่�
   assert.strictEqual(s.siteUrl, undefined);
 });
 
+// ── ค้นหารวม ────────────────────────────────────────────────
+// ช่องค้นหาที่อยู่ทุกหน้าคือทางเข้าที่กว้างที่สุดของระบบ
+// ถ้าไม่กรองตามสิทธิ์ มันจะเป็นช่องโหว่ที่ใหญ่กว่าทุกหน้ารวมกัน
+
+test('ค้นหาเจอเด็กและผู้ปกครองจากคำเดียว', () => {
+  const g = boot();
+  const r = g.call('searchAll', { q: 'มะลิ' }, admin(g));
+  assert.ok(r.ok, r.message);
+  const kinds = r.data.hits.map(h => h.kind);
+  assert.ok(kinds.indexOf('child') >= 0, 'ไม่เจอเด็ก');
+  r.data.hits.forEach(h => {
+    assert.ok(h.page && h.q, 'ผลลัพธ์ไม่มีปลายทางหรือคำค้นให้หน้าปลายทาง');
+  });
+});
+
+test('คำค้นสั้นเกินไปไม่ต้องค้น', () => {
+  const g = boot();
+  const r = g.call('searchAll', { q: 'ม' }, admin(g));
+  assert.ok(r.ok, r.message);
+  assert.strictEqual(r.data.hits.length, 0);
+});
+
+test('ผู้ปกครองค้นเจอเฉพาะลูกตัวเอง', () => {
+  const g = boot();
+  const t = parent(g);                       // แม่มะลิ = P1 (C1, C5)
+  const mine = g.call('searchAll', { q: 'มะลิ' }, t);
+  assert.ok(mine.ok, mine.message);
+  assert.ok(mine.data.hits.length > 0, 'หาลูกตัวเองไม่เจอ');
+
+  // น้องฟางเป็นลูกบ้านอื่น ต้องไม่โผล่
+  const other = g.call('searchAll', { q: 'ฟาง' }, t);
+  assert.strictEqual(other.data.hits.length, 0, 'ผู้ปกครองค้นเจอเด็กบ้านอื่น');
+});
+
+test('ผู้ปกครองค้นไม่เจอผู้ปกครองคนอื่นและไม่เจอผู้ฝึกสอน', () => {
+  const g = boot();
+  const t = parent(g);
+  ['ณิชา', 'ครูแนน', 'วิทยา'].forEach(q => {
+    const r = g.call('searchAll', { q: q }, t);
+    assert.strictEqual(r.data.hits.length, 0, 'ค้น "' + q + '" แล้วเจอ');
+  });
+});
+
+test('ผู้ฝึกสอนค้นเจอเฉพาะเด็กในคาบของตัวเอง', () => {
+  const g = boot();
+  const t = trainer(g);                      // ครูแนน = T1
+  const mine = g.call('searchAll', { q: 'มะลิ' }, t);
+  assert.ok(mine.data.hits.length > 0, 'ครูหาเด็กในคาบตัวเองไม่เจอ');
+
+  // น้องพายุเรียนกับครูบอลอย่างเดียว
+  const other = g.call('searchAll', { q: 'พายุ' }, t);
+  assert.strictEqual(other.data.hits.filter(h => h.kind === 'child').length, 0,
+    'ครูค้นเจอเด็กที่ไม่ได้สอน');
+});
+
+test('ผู้ฝึกสอนค้นไม่เจอรายชื่อผู้ปกครองทั้งศูนย์', () => {
+  const g = boot();
+  const r = g.call('searchAll', { q: 'สุดา' }, trainer(g));
+  assert.strictEqual(r.data.hits.filter(h => h.kind === 'parent').length, 0);
+});
+
+test('ไม่ล็อกอินค้นไม่ได้', () => {
+  const g = boot();
+  const r = g.call('searchAll', { q: 'มะลิ' }, null);
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.code, 'UNAUTHORIZED');
+});
+
+test('ผลลัพธ์มีเพดาน ไม่เทรายชื่อทั้งศูนย์ออกมา', () => {
+  const g = boot();
+  const r = g.call('searchAll', { q: 'น้อง' }, admin(g));
+  assert.ok(r.data.hits.length <= 18, 'ได้ ' + r.data.hits.length + ' รายการ');
+});
+
 // ── สรุปผล ──────────────────────────────────────────────────
 
 if (fails.length) {

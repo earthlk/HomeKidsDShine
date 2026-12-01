@@ -112,38 +112,39 @@ const App = {
             </div>
           </div>
           <nav class="rail__nav">${railLinks}</nav>
-          <div class="rail__foot">
-            <!-- วันที่กับปุ่มโหลดใหม่ย้ายมาจากแถบบน เพราะแถบบนเหลือแต่ของซ้ำ
-                 โลโก้ ชื่อหน้า และปุ่มบัญชี มีอยู่ในแถบนี้อยู่แล้วทั้งสามอย่าง
-                 บนมือถือแถบบนยังอยู่ เพราะแถบล่างโชว์แค่สี่จากสิบสี่เมนู
-                 ถ้าไม่มีชื่อหน้าก็ไม่มีอะไรบอกว่าตอนนี้อยู่หน้าไหน -->
-            <div class="rail__now">
-              <span class="rail__date">${UI.thaiDate(UI.today())}</span>
-              <button class="syncbtn" id="syncBtnRail" title="โหลดข้อมูลใหม่">
-                ${ICON.refresh}<span class="syncbtn__t" id="syncTimeRail"></span>
-              </button>
-            </div>
-            <button class="rail__user" id="railUser" title="บัญชีของฉัน">
-              <div class="rail__avatar">${UI.esc((name || '?').charAt(0))}</div>
-              <div style="min-width:0">
-                <div class="rail__username">${UI.esc(name)}</div>
-                <div class="rail__role">${ROLE_LABEL[role] || role}</div>
-              </div>
-              <span class="rail__more">${ICON.chevron}</span>
-            </button>
-          </div>
         </aside>
 
         <div class="main">
           <header class="topbar">
-            <div class="topbar__mark">${ICON.brand}</div>
+            <!-- ชื่อหน้าขึ้นเฉพาะมือถือ เพราะแถบล่างโชว์ได้สี่จากสิบสี่เมนู
+                 บนจอใหญ่แถบซ้ายไฮไลต์หน้าที่อยู่ให้แล้ว เขียนซ้ำก็กินที่เปล่า -->
             <h1 class="topbar__title" id="pageTitle">ภาพรวม</h1>
-            <span class="topbar__date">${UI.thaiDate(UI.today())}</span>
-            <button class="syncbtn" id="syncBtn" title="โหลดข้อมูลใหม่">
-              ${ICON.refresh}<span class="syncbtn__t" id="syncTime"></span>
+
+            <!-- งานจริงที่เคาน์เตอร์เริ่มจากชื่อ ไม่ได้เริ่มจากหน้า
+                 ช่องนี้จึงอยู่ทุกหน้า ไม่ใช่อยู่แค่หน้าใดหน้าหนึ่ง -->
+            <div class="gsearch" id="gsearch">
+              <span class="gsearch__i">${ICON.search || ''}</span>
+              <input class="gsearch__in" id="gq" type="search" autocomplete="off"
+                placeholder="ค้นหาเด็ก ผู้ปกครอง ครู หรือคอร์ส"
+                aria-label="ค้นหาทั้งระบบ">
+              <div class="gsearch__out" id="gout" hidden></div>
+            </div>
+
+            <button class="gsearch__m" id="gqMobile" aria-label="ค้นหา">
+              ${ICON.search || '?'}
             </button>
-            <button class="topbar__account" id="accountBtn" aria-label="บัญชีของฉัน">
-              ${UI.esc((name || '?').charAt(0))}
+
+            <span class="topbar__date">${UI.thaiDate(UI.today())}</span>
+            <button class="syncbtn" id="syncBtnTop" title="โหลดข้อมูลใหม่">
+              ${ICON.refresh}<span class="syncbtn__t"></span>
+            </button>
+            <!-- ชื่อ วันที่ และปุ่มโหลดใหม่ เป็นเรื่องของ "คนนี้ ตอนนี้" เหมือนกัน
+                 อยู่มุมเดียวกันจึงหาเจอเร็วกว่าแยกไปอยู่ท้ายแถบซ้าย -->
+            <button class="topbar__account" id="accountBtn" title="บัญชีของฉัน">
+              <span class="topbar__av">${UI.esc((name || '?').charAt(0))}</span>
+              <span class="topbar__who">${UI.esc(name)}
+                <small>${ROLE_LABEL[role] || role}</small>
+              </span>
             </button>
           </header>
           <main class="page" id="page"></main>
@@ -156,7 +157,7 @@ const App = {
       btn.onclick = () => App.go(btn.dataset.page);
     });
     document.getElementById('accountBtn').onclick = () => App.openAccount();
-    document.getElementById('railUser').onclick    = () => App.openAccount();
+    Search.bind();
 
     const moreTab = document.getElementById('moreTab');
     if (moreTab) moreTab.onclick = () => App.openMenu(items);
@@ -431,13 +432,38 @@ const App = {
 
   pending: null,
 
+  // ช่องค้นหาของแต่ละหน้าอยู่คนละที่ เก็บรวมไว้ตรงนี้ที่เดียวเหมือน TABS
+  // ผลค้นหารวมจะได้พาไปถึงแถวที่หาอยู่ ไม่ใช่พาไปถึงหน้าแล้วปล่อยให้หาเอง
+  QUERIES: {
+    people:   (q) => { People.query   = q; },
+    trainers: (q) => { Trainers.query = q; },
+    courses:  (q) => { Courses.query  = q; },
+    income:   (q) => { Income.query   = q; },
+    payouts:  (q) => { Payouts.query  = q; },
+    users:    (q) => { Users.query    = q; },
+  },
+
   applyPending(pageId) {
     const p = this.pending;
     this.pending = null;
-    if (!p || p.page !== pageId || !p.tab) return;
+    if (!p || p.page !== pageId) return;
 
-    const apply = this.TABS[pageId];
-    if (apply) { try { apply(p.tab); } catch (e) { /* หน้ายังไม่โหลด ปล่อยใช้ค่าตั้งต้น */ } }
+    if (p.tab) {
+      const apply = this.TABS[pageId];
+      if (apply) { try { apply(p.tab); } catch (e) { /* หน้ายังไม่โหลด ปล่อยใช้ค่าตั้งต้น */ } }
+    }
+  },
+
+  // ช่องค้นหาของหน้าปลายทางเริ่มใหม่ทุกครั้งที่เข้าหน้า
+  // ยกเว้นมาจากผลค้นหารวม ซึ่งส่งคำค้นมาด้วยเพื่อให้เห็นแถวที่หาอยู่เลย
+  //
+  // เดิมมีแค่หน้าเด็กที่ล้างให้เอง หน้าอื่นจำคำค้นเก่าไว้ข้ามการเข้าออก
+  // ซึ่งทำให้กลับเข้ามาแล้วเห็นรายการไม่ครบโดยไม่รู้ว่าเพราะอะไร
+  applyQuery(pageId, p) {
+    const put = this.QUERIES[pageId];
+    if (!put) return;
+    const q = (p && p.page === pageId && p.q) || '';
+    try { put(q); } catch (e) { /* หน้ายังไม่โหลด ปล่อยว่างไว้ */ }
   },
 
   go(pageId) {
@@ -447,7 +473,9 @@ const App = {
 
     this.current = pageId;
     this.paintTabs(NAV[role] || [], pageId);
+    const want = this.pending;
     this.applyPending(pageId);
+    this.applyQuery(pageId, want);
 
     // อัปเดตสถานะเมนูให้ตรงกับหน้าปัจจุบัน
     document.querySelectorAll('[data-page]').forEach(btn => {

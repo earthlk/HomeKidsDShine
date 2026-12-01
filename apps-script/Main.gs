@@ -101,6 +101,7 @@ const ROUTES = {
 
   // Phase 2 — ผู้ปกครองและเด็ก
   getPeople:        { fn: (s)    => getPeople(s) },
+  searchAll:       { roles: [ROLE.ADMIN, ROLE.TRAINER, ROLE.PARENT], fn: (s, p) => searchAll(s, p) },
   // ผู้ปกครองแก้ข้อมูลของตัวเองและบุตรหลานได้ ตัวฟังก์ชันตรวจความเป็นเจ้าของเอง
   saveParent:       { fn: (s, p) => saveParent(s, p) },
   saveChild:        { fn: (s, p) => saveChild(s, p) },

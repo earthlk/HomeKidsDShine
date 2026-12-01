@@ -327,6 +327,7 @@ function checkSetup() {
 function checkFiles() {
   const NEED = {
     'Config.gs':     'sheetId',
+    'Search.gs':     'searchAll',
     'Utils.gs':      'readAll',
     'Auth.gs':       'revokeSessions',
     'Invites.gs':    'isVerified',

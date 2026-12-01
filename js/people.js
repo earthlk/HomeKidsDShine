@@ -19,8 +19,7 @@ const People = {
       return;
     }
 
-    this.data  = res.data;
-    this.query = '';
+    this.data = res.data;
     this.paint(el);
   },
 
