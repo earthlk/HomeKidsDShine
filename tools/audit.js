@@ -262,6 +262,17 @@ schemaKeys.filter(n => !sheetNames.includes(n))
   .forEach(n => note(`SCHEMA ${n} ไม่มีใน SHEET`));
 console.log(`  ✓ ${sheetNames.length} ชีต / ${schemaKeys.length} schema`);
 
+// ── 14. ไอคอนที่เมนูอ้างถึงมีอยู่จริงใน ICON ───────────────
+// ไอคอนที่หายไปไม่ทำให้อะไรพัง มันแค่พิมพ์คำว่า undefined ลงบนเมนู
+// ซึ่งไม่มี error ให้ใครเห็นและหลุดขึ้น production ได้สบาย ๆ
+head('14. ไอคอนที่เมนูอ้างถึงมีอยู่จริงใน ICON');
+const iconKeys = [...(jsCode['ui.js'] || '').matchAll(/^\s{2}([a-zA-Z][\w]*):\s*'<svg/gm)]
+  .map(m => m[1]);
+const usedIcons = [...(jsCode['app.js'] || '').matchAll(/icon:\s*'([^']+)'/g)].map(m => m[1]);
+[...new Set(usedIcons)].filter(n => !iconKeys.includes(n))
+  .forEach(n => bad(`เมนูใช้ไอคอน ${n} แต่ไม่มีใน ICON`));
+console.log(`  ✓ ไอคอน ${iconKeys.length} อัน · เมนูใช้ ${new Set(usedIcons).size} อัน`);
+
 console.log(`\n════════════════════════════\nร้ายแรง ${fail} · ควรดู ${warn}\n════════════════════════════`);
 
 // ออกด้วยรหัสไม่เป็นศูนย์เมื่อเจอของร้ายแรง เพื่อให้ GitHub Actions หยุด deploy ให้เอง

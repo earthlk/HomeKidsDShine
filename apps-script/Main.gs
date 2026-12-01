@@ -150,6 +150,11 @@ const ROUTES = {
   recordPayments:  { roles: [ROLE.ADMIN], fn: (s, p) => recordPayments(s, p) },
   removePayment:   { roles: [ROLE.ADMIN], fn: (s, p) => removePayment(s, p) },
 
+  // ใบเสร็จ — ผู้ปกครองเปิดดูใบของตัวเองได้ แต่ออกและยกเลิกเป็นของผู้ดูแล
+  listReceipts:    { roles: [ROLE.ADMIN, ROLE.PARENT], fn: (s, p) => listReceipts(s, p) },
+  issueReceipt:    { roles: [ROLE.ADMIN], fn: (s, p) => issueReceipt(s, p) },
+  voidReceipt:     { roles: [ROLE.ADMIN], fn: (s, p) => voidReceipt(s, p) },
+
   // สรุปการเงิน — รวมรายรับรายจ่ายของศูนย์ ผู้ดูแลระบบเท่านั้น
   getLedger:       { roles: [ROLE.ADMIN], fn: (s, p) => getLedger(s, p) },
 

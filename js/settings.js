@@ -88,7 +88,7 @@ const Settings = {
   },
 
   soon(id) {
-    return ['hire', 'expense', 'receipt', 'acct'].indexOf(id) >= 0;
+    return ['hire', 'expense', 'acct'].indexOf(id) >= 0;
   },
 
   paintPanel() {
@@ -121,12 +121,7 @@ const Settings = {
         ['หมวดรายจ่ายอื่น เช่น ค่าเช่า ค่าน้ำค่าไฟ อุปกรณ์',
          'รายการประจำที่สร้างร่างให้ทุกเดือน',
          'ที่เก็บสลิปใน Drive และกฎว่ายอดเท่าไหร่ต้องแนบสลิป']),
-      receipt: () => this.pSoon('ใบเสร็จและใบกำกับภาษี',
-        'แบบฟอร์มออกแบบไว้แล้วจากฟอร์มกระดาษจริงของศูนย์ แต่ยังไม่ได้ต่อกับข้อมูล',
-        ['ศูนย์จด VAT หรือยัง ตัวนี้ตัดสินว่าออกใบกำกับภาษีได้ไหม',
-         'เลขที่เอกสารที่เรียงต่อเนื่อง ห้ามข้ามห้ามซ้ำ และนับต่อจากเล่มกระดาษเดิม',
-         'โลโก้ ลายเซ็น และผู้มีอำนาจลงนาม',
-         'เลือกส่งเป็น e-Tax ทางอีเมล หรือพิมพ์ A4']),
+      receipt: () => this.pReceipt(),
       acct:    () => this.pSoon('รอบบัญชีและยอดยกมา',
         'ตอนนี้ตัวเลขทุกอย่างเริ่มนับจากวันที่เริ่มใช้ระบบ',
         ['ยอดยกมาจากก่อนใช้ระบบ เงินสด ลูกหนี้ และคาบที่เก็บเงินแล้วแต่ยังไม่ได้สอน',
@@ -167,6 +162,21 @@ const Settings = {
     box.querySelectorAll('[data-set]').forEach(el => {
       el.oninput = () => {
         Settings.draft[el.dataset.set] = el.value;
+        Settings.paintBar();
+      };
+    });
+
+    // ค่าบางตัวเป็นตัวตัดสินว่าตัวเลือกอื่นเปิดให้เลือกได้ไหม
+    // เช่นจด VAT แล้วหรือยัง เปลี่ยนแล้วต้องวาดใหม่ทันที ไม่งั้นคนจะเห็นตัวเลือก
+    // ที่ยังปิดอยู่ทั้งที่เงื่อนไขครบแล้ว แล้วคิดว่าระบบเสีย
+    //
+    // วาดใหม่ตอน change ไม่ใช่ตอน input เพราะวาดใหม่ทุกตัวอักษรจะทำให้เคอร์เซอร์หลุด
+    const redraw = ['vatRegistered', 'etaxRequestNo'];
+    box.querySelectorAll('[data-set]').forEach(el => {
+      if (redraw.indexOf(el.dataset.set) < 0) return;
+      el.onchange = () => {
+        Settings.draft[el.dataset.set] = el.value;
+        Settings.paintPanel();
         Settings.paintBar();
       };
     });
@@ -308,6 +318,88 @@ const Settings = {
          ทั้งศูนย์ อย่าแชร์ให้คนนอก และอย่าตั้งเป็นใครมีลิงก์ก็เปิดได้</p>`);
   },
 
+  // ── ใบเสร็จและใบกำกับภาษี ─────────────────────────────────
+  // สองอย่างนี้คนละเรื่องกัน ใบเสร็จใครก็ออกได้ ใบกำกับภาษีออกได้เฉพาะคนที่จด VAT
+  // ค่าแรกจึงเป็นตัวตัดสินทุกอย่างที่เหลือในแท็บนี้
+  pReceipt() {
+    const d    = this.info.defaults;
+    const vat  = String(this.val('vatRegistered')) === '1';
+    const etax = String(this.val('etaxRequestNo') || '').trim();
+
+    return this.panel('ศูนย์จดทะเบียนภาษีมูลค่าเพิ่มหรือยัง',
+      'ตัวนี้เป็นตัวตัดสินทุกอย่างข้างล่าง',
+      this.picks('vatRegistered', [
+        { v: '',  t: 'ยังไม่จด VAT',
+          d: 'ออกได้เฉพาะใบเสร็จรับเงิน ออกใบกำกับภาษีไม่ได้ตามกฎหมาย' },
+        { v: '1', t: 'จด VAT แล้ว',
+          d: 'ออกใบเสร็จรับเงินและใบกำกับภาษีในใบเดียวกันได้' },
+      ]) +
+      `<div class="notice notice--warn">
+         รายได้ไม่ถึง 1.8 ล้านบาทต่อปีไม่ต้องจด VAT
+         และ<b>ถ้ายังไม่จดแล้วออกใบกำกับภาษีถือว่าผิดกฎหมาย</b>
+         ส่วนบริการด้านการศึกษาบางประเภทได้รับยกเว้น VAT ซึ่งขึ้นกับว่าจดทะเบียนแบบไหน
+         ผมไม่ใช่ที่ปรึกษาภาษี ข้อนี้ต้องให้ผู้ทำบัญชียืนยันก่อนเปิดใช้
+       </div>`)
+
+    + this.panel('เลขที่เอกสาร', 'ต้องเรียงต่อเนื่อง ห้ามข้ามห้ามซ้ำ',
+      this.frow('receiptNoDigits', 'เลขที่กี่หลัก',
+        'ของเดิมในเล่มกระดาษคือสี่หลักเปล่า ๆ',
+        { type: 'number', ph: String(d.receiptNoDigits) }) +
+      this.frow('receiptNoPrefix', 'คำนำหน้าเลขที่', 'เว้นว่างได้ ของเดิมไม่มี') +
+      this.srow('receiptNoReset', 'เริ่มนับใหม่', '', [
+        ['never', 'ไม่เริ่มใหม่'], ['year', 'ทุกปี'], ['month', 'ทุกเดือน'],
+      ]) +
+      this.frow('receiptLastManual', 'ใบล่าสุดที่ออกด้วยมือ',
+        'ระบบจะนับต่อจากเลขนี้ ไม่ให้ชนกับเล่มเดิม') +
+      `<div class="stfact">
+         <span class="stfact__k">ใบถัดไปจะเป็นเลข</span>
+         <span class="stfact__v">${UI.esc(this.info.nextReceiptNo || '—')}</span>
+       </div>
+       <p class="fhint">
+         ออกไปแล้ว ${this.info.receiptCount || 0} ใบ
+         ใบที่ยกเลิกจะไม่ถูกลบ ระบบออกเป็นใบยกเลิกแล้วเก็บเลขเดิมไว้
+         ถ้าลบทิ้งเลขจะขาดช่วงแล้วอธิบายกับสรรพากรไม่ได้
+       </p>`)
+
+    + this.panel('หน้าตาใบเสร็จ', 'ข้อมูลผู้ออกดึงจากแท็บข้อมูลศูนย์',
+      this.frow('receiptSigner', 'ผู้มีอำนาจลงนาม', 'ขึ้นใต้เส้นลายเซ็น') +
+      this.frow('receiptRows', 'จำนวนบรรทัดในตาราง',
+        'ของเดิมหกบรรทัด เว้นไว้ให้ความสูงใบเท่ากันทุกใบ',
+        { type: 'number', ph: String(d.receiptRows) }) +
+      this.srow('receiptIssue', 'ออกใบเมื่อไหร่', '', [
+        ['manual', 'ออกเองเมื่อผู้ปกครองขอ'],
+        ['auto',   'ออกอัตโนมัติทุกครั้งที่รับเงิน'],
+      ]) +
+      `<p class="fhint">
+         โลโก้กับรูปลายเซ็นยังไม่ได้ทำ ตอนนี้ใบพิมพ์ออกมาโดยเว้นเส้นไว้ให้เซ็นมือ
+         ซึ่งเป็นวิธีเดียวกับฟอร์มกระดาษเดิมของศูนย์
+       </p>`)
+
+    + this.panel('ส่งเอกสารแบบไหน', 'เป็นค่าตั้งต้น ตอนกดออกใบยังเปลี่ยนรายใบได้',
+      this.picks('receiptDeliver', [
+        { v: 'email', t: 'ส่ง PDF ทางอีเมล',
+          d: 'A4 ไฟล์เดียวกับที่พิมพ์ ส่งเข้าอีเมลผู้ปกครองทันทีที่ออกใบ' },
+        { v: 'print', t: 'พิมพ์ A4',
+          d: 'เปิดหน้าพิมพ์เลย ไม่ส่งอีเมล เหมาะกับผู้ปกครองที่มารับเด็กเองทุกครั้ง' },
+        { v: 'etax',  t: 'e-Tax Invoice by Email',
+          off:   !(vat && etax),
+          chip:  !vat ? 'ต้องจด VAT ก่อน' : (!etax ? 'ต้องมีเลขที่คำขอก่อน' : ''),
+          chipK: 'alert',
+          d: 'รูปแบบที่กรมสรรพากรรับรอง ไม่ใช่การแนบ PDF ส่งเมลเอง ' +
+             'ต้องยื่นคำขอ แล้วส่งผ่านระบบประทับรับรองเวลาของ ETDA' },
+      ]) +
+      this.frow('receiptEmail', 'อีเมลที่ใช้ส่ง', '', { ph: this.val('centerEmail') }) +
+      this.frow('etaxRequestNo', 'เลขที่คำขอ e-Tax',
+        'กรอกแล้วตัวเลือกที่สามถึงจะเปิดใช้ได้', { ph: 'ยังไม่ได้ยื่นคำขอ' }) +
+      `<div class="notice notice--warn">
+         e-Tax Invoice by Email เป็นระบบของกรมสรรพากร ไม่ใช่แค่ส่งไฟล์ทางเมล
+         ต้องจด VAT ยื่นคำขอ และส่งผ่านระบบประทับรับรองเวลาก่อน
+         ผมไม่ใช่ผู้ทำบัญชี ให้ผู้ทำบัญชีของศูนย์ยืนยันก่อนว่าจำเป็นต้องใช้หรือไม่
+         ถ้ายังไม่ถึงจุดนั้น สองแบบแรกใช้ได้ถูกต้องอยู่แล้ว
+       </div>
+       <button class="btn btn--ghost btn--sm" data-go="receipt">ไปหน้าใบเสร็จ</button>`);
+  },
+
   // ── แท็บที่พาไปหน้าอื่น ───────────────────────────────────
   pLink(title, page, note, body) {
     return this.panel(title, note,
@@ -327,6 +419,36 @@ const Settings = {
 
   list(items) {
     return '<ul class="stlist">' + items.map(t => `<li>${t}</li>`).join('') + '</ul>';
+  },
+
+  // ── แถวแบบเลือกจากรายการ ──────────────────────────────────
+  // วิทยุกับดรอปดาวน์ส่ง event input เหมือนช่องพิมพ์ ตัวผูก draft เดิมจึงใช้ได้เลย
+  srow(key, label, hint, opts) {
+    const v = String(this.val(key));
+    return `
+      <div class="fieldrow">
+        <span class="fieldrow__k">${label}${hint ? `<small>${hint}</small>` : ''}</span>
+        <select class="field__input" id="f_${key}" data-set="${key}">
+          ${opts.map(([val, text]) => `<option value="${UI.esc(val)}"${
+            v === String(val) ? ' selected' : ''}>${text}</option>`).join('')}
+        </select>
+      </div>`;
+  },
+
+  // ตัวเลือกที่ต้องอ่านคำอธิบายก่อนเลือกใช้วิทยุ ไม่ใช่ดรอปดาวน์
+  // ดรอปดาวน์ซ่อนตัวเลือกที่ไม่ได้เลือกไว้ คนจึงเลือกโดยไม่เคยเห็นว่ามีอะไรให้เลือกบ้าง
+  picks(key, opts) {
+    const v = String(this.val(key));
+    return `<div class="picks">${opts.map(o => `
+      <label class="pick${o.off ? ' is-off' : ''}">
+        <input type="radio" name="st_${key}" value="${UI.esc(o.v)}" data-set="${key}"
+          ${v === String(o.v) ? ' checked' : ''}${o.off ? ' disabled' : ''}>
+        <span class="pick__b">
+          <span class="pick__t">${o.t}${o.chip
+            ? ` <span class="pchip${o.chipK ? ' pchip--' + o.chipK : ''}">${o.chip}</span>` : ''}</span>
+          <span class="pick__d">${o.d}</span>
+        </span>
+      </label>`).join('')}</div>`;
   },
 
   // ── ช่วงอายุ ──────────────────────────────────────────────

@@ -189,6 +189,7 @@ const ICON = {
   // แถบเลื่อนสามเส้น ใช้กับหน้าตั้งค่าศูนย์
   // ไม่ใช้เฟืองซ้ำกับหน้าผู้ใช้งาน เพราะไอคอนเหมือนกันสองอันเรียงติดกัน
   // ทำให้ต้องอ่านตัวหนังสือทุกครั้ง ไอคอนก็เลยไม่ได้ช่วยอะไร
+  sliders:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h10M18 17h2"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="17" r="2"/></svg>',
   shield:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.4 9.2-8 11-4.6-1.8-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/></svg>',
   refresh:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 11-2.5-6"/><path d="M20.5 4v5h-5"/></svg>',
   chevron:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',

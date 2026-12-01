@@ -792,6 +792,157 @@ test('ผู้ปกครองดูข้อมูลระบบไม่�
   assert.strictEqual(s.siteUrl, undefined);
 });
 
+// ── ใบเสร็จและใบกำกับภาษี ───────────────────────────────────
+// เลขที่เอกสารเป็นของที่สรรพากรดูเป็นหลัก ห้ามข้ามห้ามซ้ำ
+// สองเรื่องนี้พังเงียบ ตรวจเจอตอนถูกเรียกดูย้อนหลังซึ่งแก้ไม่ทันแล้ว
+
+// รับเงินหนึ่งก้อนแล้วคืน batchId มาให้ ใช้เป็นจุดตั้งต้นของเทสใบเสร็จ
+const payOnce = (g, t, amount) => {
+  const r = g.call('getIncomeBoard', {}, t).data.rows
+    .find(x => x.due > 0 && x.status !== 'noprice');
+  const res = g.call('recordPayments',
+    { items: [{ enrollmentId: r.id, amount: amount || 100 }], method: 'cash' }, t);
+  assert.ok(res.ok, res.message);
+  return res.data.batchId;
+};
+
+test('ออกใบเสร็จแล้วได้เลขที่นับต่อจากเล่มกระดาษเดิม', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.ok(g.call('saveSettings', { receiptLastManual: '0005' }, t).ok);
+
+  const res = g.call('issueReceipt', { batchId: payOnce(g, t) }, t);
+  assert.ok(res.ok, res.message);
+  assert.strictEqual(res.data.receiptNo, '0006', 'ไม่ได้นับต่อจาก 0005');
+  assert.strictEqual(res.data.status, 'issued');
+});
+
+test('เลขที่เอกสารไม่ซ้ำและไม่ข้าม แม้ออกหลายใบติดกัน', () => {
+  const g = boot();
+  const t = admin(g);
+  const got = [];
+  for (let i = 0; i < 3; i++) {
+    const r = g.call('issueReceipt', { batchId: payOnce(g, t, 50) }, t);
+    assert.ok(r.ok, r.message);
+    got.push(r.data.receiptNo);
+  }
+  assert.strictEqual(got.join(','), '0001,0002,0003');
+});
+
+test('เงินก้อนเดียวออกใบซ้ำไม่ได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const b = payOnce(g, t);
+  assert.ok(g.call('issueReceipt', { batchId: b }, t).ok);
+
+  const again = g.call('issueReceipt', { batchId: b }, t);
+  assert.strictEqual(again.ok, false, 'ออกใบซ้ำให้เงินก้อนเดิมได้');
+});
+
+test('ยกเลิกใบแล้วเลขเดิมยังอยู่ และไม่ถูกนำไปใช้ซ้ำ', () => {
+  const g = boot();
+  const t = admin(g);
+  const first = g.call('issueReceipt', { batchId: payOnce(g, t, 50) }, t).data;
+
+  const v = g.call('voidReceipt', { id: first.id, reason: 'ลงยอดผิด' }, t);
+  assert.ok(v.ok, v.message);
+  assert.strictEqual(v.data.status, 'void');
+  assert.strictEqual(v.data.receiptNo, first.receiptNo, 'ยกเลิกแล้วเลขหาย');
+
+  // ใบถัดไปต้องไม่วนกลับมาใช้เลขของใบที่ยกเลิก
+  const next = g.call('issueReceipt', { batchId: payOnce(g, t, 50) }, t).data;
+  assert.notStrictEqual(next.receiptNo, first.receiptNo, 'เลขของใบที่ยกเลิกถูกใช้ซ้ำ');
+
+  // และใบที่ยกเลิกต้องยังอยู่ในรายการ ไม่ใช่หายไปจากเล่ม
+  const rows = g.call('listReceipts', {}, t).data.rows;
+  assert.ok(rows.some(r => r.receiptNo === first.receiptNo), 'ใบที่ยกเลิกหายไปจากเล่ม');
+});
+
+test('ยกเลิกต้องบอกเหตุผล', () => {
+  const g = boot();
+  const t = admin(g);
+  const r = g.call('issueReceipt', { batchId: payOnce(g, t, 50) }, t).data;
+  assert.strictEqual(g.call('voidReceipt', { id: r.id, reason: '  ' }, t).ok, false);
+});
+
+test('ยังไม่จด VAT ใบที่ออกต้องเป็นใบเสร็จ ไม่ใช่ใบกำกับภาษี', () => {
+  const g = boot();
+  const t = admin(g);
+  const a = g.call('issueReceipt', { batchId: payOnce(g, t, 50) }, t).data;
+  assert.strictEqual(a.docKind, 'receipt');
+
+  assert.ok(g.call('saveSettings', { vatRegistered: '1' }, t).ok);
+  const b = g.call('issueReceipt', { batchId: payOnce(g, t, 50) }, t).data;
+  assert.strictEqual(b.docKind, 'tax');
+});
+
+test('e-Tax เลือกไม่ได้ถ้ายังไม่จด VAT หรือยังไม่มีเลขที่คำขอ', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.strictEqual(g.call('saveSettings', { receiptDeliver: 'etax' }, t).ok, false);
+  assert.strictEqual(
+    g.call('saveSettings', { receiptDeliver: 'etax', vatRegistered: '1' }, t).ok, false);
+  assert.ok(g.call('saveSettings',
+    { receiptDeliver: 'etax', vatRegistered: '1', etaxRequestNo: 'RD-2569-001' }, t).ok);
+});
+
+test('ค่าตั้งใบเสร็จที่ไม่อยู่ในตัวเลือกถูกตีกลับ', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.strictEqual(g.call('saveSettings', { receiptNoReset: 'ทุกสัปดาห์' }, t).ok, false);
+  assert.strictEqual(g.call('saveSettings', { receiptLastManual: 'A-0005' }, t).ok, false);
+  assert.ok(g.call('saveSettings', { receiptNoReset: 'year' }, t).ok);
+});
+
+test('ผู้ปกครองเห็นเฉพาะใบของตัวเอง และออกใบเองไม่ได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const mine = g.call('issueReceipt', { batchId: payOnce(g, t, 50) }, t).data;
+
+  const p    = parent(g);
+  const rows = g.call('listReceipts', {}, p).data.rows;
+  rows.forEach(r => assert.strictEqual(r.childName, mine.childName,
+    'ผู้ปกครองเห็นใบของบ้านอื่น'));
+
+  assert.strictEqual(g.call('issueReceipt', { batchId: 'x' }, p).code, 'FORBIDDEN');
+  assert.strictEqual(g.call('voidReceipt', { id: mine.id }, p).code, 'FORBIDDEN');
+});
+
+test('ผู้สอนไม่เกี่ยวกับเอกสารการเงิน', () => {
+  const g = boot();
+  assert.strictEqual(g.call('listReceipts', {}, trainer(g)).code, 'FORBIDDEN');
+});
+
+test('เงินก้อนเดียวที่ลงหลายคอร์สได้ใบเดียวหลายบรรทัด', () => {
+  const g = boot();
+  const t = admin(g);
+  const { fam } = famRows(g, t);
+  assert.ok(fam.length > 1, 'ข้อมูลตัวอย่างไม่มีบ้านที่ค้างหลายรายการ');
+
+  const paid = g.call('recordPayments',
+    { items: fam.map(r => ({ enrollmentId: r.id, amount: 100 })),
+      method: 'transfer', reference: 'TRF-7788' }, t);
+  assert.ok(paid.ok, paid.message);
+  const b = paid.data.batchId;
+
+  const r = g.call('issueReceipt', { batchId: b }, t).data;
+  assert.strictEqual(r.items.length, fam.length, 'บรรทัดในใบไม่เท่ากับรายการที่รับเงิน');
+  assert.strictEqual(r.net, 100 * fam.length);
+});
+
+test('เงินที่รับแล้วแต่ยังไม่ได้ออกใบขึ้นเตือน และหายไปเมื่อออกใบแล้ว', () => {
+  const g = boot();
+  const t = admin(g);
+  const b = payOnce(g, t, 50);
+
+  const before = g.call('listReceipts', {}, t).data.pending;
+  assert.ok(before.some(x => x.batchId === b), 'ไม่ขึ้นเตือนว่ายังไม่ได้ออกใบ');
+
+  g.call('issueReceipt', { batchId: b }, t);
+  const after = g.call('listReceipts', {}, t).data.pending;
+  assert.ok(!after.some(x => x.batchId === b), 'ออกใบแล้วยังขึ้นเตือนอยู่');
+});
+
 // ── สรุปผล ──────────────────────────────────────────────────
 
 if (fails.length) {

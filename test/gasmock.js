@@ -139,6 +139,15 @@ function boot(opts) {
         };
       },
     },
+    // Node รันทีละงานอยู่แล้ว ไม่มีอะไรให้ล็อกจริง
+    // แต่โค้ดฝั่ง Apps Script เรียกใช้ ถ้าไม่มีของปลอมไว้จะพังตั้งแต่บรรทัดแรก
+    // นับจำนวนครั้งไว้ด้วย เทสจะได้ยืนยันได้ว่าของที่ต้องล็อกถูกล็อกจริง
+    LockService: {
+      getScriptLock: () => ({
+        waitLock:    () => { ctx.__locks = (ctx.__locks || 0) + 1; },
+        releaseLock: () => {},
+      }),
+    },
     Logger: { log: (...a) => { if (process.env.GAS_LOG) console.error('[gas]', ...a); } },
     ContentService: {
       createTextOutput: t => ({ setMimeType: () => t }),

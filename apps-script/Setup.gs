@@ -339,6 +339,7 @@ function checkFiles() {
     'Users.gs':      'getUsers',
     'Finance.gs':    'getFinanceBoard',
     'Settings.gs':   'getSettings',
+    'Receipts.gs':   'issueReceipt',
     'Ledger.gs':     'getLedger',
     'Attendance.gs': 'getAttendanceBoard',
     'Dashboard.gs':  'getDashboard',

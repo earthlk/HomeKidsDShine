@@ -3609,3 +3609,150 @@ button.crow:hover { background: var(--cream); }
   .topbar__account:hover { background: none; }
   .topbar__who { display: none; }
 }
+
+/* ============================================================
+   ใบเสร็จรับเงิน และใบกำกับภาษี
+   ============================================================
+   สีในใบเป็นสีของฟอร์มกระดาษเดิมของศูนย์ ไม่ใช่สีของแอป
+   ตั้งใจไม่ให้ใช้ token กลาง เพราะนี่คือหน้าตาของเอกสารที่ผู้ปกครองจำได้
+   ถ้าเปลี่ยนธีมแอปแล้วใบเปลี่ยนตาม ใบจะไม่เหมือนที่เคยได้รับ
+
+   และใบพิมพ์ออกกระดาษจริง จึงต้องขาวดำชัดในทุกธีม
+   ไม่ผูกกับโหมดมืดของแอปด้วยเหตุผลเดียวกัน
+   ============================================================ */
+.doc {
+  --dc:   #2DB5D9;   /* แถบหัว แถบท้าย หัวตาราง */
+  --dc-d: #1B96BE;   /* ตัวอักษรฟ้าเข้ม */
+  --dc-l: #8AD5E9;   /* เส้นกรอบอ่อน */
+  --dc-k: #2F5866;   /* ตัวเลขและข้อความในตาราง */
+  align-self: start;
+  min-width: 0;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  font-size: var(--t-xs);
+  color: var(--dc-k);
+  line-height: 1.55;
+}
+.docwrap { display: flex; flex-direction: column; align-self: start;
+           gap: var(--sp-3); min-width: 0; }
+/* ใน .docwrap แกนขวางคือแนวนอน ถ้าปล่อย align-self: start ของ .doc ไว้
+   ใบจะกว้างเท่าตารางแทนที่จะเท่าคอลัมน์ แล้วล้นจอมือถือ */
+.docwrap > .doc { align-self: stretch; }
+.doctools { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.doctools .fhint { margin: 0 0 0 auto; }
+
+/* แถบหัว */
+.doc__h {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--sp-4);
+  padding: 14px 20px;
+  background: var(--dc);
+  color: #FFFFFF;
+}
+.doc__co { font-family: var(--font-head); font-size: var(--t-base);
+           font-weight: 600; letter-spacing: 0.02em; }
+.doc__co small { display: block; font-size: var(--t-xs); font-weight: 400;
+                 letter-spacing: 0.06em; opacity: 0.95; }
+.doc__ad { margin-top: 6px; font-size: var(--t-xs); line-height: 1.7; }
+.doc__logo { width: 72px; height: 72px; flex-shrink: 0; }
+
+/* เนื้อกระดาษ */
+.doc__b { padding: 18px 22px 20px; }
+.doc__t { font-family: var(--font-head); text-align: right;
+          font-size: 25px; font-weight: 700; line-height: 1.15;
+          color: var(--dc-d); margin-bottom: 16px; }
+.doc__t small { display: block; font-size: 15px; letter-spacing: 0.06em;
+                color: var(--dc); font-weight: 600; }
+
+/* กล่องมุมมนสองกล่อง */
+.doc__boxes { display: flex; gap: var(--sp-4); align-items: flex-start;
+              justify-content: space-between; margin-bottom: 16px; }
+.doc__box { border: 1.2px solid var(--dc-l); border-radius: 12px;
+            padding: 10px 16px; min-width: 0; }
+.doc__box div { display: flex; gap: 6px; padding: 2px 0; }
+.doc__box dt { width: 62px; flex-shrink: 0; color: var(--dc-k); }
+.doc__box dd { margin: 0; }
+.doc__box--r dt { width: auto; }
+
+/* ตาราง */
+.doc__tb { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.doc__tb th, .doc__tb td { border: 1px solid var(--dc-l); padding: 6px 9px; }
+.doc__tb thead th { background: var(--dc); color: #FFFFFF; border-color: var(--dc);
+                    font-weight: 500; text-align: center; }
+.doc__tb tbody td { height: 27px; vertical-align: top; }
+.doc__tb .c { text-align: center; color: var(--dc-k); }
+.doc__tb .num { text-align: right; font-variant-numeric: tabular-nums;
+                white-space: nowrap; }
+.doc__tb .it { color: var(--dc-d); }
+.doc__tb .it small { display: block; color: var(--dc-k); opacity: 0.75; }
+.doc__tb tfoot td { height: 32px; vertical-align: middle; }
+.doc__tb tfoot .lab { border: none; text-align: center; }
+
+/* ท้ายกระดาษ */
+.doc__baht { padding: 12px 0 2px; }
+.doc__pay  { padding-bottom: 18px; }
+.doc__sign { display: flex; justify-content: flex-end; align-items: flex-end;
+             gap: 8px; padding-right: 10px; }
+.doc__line { display: inline-block; width: 150px; border-bottom: 1.2px solid var(--dc-k);
+             text-align: center; padding-bottom: 1px; }
+.doc__hand { font-family: var(--font-head); font-size: var(--t-base);
+             font-style: italic; color: #243F4A; }
+.doc__who  { text-align: center; padding-right: 58px; }
+
+/* แถบท้าย */
+.doc__foot { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center;
+             padding: 12px 20px; background: var(--dc); color: #FFFFFF;
+             font-weight: 500; }
+.doc__foot span { display: inline-flex; align-items: center; gap: 7px; }
+.doc__fi { width: 20px; height: 20px; border-radius: 99px; background: #FFFFFF;
+           color: var(--dc); display: inline-grid; place-items: center;
+           font-size: 11px; flex-shrink: 0; }
+.doc__fi svg { width: 12px; height: 12px; }
+
+/* ส่วนที่โผล่เฉพาะตอนจด VAT */
+.doc__vat td { border: none; padding: 2px 9px; text-align: right; }
+.doc__vat tr:last-child td { font-weight: 600; color: var(--dc-d); }
+
+/* บนมือถือยังเป็นกระดาษ A4 อยู่ดี จะยัดให้พอดีจอแล้วตัวเลขทับกันไม่ได้
+   เลยให้ตารางเลื่อนข้างในใบแทน ส่วนอื่นย่อลงให้อ่านออก */
+.doc__tbw { overflow-x: auto; }
+@media (max-width: 760px) {
+  .doc__h { padding: 12px 14px; gap: var(--sp-2); }
+  .doc__logo { width: 54px; height: 54px; }
+  .doc__b { padding: 14px 14px 16px; }
+  .doc__t { font-size: 20px; margin-bottom: 12px; }
+  .doc__t small { font-size: 12px; }
+  .doc__boxes { flex-direction: column; gap: var(--sp-2); }
+  .doc__box { width: 100%; }
+  /* ย่อตัวเลขให้ทั้งตารางอยู่ในจอ ดีกว่าให้เลื่อนข้างแล้วเห็นครึ่งคอลัมน์
+     เพราะคนดูหน้านี้เพื่อตรวจว่าใบถูกไหม ไม่ได้มาอ่านทีละช่อง */
+  .doc__tb { font-size: 9px; }
+  .doc__tb th, .doc__tb td { padding: 4px 4px; }
+  .doc__tb .it small { font-size: 8px; }
+  .doc__foot { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .doc__who { padding-right: 46px; }
+}
+/* ใบที่ยกเลิกแล้วต้องดูออกตั้งแต่ยังไม่อ่านเนื้อ ไม่งั้นจะหยิบไปใช้ผิดใบ */
+.doc--void { opacity: .55; }
+
+/* ช่องค้นหาเล็กที่อยู่บนหัวกลุ่ม ไม่ใช่ช่องเต็มบรรทัดเหมือนในฟอร์ม */
+.field__input--sm { width: auto; max-width: 15rem; padding: 6px 12px;
+                    font-size: var(--t-sm); }
+
+/* ── ตอนพิมพ์ ────────────────────────────────────────────────
+   เหลือเฉพาะตัวกระดาษ ที่เหลือคือของบนจอซึ่งไม่ควรติดไปบนกระดาษ
+   ใบนี้ต้องพิมพ์ลง A4 แล้วยื่นให้ผู้ปกครองได้เลย */
+@media print {
+  .rail, .tabbar, .topbar, .doctools, .stbar, .toast { display: none !important; }
+  .page { padding: 0 !important; }
+  .shell, .main { display: block !important; }
+  .docwrap { gap: 0; }
+  .doc { border: none; border-radius: 0; }
+  .doc--void { opacity: 1; }
+  @page { size: A4; margin: 12mm; }
+}
+
+/* ช่องชื่อผู้มีอำนาจลงนามที่ยังไม่ได้ตั้ง เว้นที่ไว้เท่าเดิมให้ความสูงใบไม่ขยับ */
+.doc__who--blank { min-height: 1.55em; }

@@ -26,6 +26,21 @@ var SETTING_KEYS = {
   resetTtlMinutes: true,   // ลิงก์ตั้งรหัสใหม่ใช้ได้กี่นาที
   sessionTtlHours: true,   // ล็อกอินค้างได้กี่ชั่วโมงก่อนต้องเข้าใหม่
   ageBands:        true,   // ช่วงอายุของกลุ่มเด็ก เก็บเป็น JSON
+
+  // ── ใบเสร็จและใบกำกับภาษี ────────────────────────────────
+  // ใบเสร็จใครก็ออกได้ ใบกำกับภาษีออกได้เฉพาะคนที่จด VAT
+  // vatRegistered จึงเป็นตัวตัดสินว่าใบที่ออกจะเป็นเอกสารชนิดไหน
+  vatRegistered:     true,   // '' = ยังไม่จด · '1' = จดแล้ว
+  receiptNoDigits:   true,   // เลขที่เอกสารกี่หลัก ของเดิมในเล่มกระดาษคือสี่
+  receiptNoPrefix:   true,   // คำนำหน้าเลขที่ เว้นว่างได้ ของเดิมไม่มี
+  receiptNoReset:    true,   // never | year | month
+  receiptLastManual: true,   // ใบล่าสุดที่ออกด้วยมือ ระบบนับต่อจากเลขนี้
+  receiptSigner:     true,   // ชื่อผู้มีอำนาจลงนาม ขึ้นใต้เส้นลายเซ็น
+  receiptRows:       true,   // จำนวนบรรทัดในตาราง เว้นว่างไว้ให้ใบสูงเท่ากัน
+  receiptIssue:      true,   // manual = ออกเมื่อผู้ปกครองขอ · auto = ทุกครั้งที่รับเงิน
+  receiptDeliver:    true,   // email | print | etax
+  receiptEmail:      true,   // อีเมลที่ใช้ส่งใบ
+  etaxRequestNo:     true,   // เลขที่คำขอ e-Tax ไม่กรอกแล้วเลือก etax ไม่ได้
 };
 
 // ค่าตัวเลขมีขอบเขตที่ยอมรับได้ ตั้งนอกช่วงนี้แล้วระบบจะใช้งานไม่ได้จริง
@@ -34,6 +49,19 @@ var SETTING_RANGE = {
   inviteTtlHours:  { min: 1,  max: 720,  unit: 'ชั่วโมง' },
   resetTtlMinutes: { min: 10, max: 1440, unit: 'นาที' },
   sessionTtlHours: { min: 1,  max: 720,  unit: 'ชั่วโมง' },
+
+  // สี่หลักคือของเดิมในเล่มกระดาษ น้อยกว่าสามจะวนกลับมาซ้ำเร็วเกินไป
+  receiptNoDigits: { min: 3,  max: 10,   unit: 'หลัก' },
+  receiptRows:     { min: 1,  max: 30,   unit: 'บรรทัด' },
+};
+
+// ค่าที่รับได้เฉพาะตัวเลือกที่กำหนด พิมพ์อย่างอื่นมาคือตีกลับ
+// ไม่ปล่อยผ่านเพราะค่าที่สะกดผิดจะเงียบ แล้วระบบจะใช้ค่าตั้งต้นแทนโดยไม่มีใครรู้
+var SETTING_ENUM = {
+  vatRegistered:  ['', '1'],
+  receiptNoReset: ['never', 'year', 'month'],
+  receiptIssue:   ['manual', 'auto'],
+  receiptDeliver: ['email', 'print', 'etax'],
 };
 
 // ── อ่านค่าเดียว พร้อมค่าตั้งต้น ────────────────────────────
@@ -116,6 +144,33 @@ function saveSettings(sess, p) {
     if (k === 'centerEmail' && value && value.indexOf('@') < 0) {
       throw new Error('อีเมลศูนย์ไม่ถูกต้อง');
     }
+    if (k === 'receiptEmail' && value && value.indexOf('@') < 0) {
+      throw new Error('อีเมลที่ใช้ส่งใบเสร็จไม่ถูกต้อง');
+    }
+
+    if (SETTING_ENUM[k] && SETTING_ENUM[k].indexOf(value) < 0) {
+      throw new Error('ค่าของ ' + k + ' ไม่อยู่ในตัวเลือกที่รองรับ');
+    }
+
+    // e-Tax Invoice by Email เป็นระบบของกรมสรรพากร ไม่ใช่การแนบ PDF ส่งเมลเอง
+    // ต้องจด VAT และยื่นคำขอก่อน ถ้าปล่อยให้เลือกไว้ทั้งที่ยังไม่ครบ
+    // ศูนย์จะคิดว่าส่งถูกวิธีแล้วทั้งที่ยังไม่ใช่
+    if (k === 'receiptDeliver' && value === 'etax') {
+      const vat = incoming.vatRegistered !== undefined
+        ? String(incoming.vatRegistered) : setting('vatRegistered', '');
+      const req = incoming.etaxRequestNo !== undefined
+        ? String(incoming.etaxRequestNo).trim() : setting('etaxRequestNo', '');
+      if (vat !== '1') throw new Error('e-Tax Invoice by Email ต้องจด VAT ก่อน');
+      if (!req) throw new Error('e-Tax Invoice by Email ต้องกรอกเลขที่คำขอกับกรมสรรพากรก่อน');
+    }
+
+    // เลขที่เอกสารห้ามข้ามห้ามซ้ำ เลขเริ่มต้นจึงต้องเป็นตัวเลขล้วน
+    if (k === 'receiptLastManual' && value) {
+      if (!/^[0-9]+$/.test(value)) throw new Error('ใบล่าสุดที่ออกด้วยมือต้องเป็นตัวเลขเท่านั้น');
+    }
+    if (k === 'receiptNoPrefix' && value && !/^[A-Za-z0-9ก-๙/-]{1,8}$/.test(value)) {
+      throw new Error('คำนำหน้าเลขที่ใส่ได้ไม่เกิน 8 ตัว และห้ามมีช่องว่าง');
+    }
 
     if (current[k]) updateRow(SHEET.SETTINGS, { id: k, value: value });
     else            insertRow(SHEET.SETTINGS, { id: k, value: value });
@@ -162,8 +217,15 @@ function getSystemInfo(sess) {
       resetTtlMinutes: RESET_TTL_MINUTES,
       sessionTtlHours: SESSION_TTL / 3600,
       ageBands:        AGE_BANDS_DEFAULT,
+      receiptNoDigits: RECEIPT_NO_DIGITS,
+      receiptRows:     RECEIPT_ROWS,
     },
     bands: ageBands(),
+
+    // ตัวอย่างเลขใบถัดไป คำนวณจากของจริงในชีตบวกค่าที่ตั้งไว้
+    // ถ้าให้หน้าเว็บเดาเอง จะเดาผิดทันทีที่มีคนอื่นออกใบไปแล้ว
+    nextReceiptNo: nextReceiptNo(),
+    receiptCount:  readAll(SHEET.RECEIPTS).length,
   };
 }
 

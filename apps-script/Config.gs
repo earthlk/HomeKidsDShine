@@ -179,9 +179,17 @@ const SCHEMA = {
   [SHEET.SETTINGS]: [
     'id', 'value', 'updatedAt',
   ],
+  // ใบเสร็จที่ออกแล้วต้องเก็บ "ค่าที่พิมพ์ลงกระดาษวันนั้น" ไม่ใช่อ้างอิงไปอ่านสด
+  // ผู้ปกครองย้ายบ้าน ศูนย์เปลี่ยนชื่อ หรือคอร์สขึ้นราคา ใบเก่าต้องไม่เปลี่ยนตาม
+  // เอกสารที่เนื้อหาเปลี่ยนย้อนหลังได้คือเอกสารที่ใช้ยืนยันอะไรไม่ได้เลย
+  //
+  // คอลัมน์ใหม่ต่อท้ายของเดิมเสมอ ชีตที่มีอยู่แล้วจะได้ไม่ต้องย้ายข้อมูล
   [SHEET.RECEIPTS]: [
     'id', 'enrollmentId', 'receiptNo', 'amount', 'issuedAt', 'issuedBy',
     'createdAt', 'updatedAt',
+    'batchId', 'parentId', 'parentName', 'childName', 'trainerName', 'startDate',
+    'items', 'discount', 'net', 'method', 'docKind',
+    'status', 'voidedAt', 'voidedBy', 'voidReason',
   ],
   [SHEET.PHOTOS]: [
     'id', 'fileId', 'fileUrl', 'thumbUrl', 'fileName', 'mimeType',
@@ -265,6 +273,12 @@ const RESET_TTL_MINUTES = 60;
 
 // ขอลิงก์ลืมรหัสผ่านซ้ำได้ทุกกี่วินาที กันคนยิงถล่มอีเมลคนอื่นเล่น
 const RESET_COOLDOWN_SEC = 120;
+
+// ── ใบเสร็จ ─────────────────────────────────────────────────
+// ค่าตั้งต้นถอดจากฟอร์มกระดาษที่ศูนย์ใช้อยู่จริง ไม่ได้ตั้งขึ้นเอง
+// เลขสี่หลักเปล่า ๆ และตารางหกบรรทัด เปลี่ยนได้ในหน้าตั้งค่า
+const RECEIPT_NO_DIGITS = 4;
+const RECEIPT_ROWS      = 6;
 
 // ── OAuth (ยังไม่เปิดใช้ใน Phase 1 — เก็บไว้ต่อ Phase หลัง) ──
 const LINE_LOGIN_CLIENT_ID     = '2010560028';
