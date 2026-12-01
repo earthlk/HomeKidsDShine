@@ -326,6 +326,7 @@ function checkSetup() {
 // ตรวจจากฟังก์ชันตัวแทนหนึ่งตัวต่อหนึ่งไฟล์
 function checkFiles() {
   const NEED = {
+    'Config.gs':     'sheetId',
     'Utils.gs':      'readAll',
     'Auth.gs':       'revokeSessions',
     'Invites.gs':    'isVerified',

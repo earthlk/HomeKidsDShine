@@ -64,13 +64,39 @@ console.log(`  ✓ ${Object.keys(routes).length} route, ขาด ${miss}`);
 
 // ── 4. action ที่หน้าเว็บเรียก แต่ไม่มี route ───────────────
 head('4. action ที่หน้าเว็บเรียก แต่ไม่มี route รองรับ');
+// อ่านอาร์กิวเมนต์ตัวแรกทั้งก้อน แล้วค่อยดึงชื่อที่อยู่ในเครื่องหมายคำพูดออกมา
+// ไม่ได้จับแค่ API.call('ชื่อ' ตรง ๆ เพราะชื่อ action อยู่หลังเงื่อนไขก็ได้
+//   API.call(kind === 'child' ? 'removeChild' : 'removeParent', { id })
+// ของเดิมมองแบบนั้นไม่เห็น แล้วไปรายงานว่าสอง route นั้นไม่มีใครเรียก
+// ทั้งที่ปุ่มลบในหน้าเด็กและผู้ปกครองเรียกอยู่ — ตัวตรวจที่โกหกอันตรายกว่าไม่มี
 const called = new Set();
-const callRe = /API\.(?:call|cached|clearCache)\(\s*'([A-Za-z]\w*)'/g;
+const dynamic = [];
+const callRe = /API\.(?:call|cached|clearCache)\(/g;
 let c;
-while ((c = callRe.exec(allJs))) called.add(c[1]);
+while ((c = callRe.exec(allJs))) {
+  let i = c.index + c[0].length, depth = 0, arg = '';
+  for (; i < allJs.length; i++) {
+    const ch = allJs[i];
+    if ('([{'.includes(ch)) depth++;
+    else if (')]}'.includes(ch)) { if (!depth) break; depth--; }
+    else if (ch === ',' && !depth) break;
+    arg += ch;
+  }
+  // ตัดตามเครื่องหมายของ ternary แล้วเอาเฉพาะชิ้นที่เป็นสตริงล้วน ๆ
+  // จะได้ไม่เก็บ 'child' ที่อยู่ในเงื่อนไข kind === 'child' มาเป็นชื่อ action
+  const names = arg.split(/[?:]/).map(s => s.trim())
+    .filter(s => /^['"][A-Za-z]\w*['"]$/.test(s))
+    .map(s => s.slice(1, -1));
+  if (names.length) names.forEach(n => called.add(n));
+  else if (arg.trim()) dynamic.push(arg.trim().slice(0, 40));
+  // ไม่มีอาร์กิวเมนต์เลยคือ API.clearCache() ล้างทั้งก้อน ไม่ใช่ชื่อ action
+}
 const noRoute = [...called].filter(a => !routes[a] && a !== 'login');
 noRoute.length ? noRoute.forEach(a => bad(`หน้าเว็บเรียก ${a} แต่ไม่มี route`))
                : console.log(`  ✓ ${called.size} action มี route ครบ`);
+// เรียกด้วยตัวแปรล้วน ตรวจไม่ได้ว่าชื่อถูกหรือเปล่า ต้องบอกให้รู้
+// ไม่งั้นมันจะผ่านเงียบ ๆ แล้วเข้าใจว่าตรวจครบแล้ว
+dynamic.forEach(a => note(`API.call(${a}…) ชื่อ action มาจากตัวแปร ตรวจให้ไม่ได้`));
 
 // ── 5. route ที่ไม่มีใครเรียก ───────────────────────────────
 head('5. route ที่ไม่มีหน้าไหนเรียกใช้');
