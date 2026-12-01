@@ -25,6 +25,7 @@ const NAV = {
     { id: 'ledger',   label: 'สรุปการเงิน',    icon: 'ledger' },
     { id: 'receipt',  label: 'ใบเสร็จ',        icon: 'receipt' },
     { id: 'users',    label: 'ผู้ใช้งาน',      icon: 'gear' },
+    { id: 'settings', label: 'ตั้งค่าศูนย์',    icon: 'sliders', short: 'ตั้งค่า' },
     { id: 'privacy',  label: 'ข้อมูลส่วนบุคคล', icon: 'shield' },
   ],
   trainer: [

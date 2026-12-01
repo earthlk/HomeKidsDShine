@@ -53,23 +53,27 @@ const Payouts = {
 
   paint(box) {
     const admin = !this.board.isTrainer;
-    const due   = this.classes();
-    const paid  = this.rounds();
-    const sumD  = due.reduce((n, c) => n + Number(c.fee || 0), 0);
-    const sumP  = paid.reduce((n, r) => n + Number(r.amount || 0), 0);
-    const caps  = paid.reduce((n, r) => n + Number(r.classCount || 0), 0);
+
+    // การ์ดบนสุดนับจากของทั้งหมด ไม่ใช่จากที่กรองไว้
+    //
+    // หน้านี้ตอบคำถาม "ยังค้างจ่ายเท่าไหร่" ซึ่งคำตอบไม่ควรเปลี่ยน
+    // เพราะเผอิญเลือกดูครูคนเดียวอยู่ ยอดของคนที่เลือกมีอยู่บนหัวกลุ่มแล้ว
+    // ถ้าเลขบนสุดขยับตามตัวกรอง มันจะกลายเป็นเลขที่เชื่อไม่ได้ว่าหมายถึงอะไร
+    //
+    // และไม่เอายอดที่จ่ายไปแล้วมาไว้ตรงนี้ หน้านี้มีไว้จ่าย ไม่ได้มีไว้ทบทวน
+    // ของที่จ่ายไปแล้วอยู่ในหน้าสรุปการเงิน
+    const all  = (this.board && this.board.classes) || [];
+    const sumD = all.reduce((n, c) => n + Number(c.fee || 0), 0);
+    const who  = {};
+    all.forEach(c => { who[String(c.trainerId)] = true; });
+    const heads = Object.keys(who).length;
 
     box.innerHTML = `
-      <div class="lstrip">
+      <div class="lstrip lstrip--one">
         <div class="lstrip__i">
           <span class="lstrip__k">ค้างจ่าย</span>
           <span class="lstrip__v lstrip__v--warn">${UI.money(sumD)}</span>
-          <span class="lstrip__n">${due.length} คาบ · ทุกช่วงเวลา</span>
-        </div>
-        <div class="lstrip__i">
-          <span class="lstrip__k">จ่ายแล้วในช่วงนี้</span>
-          <span class="lstrip__v">${UI.money(sumP)}</span>
-          <span class="lstrip__n">${caps} คาบ</span>
+          <span class="lstrip__n">${all.length} คาบ · ผู้สอน ${heads} คน · ทุกช่วงเวลา</span>
         </div>
       </div>
 
@@ -349,6 +353,17 @@ const Payouts = {
       UI.run(e.currentTarget, 'กำลังเปิด', () => Payouts.confirm(chosen, total, name));
   },
 
+  // ยกเลิกแล้วคืนมุมมองเป็นทุกคน
+  // ถ้าปล่อยให้ค้างอยู่ที่ครูคนเดิม คนจะเห็นคาบแค่ของคนเดียวแล้วนึกว่าของหาย
+  // และไม่มีอะไรบอกว่าทำไมถึงเหลือเท่านี้ นอกจากช่องเลือกเล็ก ๆ ที่มุมบน
+  cancel() {
+    UI.closeSheet();
+    this.who = 'all';
+    this.picked = {};
+    const body = document.getElementById('poBody');
+    if (body) this.paint(body);
+  },
+
   // ── จ่ายค่าสอน ────────────────────────────────────────────
   // คาบที่เลือกพับเก็บไว้ เพราะตรวจมาแล้วจากแถบล่างว่ากี่คาบกี่บาท
   // ฟอร์มที่ต้องกรอกจึงอยู่บนสุด ไม่ต้องเลื่อนผ่านรายการยาว ๆ ก่อน
@@ -394,7 +409,7 @@ const Payouts = {
     Income.syncRef('p_method', 'p_ref');
 
     People.bindSheet({
-      close: () => UI.closeSheet(),
+      close: () => Payouts.cancel(),
       save:  () => Payouts.create(chosen),
     });
   },
@@ -416,6 +431,9 @@ const Payouts = {
     UI.closeSheet();
     this.picked = {};
     this.tab = 'paid';
+    // จ่ายคนนี้จบแล้ว คืนมุมมองเป็นทุกคนเพื่อไปต่อกับคนถัดไป
+    // ข้อความแจ้งผลบอกไปแล้วว่าจ่ายใครกี่คาบกี่บาท ไม่ต้องใช้ตัวกรองยืนยันซ้ำ
+    this.who = 'all';
     await this.reload();
     UI.toast('จ่ายค่าสอนให้' + res.data.trainerName + ' แล้ว ' +
              res.data.classCount + ' คาบ ' + UI.money(res.data.amount) + ' บาท');

@@ -17,6 +17,8 @@ const Income = {
   board:  null,
   tab:    'due',      // due = ค้างชำระ | paid = ครบแล้ว | all = ทั้งหมด
   query:  '',
+  who:    'all',      // ครอบครัวที่กำลังดูอยู่ · ต้องเลือกก่อนถึงจะติ๊กได้
+  picked: {},
 
   // ── ทางเข้าหน้า ───────────────────────────────────────────
   async render(el) {
@@ -39,34 +41,33 @@ const Income = {
 
     // นับจากสถานะ ไม่ใช่จาก due เพราะรายการที่ยังไม่ได้ตั้งราคามี due เป็นศูนย์
     // แต่ไม่ได้แปลว่าจ่ายครบ ถ้านับจาก due มันจะหลุดไปรวมกับพวกที่จ่ายแล้ว
+    // การ์ดบนสุดนับจากของทั้งหมด ไม่ใช่จากที่กรองไว้
+    //
+    // หน้านี้ตอบคำถาม "ยังเก็บเงินไม่ได้เท่าไหร่" ซึ่งคำตอบไม่ควรเปลี่ยน
+    // เพราะเผอิญเลือกดูบ้านเดียวอยู่ ยอดของบ้านนั้นมีอยู่บนหัวกลุ่มแล้ว
+    //
+    // และไม่เอายอดที่รับมาแล้วมาไว้ตรงนี้ หน้านี้มีไว้เก็บเงิน ไม่ได้มีไว้ทบทวน
+    // ของที่รับมาแล้วอยู่ในหน้าสรุปการเงิน
     const due  = this.rowsOf('due');
     const nop  = rows.filter(r => r.status === 'noprice');
     const sumD = due.reduce((n, r) => n + r.due, 0);
-    const sumP = rows.reduce((n, r) => n + r.paid, 0);
+    const fam  = {};
+    due.forEach(r => { fam[String(r.parentId || r.childId)] = true; });
 
     box.innerHTML = `
-      <div class="lstrip">
+      <div class="lstrip${nop.length ? '' : ' lstrip--one'}">
         <div class="lstrip__i">
           <span class="lstrip__k">ค้างชำระ</span>
           <span class="lstrip__v lstrip__v--warn">${UI.money(sumD)}</span>
-          <span class="lstrip__n">${due.length} รายการ</span>
-        </div>
-        <div class="lstrip__i">
-          <span class="lstrip__k">รับมาแล้ว</span>
-          <span class="lstrip__v">${UI.money(sumP)}</span>
-          <span class="lstrip__n">สะสมทั้งหมด</span>
+          <span class="lstrip__n">${due.length} รายการ · ${
+            Object.keys(fam).length} ครอบครัว</span>
         </div>
         ${nop.length ? `
           <div class="lstrip__i lstrip__i--alert">
             <span class="lstrip__k">ยังไม่ได้ตั้งราคา</span>
             <span class="lstrip__v">${nop.length}</span>
             <span class="lstrip__n">ต้องแก้ก่อนเก็บเงิน</span>
-          </div>` : `
-          <div class="lstrip__i">
-            <span class="lstrip__k">รายการลงทะเบียน</span>
-            <span class="lstrip__v">${rows.length}</span>
-            <span class="lstrip__n">ทั้งหมด</span>
-          </div>`}
+          </div>` : ''}
       </div>
 
       <div class="ftools">
@@ -78,25 +79,31 @@ const Income = {
         </div>
         ${parent ? '' : `
           <div class="ftools__right">
+            ${this.whoPicker()}
             <input class="field__input ftools__q" id="in_q" type="search"
               placeholder="ค้นหาชื่อเด็ก ผู้ปกครอง หรือคอร์ส" value="${UI.esc(this.query)}">
-            <button class="btn btn--ghost btn--sm" data-act="settings">ตั้งค่าการรับเงิน</button>
           </div>`}
       </div>
 
-      <div id="inList"></div>`;
+      <div id="inList"></div>
+      <div id="inBar"></div>`;
 
     if (!parent) {
       box.querySelector('#in_q').addEventListener('input', e => {
         Income.query = e.target.value;
         Income.paintList();
       });
-      box.querySelector('[data-act="settings"]').onclick = () => Income.openSettings();
+      box.querySelector('#in_who').onchange = (e) => {
+        Income.who = e.target.value;
+        Income.picked = {};        // เปลี่ยนบ้านแล้วของที่ติ๊กไว้ใช้ไม่ได้
+        Income.paint(box);
+      };
     }
 
     box.querySelectorAll('[data-itab]').forEach(b => {
       b.onclick = () => {
         Income.tab = b.dataset.itab;
+        Income.picked = {};
         box.querySelectorAll('[data-itab]').forEach(x =>
           x.classList.toggle('is-on', x.dataset.itab === Income.tab));
         Income.paintList();
@@ -128,6 +135,43 @@ const Income = {
     return ((this.board && this.board.rows) || []).find(x => String(x.id) === String(id));
   },
 
+  // ── ตัวกรองครอบครัว ───────────────────────────────────────
+  // ใช้ช่องเลือกแบบเดียวกับหน้าจ่ายค่าสอน เพราะเป็นงานชนิดเดียวกัน
+  // ต้องเลือกบ้านก่อนถึงจะติ๊กรายการได้ เพราะเงินก้อนหนึ่งมาจากคนจ่ายคนเดียว
+  //
+  // กฎนี้เคยบังคับด้วยการเตือนตอนกดผิด ซึ่งคือกฎที่ต้องชนก่อนถึงจะรู้
+  // ให้ตัวกรองเป็นตัวบอกแทน แล้วไม่มีใครมีโอกาสกดผิดตั้งแต่แรก
+  whoPicker() {
+    const n   = {};
+    const nm  = {};
+    this.rowsOf('due').forEach(r => {
+      const k = String(r.parentId || '');
+      if (!k) return;
+      n[k] = (n[k] || 0) + 1;
+      nm[k] = r.parentName || '(ไม่มีชื่อ)';
+    });
+    const ids = Object.keys(n).sort((a, b) => nm[a].localeCompare(nm[b], 'th'));
+
+    return `
+      <label class="whosel">
+        <span class="whosel__k">ผู้ปกครอง</span>
+        <select class="field__input" id="in_who">
+          <option value="all"${this.who === 'all' ? ' selected' : ''}>
+            ทุกบ้าน (ค้าง ${this.rowsOf('due').length} รายการ)</option>
+          ${ids.map(k => `
+            <option value="${UI.esc(k)}"${this.who === k ? ' selected' : ''}>
+              ${UI.esc(nm[k])} — ค้าง ${n[k]} รายการ</option>`).join('')}
+        </select>
+      </label>`;
+  },
+
+  // เฉพาะรายการที่ติ๊กเลือกได้: ค้างชำระ ตั้งราคาแล้ว และอยู่ในบ้านที่เลือก
+  pickable() {
+    if (this.board.isParent || this.tab !== 'due' || this.who === 'all') return [];
+    return this.rowsOf('due')
+      .filter(r => String(r.parentId || '') === String(this.who) && r.due > 0);
+  },
+
   // ── รายการ ────────────────────────────────────────────────
   paintList() {
     const box = document.getElementById('inList');
@@ -135,64 +179,93 @@ const Income = {
 
     const admin = !this.board.isParent;
     const q = this.query.trim().toLowerCase();
-    const list = this.rowsOf(this.tab).filter(r => !q ||
+    let list = this.rowsOf(this.tab).filter(r => !q ||
       [r.childName, r.childFull, r.parentName, r.courseName]
         .some(v => String(v || '').toLowerCase().indexOf(q) >= 0));
+
+    if (admin && this.who !== 'all') {
+      list = list.filter(r => String(r.parentId || '') === String(this.who));
+    }
 
     if (!list.length) {
       box.innerHTML = this.tab === 'due'
         ? UI.empty('ไม่มียอดค้างชำระ', 'ทุกรายการรับเงินครบแล้ว')
         : UI.empty('ไม่พบรายการ', 'ลองเปลี่ยนแท็บด้านบนหรือแก้คำค้นหา');
+      this.paintBar();
       return;
     }
 
-    box.innerHTML = this.groupable(admin)
-      ? this.byFamily(list, admin)
-      : '<div class="irows">' + list.map(r => this.row(r, admin)).join('') + '</div>';
+    // ดูทุกบ้าน: จัดกลุ่มตามครอบครัวพร้อมปุ่มรับเงินของแต่ละบ้าน
+    // เหมือนหน้าจ่ายค่าสอนที่จัดกลุ่มตามครู งานชนิดเดียวกันควรหน้าตาเดียวกัน
+    if (admin && this.tab === 'due' && this.who === 'all') {
+      this.paintByFamily(box, list);
+      this.paintBar();
+      return;
+    }
 
+    const canPick = this.pickable().length > 0;
+
+    box.innerHTML = (canPick ? `
+      <div class="pickhead">
+        <label class="pickall">
+          <input type="checkbox" id="inPickAll"
+            ${this.pickable().every(r => this.picked[r.id]) ? 'checked' : ''}>
+          <span>เลือกทั้งหมด ${this.pickable().length} รายการ</span>
+        </label>
+      </div>` : '')
+      + '<div class="irows">' + list.map(r => this.row(r, admin, false, canPick)).join('') + '</div>';
+
+    const all = box.querySelector('#inPickAll');
+    if (all) all.onchange = (e) => {
+      Income.picked = {};
+      if (e.target.checked) Income.pickable().forEach(r => { Income.picked[r.id] = true; });
+      Income.paintList();
+    };
+
+    box.querySelectorAll('[data-ipick]').forEach(el => {
+      el.onchange = () => {
+        if (el.checked) Income.picked[el.dataset.ipick] = true;
+        else delete Income.picked[el.dataset.ipick];
+        Income.paintBar();
+        const head = document.getElementById('inPickAll');
+        if (head) head.checked = Income.pickable().every(r => Income.picked[r.id]);
+      };
+    });
+
+    this.bindRowActions(box);
+    this.paintBar();
+  },
+
+  bindRowActions(box) {
     box.querySelectorAll('[data-fee]').forEach(b => {
       b.onclick = () => Income.openFee(b.dataset.fee);
     });
     box.querySelectorAll('[data-pay]').forEach(b => {
       b.onclick = () => Income.openPay(b.dataset.pay);
     });
-    box.querySelectorAll('[data-batch]').forEach(b => {
-      b.onclick = () => Income.openBatch(b.dataset.batch);
-    });
   },
 
-  // จัดกลุ่มเฉพาะแท็บค้างชำระฝั่งผู้ดูแลระบบ
-  // แท็บอื่นเป็นการไล่ดูประวัติ ไม่ได้ไล่เก็บเงิน จัดกลุ่มแล้วรกเปล่า ๆ
-  groupable(admin) {
-    return admin && this.tab === 'due';
-  },
-
-  // ── จัดกลุ่มตามครอบครัว ───────────────────────────────────
-  // เงินก้อนหนึ่งมาจากคนจ่ายคนเดียว หน้าจึงควรเรียงตามคนจ่าย ไม่ใช่ตามเด็ก
-  // บ้านที่ค้างหลายรายการจะได้กดรับทีเดียว ไม่ต้องไล่คีย์ทีละบรรทัด
-  // ด้วยเลขสลิปเดียวกัน
+  // ── ดูทุกบ้าน จัดกลุ่มตามครอบครัว ─────────────────────────
+  // งานจริงของหน้านี้คือ "ใครยังค้างอยู่บ้าง แล้วไล่เก็บ"
+  // หน้าจึงเรียงตามคนจ่าย ไม่ใช่ตามเด็ก เพราะเงินโอนมาเป็นรายบ้าน
   //
-  // ไม่ใช้ช่องติ๊กลอย ๆ ทั้งหน้าแล้วค่อยไปเตือนว่าเลือกข้ามครอบครัวไม่ได้
-  // เพราะกฎที่บังคับด้วยข้อความเตือนคือกฎที่ผู้ใช้ต้องชนก่อนถึงจะรู้
-  byFamily(list, admin) {
-    const order  = [];
-    const byId   = {};
-
+  // กดปุ่มของบ้านไหนคือเลือกรายการค้างของบ้านนั้นให้ทั้งหมดแล้วสลับไปมุมมองของเขา
+  // จากตรงนั้นยังเอารายการออกทีละอันได้ถ้าจะรับไม่ครบ
+  paintByFamily(box, list) {
+    const order = [];
+    const byId  = {};
     list.forEach(r => {
       const k = String(r.parentId || '') || ('_' + r.childId);
       if (!byId[k]) { byId[k] = []; order.push(k); }
       byId[k].push(r);
     });
 
-    return order.map(k => {
+    box.innerHTML = order.map(k => {
       const rows = byId[k];
       const owed = rows.filter(r => r.due > 0);
       const sum  = owed.reduce((n, r) => n + r.due, 0);
       const name = rows[0].parentName || 'ไม่ได้ผูกผู้ปกครอง';
-
-      // ปุ่มรับรวมโผล่เฉพาะบ้านที่ค้างตั้งแต่สองรายการ
-      // บ้านที่ค้างรายการเดียวใช้ปุ่มบนแถวเดิมก็จบ เพิ่มปุ่มมาก็มีแต่ทางให้เลือก
-      const many = admin && owed.length > 1 && k.charAt(0) !== '_';
+      const real = k.charAt(0) !== '_' && owed.length > 0;
 
       return `
         <section class="fam">
@@ -200,29 +273,83 @@ const Income = {
             <span class="fam__who">${UI.esc(name)}
               <small>${rows.length} รายการ${
                 sum ? ' · ค้างรวม ' + UI.money(sum) : ''}</small></span>
-            ${many ? `<button class="btn btn--primary btn--sm"
-              data-batch="${UI.esc(k)}">รับเงินรวม ${UI.money(sum)}</button>` : ''}
+            ${real ? `<button class="btn btn--primary btn--sm"
+              data-payfam="${UI.esc(k)}">รับเงิน ${UI.money(sum)}</button>` : ''}
           </header>
-          <div class="irows">${rows.map(r => this.row(r, admin, true)).join('')}</div>
+          <div class="irows">${rows.map(r => this.row(r, true, true)).join('')}</div>
         </section>`;
     }).join('');
+
+    box.querySelectorAll('[data-payfam]').forEach(b => {
+      b.onclick = () => {
+        const k = b.dataset.payfam;
+        Income.who = k;
+        Income.picked = {};
+        (byId[k] || []).filter(r => r.due > 0)
+          .forEach(r => { Income.picked[r.id] = true; });
+        const sel = document.getElementById('in_who');
+        if (sel) sel.value = k;
+        Income.paintList();
+      };
+    });
+
+    this.bindRowActions(box);
+  },
+
+  // ── แถบสรุปสิ่งที่เลือกไว้ ─────────────────────────────────
+  paintBar() {
+    const bar = document.getElementById('inBar');
+    if (!bar) return;
+
+    const chosen = this.pickable().filter(r => this.picked[r.id]);
+    if (!chosen.length) { bar.innerHTML = ''; return; }
+
+    const total = chosen.reduce((n, r) => n + r.due, 0);
+    const name  = chosen[0].parentName || '';
+
+    bar.innerHTML = `
+      <div class="pickbar">
+        <div class="pickbar__txt">
+          <strong>${chosen.length} รายการ</strong> ของ${UI.esc(name)}
+          <span class="pickbar__amt">${UI.money(total)} บาท</span>
+        </div>
+        <div class="pickbar__act">
+          <button class="btn btn--ghost btn--sm" data-act="clear">ล้าง</button>
+          <button class="btn btn--primary" data-act="open" data-busy="กำลังเปิด">รับเงิน</button>
+        </div>
+      </div>`;
+
+    bar.querySelector('[data-act="clear"]').onclick = () => {
+      Income.picked = {};
+      Income.paintList();
+    };
+    bar.querySelector('[data-act="open"]').onclick = (e) =>
+      UI.run(e.currentTarget, 'กำลังเปิด', () => Income.openBatch(chosen));
   },
 
   // ── หนึ่งแถว ──────────────────────────────────────────────
   // ตัวเลขฝั่งขวาบอกยอดที่ต้องทำอะไรต่อ บรรทัดเล็กใต้มันบอกที่มา
   // เลิกใส่ป้ายสถานะซ้ำ เพราะตัวเลขกับบรรทัดเล็กบอกครบแล้ว
   // เหลือป้ายไว้เฉพาะกรณียังไม่ได้ตั้งราคา ซึ่งเป็นเรื่องผิดปกติที่ต้องสะดุดตา
-  row(r, admin, grouped) {
+  row(r, admin, grouped, canPick) {
     const noPrice = r.status === 'noprice';
     const owed    = !noPrice && r.due > 0;
+    const pick    = canPick && owed;
+    const on      = pick && !!this.picked[r.id];
 
     return `
-      <div class="irow${noPrice ? ' irow--alert' : ''}">
+      <div class="irow${noPrice ? ' irow--alert' : ''}${on ? ' is-picked' : ''}">
+        ${canPick ? `<label class="irow__pick">
+          <input type="checkbox" data-ipick="${UI.esc(r.id)}"
+            ${on ? 'checked' : ''}${pick ? '' : ' disabled'}
+            aria-label="เลือก ${UI.esc(r.childName)} ${UI.esc(r.courseName)}">
+        </label>` : ''}
         <button class="irow__open" data-fee="${UI.esc(r.id)}">
           <span class="irow__who">
             ${UI.esc(r.childName)}
             <small>${UI.esc(r.courseName)}${
-              r.parentName && admin && !grouped ? ' · ' + UI.esc(r.parentName) : ''}</small>
+              r.parentName && admin && !grouped && this.who === 'all'
+                ? ' · ' + UI.esc(r.parentName) : ''}</small>
           </span>
           <span class="irow__num${owed ? ' irow__num--due' : ''}">
             ${noPrice
@@ -295,10 +422,8 @@ const Income = {
   // แก้รายตัวได้ เพราะบางบ้านสั่งมาเลยว่าก้อนนี้จ่ายของคนโต
   batch: { rows: [], manual: {} },
 
-  openBatch(parentId) {
-    const rows = this.rowsOf('due')
-      .filter(r => String(r.parentId || '') === String(parentId) && r.due > 0);
-    if (!rows.length) return;
+  openBatch(rows) {
+    if (!rows || !rows.length) return;
 
     this.batch = { rows: rows, manual: {} };
     const total = rows.reduce((n, r) => n + r.due, 0);
@@ -339,7 +464,7 @@ const Income = {
     if (amt) amt.addEventListener('input', () => { Income.batch.manual = {}; Income.spread(); });
 
     People.bindSheet({
-      close: () => UI.closeSheet(),
+      close: () => Income.cancelBatch(),
       save:  () => Income.saveBatch(),
       qr:    () => Income.openBatchQR(),
     });
@@ -405,20 +530,30 @@ const Income = {
     });
   },
 
+  // ยกเลิกแล้วคืนมุมมองเป็นทุกบ้าน
+  // ถ้าปล่อยให้ค้างอยู่ที่บ้านเดิม คนจะเห็นรายการแค่บ้านเดียวแล้วนึกว่าของหาย
+  // และไม่มีอะไรบอกว่าทำไมถึงเหลือเท่านี้ นอกจากช่องเลือกเล็ก ๆ ที่มุมบน
+  cancelBatch() {
+    UI.closeSheet();
+    this.who = 'all';
+    this.picked = {};
+    const body = document.getElementById('inBody');
+    if (body) this.paint(body);
+  },
+
   // QR ของทั้งบ้าน ยอดรวมหลายรายการจึงต้องส่ง id ไปทุกตัว
   // ไม่งั้นหลังบ้านจะล็อกยอดไว้ที่ค้างของรายการเดียวแล้วตีกลับว่าเกิน
   async openBatchQR() {
     const rows   = this.batch.rows;
     const amount = People.val('g_amount');
-    const parentId = String(rows[0].parentId || '');
 
     UI.openSheet(UI.loading('กำลังสร้าง QR'));
     const res = await API.call('getPayQR',
       { enrollmentIds: rows.map(r => r.id), amount: amount });
-    if (!res.ok) { UI.toast(res.message, 'error'); this.openBatch(parentId); return; }
+    if (!res.ok) { UI.toast(res.message, 'error'); this.openBatch(rows); return; }
 
     this.paintQR(res.data, rows[0].parentName || '',
-      rows.length + ' รายการ', () => Income.openBatch(parentId));
+      rows.length + ' รายการ', () => Income.openBatch(rows));
   },
 
   async saveBatch() {
@@ -443,6 +578,8 @@ const Income = {
 
     UI.closeSheet();
     UI.toast('รับเงิน ' + UI.money(res.data.total) + ' ลง ' + res.data.count + ' รายการแล้ว');
+    this.who = 'all';
+    this.picked = {};
     API.clearCache();
     App.go('income');
   },
@@ -556,54 +693,6 @@ const Income = {
   },
 
   // ── ตั้งค่าการรับเงินของศูนย์ ─────────────────────────────
-  async openSettings() {
-    UI.openSheet(UI.loading());
-
-    const res = await API.call('getSettings');
-    if (!res.ok) { UI.closeSheet(); UI.toast(res.message, 'error'); return; }
-    const s = res.data;
-
-    UI.fillSheet(`
-      <div class="sheet__title">ตั้งค่าการรับเงิน</div>
-      <p class="sheet__sub">ใช้สร้าง QR พร้อมเพย์แบบล็อคยอดให้ผู้ปกครองสแกนจ่าย</p>
-
-      ${People.fgroup('พร้อมเพย์ของศูนย์')}
-      ${People.finput('s_pp', 'เบอร์พร้อมเพย์ หรือเลขผู้เสียภาษี', s.promptpayId,
-        'เบอร์มือถือ 10 หลัก หรือเลขผู้เสียภาษี 13 หลัก')}
-      ${People.finput('s_ppname', 'ชื่อบัญชี', s.promptpayName,
-        'ชื่อที่จะขึ้นในแอปธนาคารของผู้โอน')}
-      <p class="fhint">
-        ยอดเงินจะถูกล็อคมากับ QR ผู้โอนแก้ยอดเองไม่ได้
-        สร้างในเครื่องทั้งหมด ไม่ได้ส่งเลขบัญชีหรือยอดเงินออกไปข้างนอก
-      </p>
-
-      ${People.fgroup('ข้อมูลศูนย์', 'ใช้กับใบเสร็จและไฟล์สรุปการเงิน')}
-      ${People.finput('s_tax', 'เลขประจำตัวผู้เสียภาษี', s.taxId, '13 หลัก')}
-      ${People.finput('s_phone', 'โทรศัพท์', s.centerPhone, '')}
-      ${People.finput('s_addr', 'ที่อยู่', s.centerAddress, '')}
-
-      <div class="sheet__actions">
-        <button class="btn btn--ghost" data-act="close">ปิด</button>
-        <button class="btn btn--primary" data-act="save" data-busy="กำลังบันทึก">บันทึก</button>
-      </div>`);
-
-    People.bindSheet({
-      close: () => UI.closeSheet(),
-      save:  async () => {
-        const out = await API.call('saveSettings', {
-          promptpayId:   People.val('s_pp'),
-          promptpayName: People.val('s_ppname'),
-          taxId:         People.val('s_tax'),
-          centerPhone:   People.val('s_phone'),
-          centerAddress: People.val('s_addr'),
-        });
-        if (!out.ok) { UI.toast(out.message, 'error'); return; }
-        UI.closeSheet();
-        UI.toast('บันทึกการตั้งค่าแล้ว');
-      },
-    });
-  },
-
   // ── QR พร้อมเพย์ล็อคยอด ───────────────────────────────────
   // ยอดคิดที่หลังบ้าน หน้าเว็บแค่ขอมาวาด จะได้ไม่มีใครแก้ยอดจากฝั่งนี้ได้
   async openQR(r, amount, back) {

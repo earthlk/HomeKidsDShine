@@ -3286,3 +3286,36 @@ button.crow:hover { background: var(--cream); }
   .alloc__r { grid-template-columns: 1fr 96px; }
   .fam__h { align-items: flex-start; }
 }
+
+/* แถบสรุปที่เหลือการ์ดเดียว ไม่ต้องยืดเต็มความกว้าง
+   เลขตัวเดียวกลางแผ่นกว้าง ๆ อ่านแล้วเหมือนหน้ายังโหลดไม่เสร็จ */
+.lstrip--one { grid-auto-flow: row; max-width: 420px; }
+@media (max-width: 520px) { .lstrip--one { max-width: none; } }
+
+/* ── ช่องติ๊กหน้าแถวรับเงิน ─────────────────────────────────
+   ใช้ checkbox จริงไม่ใช่กล่องวาดเอง เพราะแถวนี้มีปุ่มอยู่แล้วสองปุ่ม
+   คลิกทั้งแถวเพื่อติ๊กจะไปชนกับการกดเปิดรายละเอียด
+   และ checkbox จริงใช้คีย์บอร์ดกับโปรแกรมอ่านหน้าจอได้โดยไม่ต้องทำอะไรเพิ่ม */
+.irow:has(.irow__pick) { grid-template-columns: auto 1fr auto; }
+
+.irow__pick {
+  display: flex;
+  align-items: center;
+  padding-left: var(--sp-3);
+  cursor: pointer;
+}
+.irow__pick input { width: 18px; height: 18px; cursor: pointer; accent-color: var(--clay); }
+.irow__pick input:disabled { cursor: default; opacity: .3; }
+
+.irow.is-picked { background: var(--clay-tint); }
+.irow.is-picked:hover { background: var(--clay-tint); }
+
+/* ── หน้าตั้งค่าศูนย์ ───────────────────────────────────────
+   ค่าที่ตั้งครั้งเดียวแล้วทั้งระบบใช้ร่วมกัน ไม่ใช่ของที่แตะทุกวัน
+   จำกัดความกว้างเพราะเป็นฟอร์ม ช่องกรอกที่ยาวเต็มจอกวาดสายตาเปล่า ๆ */
+.stwrap { max-width: 620px; display: flex; flex-direction: column; gap: var(--sp-4); }
+.stcard { padding: var(--sp-4); }
+.stbar { display: flex; justify-content: flex-end; }
+@media (max-width: 520px) {
+  .stbar .btn { width: 100%; }
+}
