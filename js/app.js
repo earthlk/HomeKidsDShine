@@ -116,23 +116,7 @@ const App = {
 
         <div class="main">
           <header class="topbar">
-            <!-- ชื่อหน้าขึ้นเฉพาะมือถือ เพราะแถบล่างโชว์ได้สี่จากสิบสี่เมนู
-                 บนจอใหญ่แถบซ้ายไฮไลต์หน้าที่อยู่ให้แล้ว เขียนซ้ำก็กินที่เปล่า -->
             <h1 class="topbar__title" id="pageTitle">ภาพรวม</h1>
-
-            <!-- งานจริงที่เคาน์เตอร์เริ่มจากชื่อ ไม่ได้เริ่มจากหน้า
-                 ช่องนี้จึงอยู่ทุกหน้า ไม่ใช่อยู่แค่หน้าใดหน้าหนึ่ง -->
-            <div class="gsearch" id="gsearch">
-              <span class="gsearch__i">${ICON.search || ''}</span>
-              <input class="gsearch__in" id="gq" type="search" autocomplete="off"
-                placeholder="ค้นหาเด็ก ผู้ปกครอง ครู หรือคอร์ส"
-                aria-label="ค้นหาทั้งระบบ">
-              <div class="gsearch__out" id="gout" hidden></div>
-            </div>
-
-            <button class="gsearch__m" id="gqMobile" aria-label="ค้นหา">
-              ${ICON.search || '?'}
-            </button>
 
             <span class="topbar__date">${UI.thaiDate(UI.today())}</span>
             <button class="syncbtn" id="syncBtnTop" title="โหลดข้อมูลใหม่">
@@ -157,7 +141,6 @@ const App = {
       btn.onclick = () => App.go(btn.dataset.page);
     });
     document.getElementById('accountBtn').onclick = () => App.openAccount();
-    Search.bind();
 
     const moreTab = document.getElementById('moreTab');
     if (moreTab) moreTab.onclick = () => App.openMenu(items);
@@ -433,7 +416,6 @@ const App = {
   pending: null,
 
   // ช่องค้นหาของแต่ละหน้าอยู่คนละที่ เก็บรวมไว้ตรงนี้ที่เดียวเหมือน TABS
-  // ผลค้นหารวมจะได้พาไปถึงแถวที่หาอยู่ ไม่ใช่พาไปถึงหน้าแล้วปล่อยให้หาเอง
   QUERIES: {
     people:   (q) => { People.query   = q; },
     trainers: (q) => { Trainers.query = q; },
@@ -455,15 +437,13 @@ const App = {
   },
 
   // ช่องค้นหาของหน้าปลายทางเริ่มใหม่ทุกครั้งที่เข้าหน้า
-  // ยกเว้นมาจากผลค้นหารวม ซึ่งส่งคำค้นมาด้วยเพื่อให้เห็นแถวที่หาอยู่เลย
   //
   // เดิมมีแค่หน้าเด็กที่ล้างให้เอง หน้าอื่นจำคำค้นเก่าไว้ข้ามการเข้าออก
   // ซึ่งทำให้กลับเข้ามาแล้วเห็นรายการไม่ครบโดยไม่รู้ว่าเพราะอะไร
-  applyQuery(pageId, p) {
+  clearQuery(pageId) {
     const put = this.QUERIES[pageId];
     if (!put) return;
-    const q = (p && p.page === pageId && p.q) || '';
-    try { put(q); } catch (e) { /* หน้ายังไม่โหลด ปล่อยว่างไว้ */ }
+    try { put(''); } catch (e) { /* หน้ายังไม่โหลด ปล่อยว่างไว้ */ }
   },
 
   go(pageId) {
@@ -473,9 +453,8 @@ const App = {
 
     this.current = pageId;
     this.paintTabs(NAV[role] || [], pageId);
-    const want = this.pending;
     this.applyPending(pageId);
-    this.applyQuery(pageId, want);
+    this.clearQuery(pageId);
 
     // อัปเดตสถานะเมนูให้ตรงกับหน้าปัจจุบัน
     document.querySelectorAll('[data-page]').forEach(btn => {
