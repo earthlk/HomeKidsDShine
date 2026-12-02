@@ -248,6 +248,10 @@ function getSystemInfo(sess) {
     // ถ้าให้หน้าเว็บเดาเอง จะเดาผิดทันทีที่มีคนอื่นออกใบไปแล้ว
     nextReceiptNo: nextReceiptNo(),
     receiptCount:  readAll(SHEET.RECEIPTS).length,
+
+    // ส่งตัวนับดิบไปด้วย หน้าตั้งค่าจะได้ประกอบเลขตามรูปแบบที่กำลังพิมพ์อยู่
+    // ให้เห็นผลทันที โดยไม่ต้องบันทึกก่อนแล้วค่อยถามหลังบ้านใหม่
+    nextReceiptSeq: nextReceiptSeq(),
   };
 }
 

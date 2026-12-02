@@ -163,6 +163,7 @@ const Settings = {
       el.oninput = () => {
         Settings.draft[el.dataset.set] = el.value;
         Settings.paintBar();
+        Settings.paintPreview();   // ใบตัวอย่างขยับตามทุกตัวอักษรที่พิมพ์
       };
     });
 
@@ -184,8 +185,7 @@ const Settings = {
       b.onclick = () => App.go(b.dataset.go);
     });
 
-    const samp = box.querySelector('#seeSample');
-    if (samp) samp.onclick = () => Settings.sample();
+    this.bindPreview(box);
 
     box.querySelectorAll('[data-pick]').forEach(b => {
       b.onclick = () => box.querySelector(`[data-file="${b.dataset.pick}"]`).click();
@@ -374,7 +374,7 @@ const Settings = {
         { ph: d.receiptNoFormat }) +
       `<div class="fieldrow">
          <span class="fieldrow__k">ตัวอย่างใบถัดไป</span>
-         <span><b>${UI.esc(this.info.nextReceiptNo || '—')}</b></span>
+         <span><b id="stNextNo">${UI.esc(this.fmtNo())}</b></span>
        </div>` +
       this.srow('receiptNoReset', 'เริ่มนับใหม่', '', [
         ['never', 'ไม่เริ่มใหม่'], ['year', 'ทุกปี'], ['month', 'ทุกเดือน'],
@@ -396,7 +396,6 @@ const Settings = {
          <span class="fieldrow__k">แบบฟอร์ม</span>
          <span class="frow__pair">
            <span class="pchip pchip--ok">ฟอร์มศูนย์ · แถบฟ้า</span>
-           <button class="btn btn--ghost btn--sm" id="seeSample">ดูตัวอย่าง</button>
          </span>
        </div>` +
       this.imgRow('receiptLogo', 'โลโก้', 'ขึ้นมุมขวาบนของใบ') +
@@ -409,7 +408,8 @@ const Settings = {
       this.srow('receiptIssue', 'ออกใบเมื่อไหร่', '', [
         ['manual', 'ออกเองเมื่อผู้ปกครองขอ'],
         ['auto',   'ออกอัตโนมัติทุกครั้งที่รับเงิน'],
-      ]))
+      ]) +
+      this.preview())
 
     + this.panel('ส่งเอกสารแบบไหน', 'เลือกค่าตั้งต้น ตอนกดออกใบยังเปลี่ยนรายใบได้',
       this.picks('receiptDeliver', [
@@ -438,46 +438,128 @@ const Settings = {
   },
 
   // ── ใบตัวอย่าง ────────────────────────────────────────────
-  // วาดจากค่าที่กำลังแก้อยู่ ไม่ใช่ค่าที่บันทึกแล้ว
-  // คนจะได้เห็นผลก่อนกดบันทึก ว่าตั้งหกบรรทัดแล้วใบหน้าตาเป็นยังไง
-  // ถ้าต้องบันทึกก่อนถึงจะเห็น คนจะไม่กล้าลองแล้วก็จะไม่ได้ตั้งอะไรเลย
-  sample() {
-    const vat   = String(this.val('vatRegistered')) === '1';
-    const rows  = Number(this.val('receiptRows')) || this.info.defaults.receiptRows;
-    const net   = 4800;
+  // กางไว้ให้เห็นตลอด ไม่ได้ซ่อนหลังปุ่ม และเปลี่ยนตามทุกครั้งที่พิมพ์
+  //
+  // ค่าที่ตั้งในแท็บนี้ไม่มีอันไหนที่เดาผลลัพธ์ได้จากชื่อช่อง
+  // หกบรรทัดคือสูงแค่ไหน โลโก้ไปอยู่ตรงไหน รูปแบบเลขที่ออกมาหน้าตายังไง
+  // ตอบได้ทางเดียวคือเห็นใบ ถ้าต้องกดเปิดก่อนถึงจะเห็น คนจะตั้งแล้วกดบันทึกเลย
+  // โดยไม่เคยเห็นผล แล้วไปรู้อีกทีตอนใบจริงพิมพ์ออกมาผิด
+  //
+  // มีทั้งใบเสร็จและใบกำกับภาษีให้สลับดู เพราะสองใบนี้คนละหน้าตากัน
+  // ใบกำกับภาษีมีบล็อกแยกฐานภาษีเพิ่ม ซึ่งเป็นเรื่องที่ควรเห็นก่อนตัดสินใจจด VAT
+  previewKind: '',
 
-    const doc = {
-      id: 'sample', receiptNo: String(this.info.nextReceiptNo || '0001'),
-      docKind: vat ? 'tax' : 'receipt', status: 'issued',
+  // ประกอบเลขที่จากรูปแบบที่กำลังพิมพ์อยู่ โดยใช้ตัวนับจริงจากหลังบ้าน
+  // ตัวนับเป็นของจริง ส่วนการประกอบทำที่นี่เพื่อให้เห็นผลทันทีขณะพิมพ์
+  // เลขที่ออกจริงยังตัดสินที่หลังบ้านเสมอ ตรงนี้เป็นแค่การแสดงผล
+  fmtNo() {
+    const d   = UI.today();
+    const be  = String(Number(d.slice(0, 4)) + 543);
+    const seq = Number(this.info.nextReceiptSeq) || 1;
+
+    let s = String(this.val('receiptNoFormat') || this.info.defaults.receiptNoFormat)
+      .split('{ปีค.ศ.}').join(d.slice(0, 4))
+      .split('{ปี}').join(be)
+      .split('{เดือน}').join(d.slice(5, 7));
+
+    const reset = String(this.val('receiptNoReset') || 'never');
+    if (reset === 'year' && s.indexOf(be) < 0 && s.indexOf(d.slice(0, 4)) < 0) {
+      s = be + '-' + s;
+    }
+    if (reset === 'month' && s.indexOf(d.slice(0, 7).replace('-', '')) < 0) {
+      s = d.slice(0, 7).replace('-', '') + '-' + s;
+    }
+
+    return s.replace(/\{ลำดับ([0-9]+)หลัก\}/, (_, n) => {
+      let t = String(seq);
+      const want = Math.max(1, Math.min(10, Number(n)));
+      while (t.length < want) t = '0' + t;
+      return t;
+    });
+  },
+
+  sampleDoc(kind) {
+    const net = 4800;
+    return {
+      id: 'sample', receiptNo: this.fmtNo(),
+      docKind: kind, status: 'issued',
       issuedAt: UI.today(), parentName: 'สุดา รุ่งเรือง', childName: 'กันต์ รุ่งเรือง',
       trainerName: 'ครูบอล', startDate: UI.today(), method: 'transfer',
       items: [{ name: 'เตรียมความพร้อม', detail: '16 คาบ', amount: net }],
       amount: net, discount: 0, net: net,
     };
+  },
 
-    const center = {
+  sampleCenter() {
+    const rows = Number(this.val('receiptRows')) || this.info.defaults.receiptRows;
+    return {
       name:    this.val('centerName')    || this.info.defaults.centerName,
       address: this.val('centerAddress') || '',
       taxId:   this.val('taxId')         || '',
       phone:   this.val('centerPhone')   || '',
       email:   this.val('centerEmail')   || '',
       signer:  this.val('receiptSigner') || '',
-      logo:    this.val('receiptLogo') || '',
-      sign:    this.val('receiptSign') || '',
+      logo:    this.val('receiptLogo')   || '',
+      sign:    this.val('receiptSign')   || '',
       rows:    Math.max(1, Math.min(30, rows)),
-      vat:     vat,
+      vat:     String(this.val('vatRegistered')) === '1',
     };
+  },
 
-    UI.openSheet(`
-      <div class="sheet__title">ใบตัวอย่าง</div>
-      <p class="sttext">ข้อมูลในใบเป็นตัวอย่างสมมติ ส่วนหัวกระดาษ จำนวนบรรทัด
-        และชื่อผู้ลงนาม มาจากค่าที่ตั้งอยู่ตอนนี้ รวมถึงที่ยังไม่ได้กดบันทึก</p>
-      ${Receipts.paper(doc, center)}
-      <div class="sheet__actions">
-        <button class="btn btn--ghost" id="sampleX">ปิด</button>
-      </div>`, 'sheet__box--wide');
+  // ใบที่โชว์อยู่ ถ้ายังไม่ได้เลือกเองให้ตามค่า VAT
+  // คนที่ยังไม่จดจะได้ไม่ต้องมาเลือกเองทุกครั้งเพื่อดูใบที่ตัวเองใช้จริง
+  kindNow() {
+    if (this.previewKind) return this.previewKind;
+    return String(this.val('vatRegistered')) === '1' ? 'tax' : 'receipt';
+  },
 
-    document.getElementById('sampleX').onclick = () => UI.closeSheet();
+  preview() {
+    const kind = this.kindNow();
+    const vat  = String(this.val('vatRegistered')) === '1';
+
+    return `
+      <div class="stprev">
+        <div class="stprev__h">
+          <span class="stprev__k">ใบตัวอย่าง<small>เปลี่ยนตามค่าที่ตั้งอยู่ตอนนี้
+            รวมถึงที่ยังไม่ได้กดบันทึก</small></span>
+          <span class="seg">
+            <button class="seg__b${kind === 'receipt' ? ' is-on' : ''}"
+              data-kind="receipt">ใบเสร็จรับเงิน</button>
+            <button class="seg__b${kind === 'tax' ? ' is-on' : ''}"
+              data-kind="tax">ใบกำกับภาษี</button>
+          </span>
+        </div>
+        ${kind === 'tax' && !vat
+          ? `<div class="notice notice--warn">นี่คือหน้าตาของใบกำกับภาษี
+               แต่ศูนย์ยังไม่ได้จด VAT ออกใบนี้จริงไม่ได้</div>`
+          : ''}
+        <div class="stprev__p" id="stPrevPaper">
+          ${Receipts.paper(this.sampleDoc(kind), this.sampleCenter())}
+        </div>
+      </div>`;
+  },
+
+  // วาดใหม่เฉพาะกล่องตัวอย่าง ไม่ใช่ทั้งแท็บ
+  // วาดทั้งแท็บทุกตัวอักษรที่พิมพ์ เคอร์เซอร์จะกระโดดออกจากช่องที่กำลังพิมพ์อยู่
+  paintPreview() {
+    const box = document.getElementById('stBody');
+    if (!box) return;
+
+    const no = box.querySelector('#stNextNo');
+    if (no) no.textContent = this.fmtNo();
+
+    const old = box.querySelector('.stprev');
+    if (!old) return;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = this.preview();
+    old.replaceWith(wrap.firstElementChild);
+    this.bindPreview(box);
+  },
+
+  bindPreview(box) {
+    box.querySelectorAll('[data-kind]').forEach(b => {
+      b.onclick = () => { Settings.previewKind = b.dataset.kind; Settings.paintPreview(); };
+    });
   },
 
   // ── แท็บที่พาไปหน้าอื่น ───────────────────────────────────

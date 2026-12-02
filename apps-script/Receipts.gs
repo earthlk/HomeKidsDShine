@@ -67,7 +67,7 @@ function receiptCycle(dateStr) {
 
 // นับจากเลขที่สูงสุดที่เคยออก ไม่ใช่จากจำนวนใบ
 // ใบที่ยกเลิกยังนับ เพราะเลขของมันถูกใช้ไปแล้วและต้องไม่ถูกใช้ซ้ำ
-function nextReceiptNo(dateStr) {
+function nextReceiptSeq(dateStr) {
   const c = receiptCycle(dateStr);
 
   // ใบล่าสุดที่ศูนย์ออกด้วยมือจากเล่มกระดาษ ระบบต้องนับต่อ ไม่ใช่เริ่มที่หนึ่ง
@@ -83,7 +83,12 @@ function nextReceiptNo(dateStr) {
     if (n > top) top = n;
   });
 
-  return c.head + padNum(top + 1, c.digits) + c.tail;
+  return top + 1;
+}
+
+function nextReceiptNo(dateStr) {
+  const c = receiptCycle(dateStr);
+  return c.head + padNum(nextReceiptSeq(dateStr), c.digits) + c.tail;
 }
 
 function padNum(n, digits) {

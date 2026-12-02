@@ -3798,3 +3798,36 @@ button.crow:hover { background: var(--cream); }
   padding: 1px 5px;
   white-space: nowrap;
 }
+
+/* ── ใบตัวอย่างในหน้าตั้งค่า ─────────────────────────────────
+   กางไว้ให้เห็นตลอด ไม่ได้ซ่อนหลังปุ่ม เพราะค่าที่ตั้งในแท็บนี้
+   ไม่มีอันไหนที่เดาผลลัพธ์ได้จากชื่อช่อง ต้องเห็นใบถึงจะรู้ */
+.stprev {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--line-soft);
+}
+.stprev__h {
+  display: flex; gap: var(--sp-3);
+  align-items: flex-start; justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-3);
+}
+.stprev__k { font-weight: 500; font-size: var(--t-sm); }
+.stprev__k small { display: block; font-weight: 400; color: var(--mist); }
+
+/* กระดาษในกล่องนี้แคบกว่าหน้าเต็ม จึงให้เลื่อนข้างได้แทนที่จะบีบตารางจนอ่านไม่ออก */
+.stprev__p { overflow-x: auto; }
+.stprev__p .docwrap { padding: 0; }
+.stprev__p .doc { min-width: 560px; }
+
+/* ปุ่มสลับชนิดเอกสาร สองอันติดกันเป็นก้อนเดียว */
+.seg { display: inline-flex; background: var(--cream); border-radius: var(--r-pill); padding: 3px; }
+.seg__b {
+  border: 0; background: none; cursor: pointer;
+  padding: 5px 14px;
+  border-radius: var(--r-pill);
+  font: inherit; font-size: var(--t-sm);
+  color: var(--mist);
+}
+.seg__b.is-on { background: #fff; color: var(--ink); font-weight: 500; box-shadow: var(--sh-sm); }
