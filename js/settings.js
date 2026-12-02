@@ -183,6 +183,10 @@ const Settings = {
     box.querySelectorAll('[data-go]').forEach(b => {
       b.onclick = () => App.go(b.dataset.go);
     });
+
+    const samp = box.querySelector('#seeSample');
+    if (samp) samp.onclick = () => Settings.sample();
+
     this.bindAges(box);
   },
 
@@ -362,6 +366,10 @@ const Settings = {
        </p>`)
 
     + this.panel('หน้าตาใบเสร็จ', 'ข้อมูลผู้ออกดึงจากแท็บข้อมูลศูนย์',
+      `<div class="fieldrow">
+         <span class="fieldrow__k">แบบฟอร์ม<small>ฟอร์มเดิมของศูนย์ แถบฟ้าหัวท้าย</small></span>
+         <span><button class="btn btn--ghost btn--sm" id="seeSample">ดูตัวอย่าง</button></span>
+       </div>` +
       this.frow('receiptSigner', 'ผู้มีอำนาจลงนาม', 'ขึ้นใต้เส้นลายเซ็น') +
       this.frow('receiptRows', 'จำนวนบรรทัดในตาราง',
         'ของเดิมหกบรรทัด เว้นไว้ให้ความสูงใบเท่ากันทุกใบ',
@@ -392,12 +400,50 @@ const Settings = {
       this.frow('etaxRequestNo', 'เลขที่คำขอ e-Tax',
         'กรอกแล้วตัวเลือกที่สามถึงจะเปิดใช้ได้', { ph: 'ยังไม่ได้ยื่นคำขอ' }) +
       `<div class="notice notice--warn">
-         e-Tax Invoice by Email เป็นระบบของกรมสรรพากร ไม่ใช่แค่ส่งไฟล์ทางเมล
-         ต้องจด VAT ยื่นคำขอ และส่งผ่านระบบประทับรับรองเวลาก่อน
-         ผมไม่ใช่ผู้ทำบัญชี ให้ผู้ทำบัญชีของศูนย์ยืนยันก่อนว่าจำเป็นต้องใช้หรือไม่
-         ถ้ายังไม่ถึงจุดนั้น สองแบบแรกใช้ได้ถูกต้องอยู่แล้ว
+         e-Tax Invoice by Email เป็นระบบของกรมสรรพากร รอเจ้าของยืนยันจะใช้หรือไม่
        </div>
        <button class="btn btn--ghost btn--sm" data-go="receipt">ไปหน้าใบเสร็จ</button>`);
+  },
+
+  // ── ใบตัวอย่าง ────────────────────────────────────────────
+  // วาดจากค่าที่กำลังแก้อยู่ ไม่ใช่ค่าที่บันทึกแล้ว
+  // คนจะได้เห็นผลก่อนกดบันทึก ว่าตั้งหกบรรทัดแล้วใบหน้าตาเป็นยังไง
+  // ถ้าต้องบันทึกก่อนถึงจะเห็น คนจะไม่กล้าลองแล้วก็จะไม่ได้ตั้งอะไรเลย
+  sample() {
+    const vat   = String(this.val('vatRegistered')) === '1';
+    const rows  = Number(this.val('receiptRows')) || this.info.defaults.receiptRows;
+    const net   = 4800;
+
+    const doc = {
+      id: 'sample', receiptNo: String(this.info.nextReceiptNo || '0001'),
+      docKind: vat ? 'tax' : 'receipt', status: 'issued',
+      issuedAt: UI.today(), parentName: 'สุดา รุ่งเรือง', childName: 'กันต์ รุ่งเรือง',
+      trainerName: 'ครูบอล', startDate: UI.today(), method: 'transfer',
+      items: [{ name: 'เตรียมความพร้อม', detail: '16 คาบ', amount: net }],
+      amount: net, discount: 0, net: net,
+    };
+
+    const center = {
+      name:    this.val('centerName')    || this.info.defaults.centerName,
+      address: this.val('centerAddress') || '',
+      taxId:   this.val('taxId')         || '',
+      phone:   this.val('centerPhone')   || '',
+      email:   this.val('centerEmail')   || '',
+      signer:  this.val('receiptSigner') || '',
+      rows:    Math.max(1, Math.min(30, rows)),
+      vat:     vat,
+    };
+
+    UI.openSheet(`
+      <div class="sheet__title">ใบตัวอย่าง</div>
+      <p class="sttext">ข้อมูลในใบเป็นตัวอย่างสมมติ ส่วนหัวกระดาษ จำนวนบรรทัด
+        และชื่อผู้ลงนาม มาจากค่าที่ตั้งอยู่ตอนนี้ รวมถึงที่ยังไม่ได้กดบันทึก</p>
+      ${Receipts.paper(doc, center)}
+      <div class="sheet__actions">
+        <button class="btn btn--ghost" id="sampleX">ปิด</button>
+      </div>`, 'sheet__box--wide');
+
+    document.getElementById('sampleX').onclick = () => UI.closeSheet();
   },
 
   // ── แท็บที่พาไปหน้าอื่น ───────────────────────────────────

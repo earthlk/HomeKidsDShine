@@ -53,12 +53,19 @@ const UI = {
   },
 
   // ── กล่องซ้อน ─────────────────────────────────────────────
-  openSheet(html) {
+  // คลาสเสริมไว้ให้กล่องที่ใส่ของกว้างกว่าฟอร์ม เช่นใบเสร็จตัวอย่างที่เป็นกระดาษ A4
+  // บีบให้แคบเท่าฟอร์มแล้วตารางจะเบียดจนดูไม่ออกว่าใบจริงหน้าตาเป็นยังไง
+  openSheet(html, boxClass) {
     this.closeSheet();
     const wrap = document.createElement('div');
     wrap.className = 'sheet';
     wrap.id = 'sheet';
-    wrap.innerHTML = '<div class="sheet__box" role="dialog" aria-modal="true">' + html + '</div>';
+    const box = document.createElement('div');
+    box.className = boxClass ? 'sheet__box ' + boxClass : 'sheet__box';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.innerHTML = html;
+    wrap.appendChild(box);
 
     // คลิกพื้นหลังเพื่อปิด
     wrap.addEventListener('click', e => { if (e.target === wrap) UI.closeSheet(); });

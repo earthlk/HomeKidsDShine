@@ -34,7 +34,11 @@ const Receipts = {
 
   paint(el) {
     const d = this.data;
-    if (this.open) { el.innerHTML = this.paper(this.open); this.bindPaper(el); return; }
+    if (this.open) {
+      el.innerHTML = this.tools(this.open) + this.paper(this.open, this.data.center);
+      this.bindPaper(el);
+      return;
+    }
 
     el.innerHTML = this.bar() + this.pending() + this.listed();
     this.bindList(el);
@@ -132,16 +136,9 @@ const Receipts = {
     return { cash: 'เงินสด', transfer: 'โอนเงิน', promptpay: 'พร้อมเพย์' }[m] || (m || '—');
   },
 
-  // ── ตัวกระดาษ ─────────────────────────────────────────────
-  // ของเดิมเป็นฟอร์มเปล่าหกบรรทัดไว้เขียนมือ ตัวนี้คือฟอร์มเดียวกันแต่พิมพ์เอง
-  // จึงเติมเท่าที่มีจริงแล้วเว้นบรรทัดที่เหลือไว้ กรอบกระดาษจะได้ไม่ขยับทุกใบ
-  paper(r) {
-    const c     = this.data.center;
-    const tax   = r.docKind === 'tax';
-    const items = r.items || [];
-    const blank = Math.max(0, (c.rows || 6) - items.length);
-    const vatBase = tax ? r.net / 1.07 : 0;
-
+  // ปุ่มเหนือกระดาษ แยกจากตัวกระดาษ เพราะหน้าตั้งค่าเรียกแค่กระดาษไปโชว์เป็นตัวอย่าง
+  // และตอนพิมพ์ปุ่มพวกนี้ต้องไม่ติดลงกระดาษไปด้วย
+  tools(r) {
     return `
       <div class="doctools">
         <button class="btn btn--ghost btn--sm" data-back>ย้อนกลับ</button>
@@ -156,7 +153,22 @@ const Receipts = {
       ${r.status === 'void' ? `<div class="card"><div class="notice notice--warn">
         <b>ใบนี้ยกเลิกแล้ว</b> เมื่อ ${UI.esc(UI.thaiDate(r.voidedAt, 'short'))}
         ${r.voidReason ? ' · ' + UI.esc(r.voidReason) : ''}
-        เลขที่ยังอยู่ในเล่มและจะไม่ถูกนำไปใช้ซ้ำ</div></div>` : ''}
+        เลขที่ยังอยู่ในเล่มและจะไม่ถูกนำไปใช้ซ้ำ</div></div>` : ''}`;
+  },
+
+  // ── ตัวกระดาษ ─────────────────────────────────────────────
+  // ของเดิมเป็นฟอร์มเปล่าหกบรรทัดไว้เขียนมือ ตัวนี้คือฟอร์มเดียวกันแต่พิมพ์เอง
+  // จึงเติมเท่าที่มีจริงแล้วเว้นบรรทัดที่เหลือไว้ กรอบกระดาษจะได้ไม่ขยับทุกใบ
+  //
+  // รับหัวกระดาษเข้ามาแทนที่จะอ่านจาก this.data เพราะหน้าตั้งค่าต้องวาดใบตัวอย่าง
+  // จากค่าที่กำลังแก้อยู่ ซึ่งยังไม่ได้บันทึกและยังไม่มีใน this.data
+  paper(r, c) {
+    const tax   = r.docKind === 'tax';
+    const items = r.items || [];
+    const blank = Math.max(0, (c.rows || 6) - items.length);
+    const vatBase = tax ? r.net / 1.07 : 0;
+
+    return `
 
       <div class="docwrap">
         <div class="doc${r.status === 'void' ? ' doc--void' : ''}">
