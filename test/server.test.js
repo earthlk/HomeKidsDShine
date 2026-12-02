@@ -894,6 +894,62 @@ test('ค่าตั้งใบเสร็จที่ไม่อยู่�
   assert.ok(g.call('saveSettings', { receiptNoReset: 'year' }, t).ok);
 });
 
+test('รูปแบบเลขที่ที่ไม่มีตัวนับถูกตีกลับ ไม่งั้นทุกใบจะได้เลขเดียวกัน', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.strictEqual(g.call('saveSettings', { receiptNoFormat: 'RC-2569' }, t).ok, false);
+  assert.ok(g.call('saveSettings', { receiptNoFormat: 'RC{ปี}-{ลำดับ4หลัก}' }, t).ok);
+});
+
+test('รูปแบบเลขที่ใช้ได้จริงตามที่เขียนไว้', () => {
+  const g = boot();
+  const t = admin(g);
+  const be = String(new Date().getFullYear() + 543);
+
+  assert.ok(g.call('saveSettings',
+    { receiptNoFormat: 'RC' + '{ปี}' + '-{ลำดับ3หลัก}', receiptLastManual: '41' }, t).ok);
+  const r = g.call('issueReceipt', { batchId: payOnce(g, t, 50) }, t);
+  assert.ok(r.ok, r.message);
+  assert.strictEqual(r.data.receiptNo, 'RC' + be + '-042');
+
+  // ใบถัดไปต้องนับต่อ ไม่ใช่เริ่มใหม่เพราะอ่านเลขจากรูปแบบไม่ออก
+  const r2 = g.call('issueReceipt', { batchId: payOnce(g, t, 50) }, t);
+  assert.strictEqual(r2.data.receiptNo, 'RC' + be + '-043');
+});
+
+test('เริ่มนับใหม่ทุกปีแต่รูปแบบไม่มีปี ระบบเติมตัวแบ่งรอบให้เอง', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.ok(g.call('saveSettings', { receiptNoReset: 'year' }, t).ok);
+  const no = g.call('issueReceipt', { batchId: payOnce(g, t, 50) }, t).data.receiptNo;
+  // ตัวแบ่งรอบเป็น พ.ศ. เพราะเอกสารไทยนับปีแบบนั้น
+  const be = String(new Date().getFullYear() + 543);
+  assert.ok(no.indexOf(be) === 0,
+    'ตั้งให้เริ่มใหม่ทุกปีแต่เลขไม่มีอะไรแยกปี เลขจะวนมาซ้ำของปีก่อน: ' + no);
+});
+
+test('รูปที่ไม่ใช่ภาพ หรือใหญ่เกินช่องในชีต ถูกตีกลับ', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.strictEqual(g.call('saveSettings', { receiptLogo: 'https://x/logo.png' }, t).ok, false);
+  assert.strictEqual(
+    g.call('saveSettings', { receiptLogo: 'data:image/png;base64,' + 'A'.repeat(50000) }, t).ok,
+    false);
+  assert.ok(g.call('saveSettings', { receiptLogo: 'data:image/png;base64,AAAA' }, t).ok);
+});
+
+test('โลโก้กับลายเซ็นที่ตั้งไว้ไปถึงใบ', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.ok(g.call('saveSettings', {
+    receiptLogo: 'data:image/png;base64,LOGO',
+    receiptSign: 'data:image/png;base64,SIGN',
+  }, t).ok);
+  const c = g.call('listReceipts', {}, t).data.center;
+  assert.strictEqual(c.logo, 'data:image/png;base64,LOGO');
+  assert.strictEqual(c.sign, 'data:image/png;base64,SIGN');
+});
+
 test('ผู้ปกครองเห็นเฉพาะใบของตัวเอง และออกใบเองไม่ได้', () => {
   const g = boot();
   const t = admin(g);

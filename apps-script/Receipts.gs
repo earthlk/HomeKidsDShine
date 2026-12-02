@@ -21,29 +21,54 @@
 // ============================================================
 
 // ── เลขที่เอกสาร ────────────────────────────────────────────
+// รูปแบบเขียนเป็นข้อความชิ้นเดียว เช่น {ลำดับ4หลัก} หรือ RC{ปี}-{ลำดับ4หลัก}
+// ให้ตั้งเป็นข้อความเพราะศูนย์รู้ว่าเล่มเดิมหน้าตาอย่างไร แต่ไม่รู้ว่าระบบ
+// แบ่งเป็นกี่ช่อง เขียนให้เหมือนของเดิมแล้วเทียบด้วยตาได้เลยว่าตรงไหม
+//
+// ของเดิมในฟอร์มกระดาษคือเลขสี่หลักเปล่า ๆ ค่าตั้งต้นจึงเป็น {ลำดับ4หลัก}
+function receiptFormat() {
+  return String(setting('receiptNoFormat', '') || RECEIPT_NO_FORMAT);
+}
+
+// แทนที่ทุกช่องยกเว้นตัวนับ ได้เป็น "คำนำหน้าของรอบนี้" กับ "ส่วนท้าย"
+// ใช้แยกว่าเลขใบไหนอยู่รอบเดียวกับที่กำลังจะออก เริ่มนับใหม่ทุกปีแปลว่า
+// 0001 ของปีนี้กับของปีที่แล้วเป็นคนละใบ ถ้าไม่มีอะไรแยก สองใบนั้นจะกลายเป็นใบเดียวกัน
+function receiptCycle(dateStr) {
+  const d     = String(dateStr || todayTH());
+  const reset = String(setting('receiptNoReset', 'never') || 'never');
+
+  // {ปี} เป็น พ.ศ. เพราะเอกสารไทยนับปีแบบนั้น คนที่พิมพ์ {ปี} ในใบเสร็จ
+  // หมายถึง 2569 ไม่ใช่ 2026 ส่วนใครอยากได้ ค.ศ. มีช่องแยกให้
+  const be = String(Number(d.slice(0, 4)) + 543);
+  let s = receiptFormat()
+    .split('{ปีค.ศ.}').join(d.slice(0, 4))
+    .split('{ปี}').join(be)
+    .split('{เดือน}').join(d.slice(5, 7));
+
+  // เริ่มนับใหม่ตามรอบ แต่รูปแบบไม่มีปีหรือเดือนอยู่เลย เลขจะวนมาซ้ำของรอบก่อน
+  // จึงต้องเติมตัวแบ่งรอบให้เอง ไม่งั้นค่าที่ตั้งไว้จะไม่มีผลอะไรแบบเงียบ ๆ
+  if (reset === 'year' && s.indexOf(be) < 0 && s.indexOf(d.slice(0, 4)) < 0) {
+    s = be + '-' + s;
+  }
+  if (reset === 'month' && s.indexOf(d.slice(0, 7).replace('-', '')) < 0) {
+    s = d.slice(0, 7).replace('-', '') + '-' + s;
+  }
+
+  const m = s.match(/\{ลำดับ([0-9]+)หลัก\}/);
+  if (!m) return { head: s, tail: '', digits: RECEIPT_NO_DIGITS };
+
+  const at = s.indexOf(m[0]);
+  return {
+    head:   s.slice(0, at),
+    tail:   s.slice(at + m[0].length),
+    digits: Math.max(1, Math.min(10, Number(m[1]))),
+  };
+}
+
 // นับจากเลขที่สูงสุดที่เคยออก ไม่ใช่จากจำนวนใบ
 // ใบที่ยกเลิกยังนับ เพราะเลขของมันถูกใช้ไปแล้วและต้องไม่ถูกใช้ซ้ำ
-function receiptNoParts() {
-  const digits = Math.max(3, Math.min(10, Number(setting('receiptNoDigits', RECEIPT_NO_DIGITS))));
-  const prefix = String(setting('receiptNoPrefix', '') || '');
-  const reset  = String(setting('receiptNoReset', 'never') || 'never');
-  return { digits: digits, prefix: prefix, reset: reset };
-}
-
-// คำนำหน้าของรอบปัจจุบัน ใช้แยกว่าเลขไหนอยู่รอบเดียวกับที่กำลังจะออก
-// เริ่มนับใหม่ทุกปีแปลว่าเลข 0001 ของปีนี้กับของปีที่แล้วเป็นคนละใบ
-// ถ้าไม่มีอะไรแยก สองใบนั้นจะกลายเป็นใบเดียวกันในสายตาระบบ
-function receiptCycle(dateStr) {
-  const p = receiptNoParts();
-  const d = String(dateStr || todayTH());
-  if (p.reset === 'year')  return p.prefix + d.slice(0, 4) + '-';
-  if (p.reset === 'month') return p.prefix + d.slice(0, 7).replace('-', '') + '-';
-  return p.prefix;
-}
-
 function nextReceiptNo(dateStr) {
-  const p     = receiptNoParts();
-  const cycle = receiptCycle(dateStr);
+  const c = receiptCycle(dateStr);
 
   // ใบล่าสุดที่ศูนย์ออกด้วยมือจากเล่มกระดาษ ระบบต้องนับต่อ ไม่ใช่เริ่มที่หนึ่ง
   // ไม่งั้นใบแรกที่ออกจากระบบจะชนกับใบที่มีอยู่แล้วในแฟ้ม
@@ -51,12 +76,14 @@ function nextReceiptNo(dateStr) {
 
   readAll(SHEET.RECEIPTS).forEach(r => {
     const no = String(r.receiptNo || '');
-    if (no.indexOf(cycle) !== 0) return;          // คนละรอบ ไม่เกี่ยวกัน
-    const n = Number(no.slice(cycle.length).replace(/[^0-9]/g, ''));
+    if (no.indexOf(c.head) !== 0) return;              // คนละรอบ ไม่เกี่ยวกัน
+    if (c.tail && no.slice(-c.tail.length) !== c.tail) return;
+    const mid = c.tail ? no.slice(c.head.length, -c.tail.length) : no.slice(c.head.length);
+    const n   = Number(mid.replace(/[^0-9]/g, ''));
     if (n > top) top = n;
   });
 
-  return cycle + padNum(top + 1, p.digits);
+  return c.head + padNum(top + 1, c.digits) + c.tail;
 }
 
 function padNum(n, digits) {
@@ -246,6 +273,8 @@ function receiptCenter() {
     phone:   setting('centerPhone', ''),
     email:   setting('centerEmail', ''),
     signer:  setting('receiptSigner', ''),
+    logo:    setting('receiptLogo', ''),
+    sign:    setting('receiptSign', ''),
     rows:    Math.max(1, Math.min(30, Number(setting('receiptRows', RECEIPT_ROWS)))),
     vat:     setting('vatRegistered', '') === '1',
     deliver: setting('receiptDeliver', 'email'),

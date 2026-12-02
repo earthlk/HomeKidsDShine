@@ -187,6 +187,29 @@ const Settings = {
     const samp = box.querySelector('#seeSample');
     if (samp) samp.onclick = () => Settings.sample();
 
+    box.querySelectorAll('[data-pick]').forEach(b => {
+      b.onclick = () => box.querySelector(`[data-file="${b.dataset.pick}"]`).click();
+    });
+    box.querySelectorAll('[data-clear]').forEach(b => {
+      b.onclick = () => {
+        Settings.draft[b.dataset.clear] = '';
+        Settings.paintPanel();
+        Settings.paintBar();
+      };
+    });
+    box.querySelectorAll('[data-file]').forEach(el => {
+      el.onchange = () => {
+        const f = el.files && el.files[0];
+        if (!f) return;
+        Settings.shrink(f, (uri) => {
+          if (!uri) return UI.toast('รูปนี้ใหญ่เกินไป ลองใช้รูปที่เล็กกว่านี้', 'error');
+          Settings.draft[el.dataset.file] = uri;
+          Settings.paintPanel();
+          Settings.paintBar();
+        });
+      };
+    });
+
     this.bindAges(box);
   },
 
@@ -346,47 +369,53 @@ const Settings = {
        </div>`)
 
     + this.panel('เลขที่เอกสาร', 'ต้องเรียงต่อเนื่อง ห้ามข้ามห้ามซ้ำ',
-      this.frow('receiptNoDigits', 'เลขที่กี่หลัก',
-        'ของเดิมในเล่มกระดาษคือสี่หลักเปล่า ๆ',
-        { type: 'number', ph: String(d.receiptNoDigits) }) +
-      this.frow('receiptNoPrefix', 'คำนำหน้าเลขที่', 'เว้นว่างได้ ของเดิมไม่มี') +
+      this.frow('receiptNoFormat', 'รูปแบบเลขที่',
+        'ของเดิมในฟอร์มกระดาษคือเลขสี่หลักเปล่า ๆ ตั้งไว้ให้เหมือนเดิม',
+        { ph: d.receiptNoFormat }) +
+      `<div class="fieldrow">
+         <span class="fieldrow__k">ตัวอย่างใบถัดไป</span>
+         <span><b>${UI.esc(this.info.nextReceiptNo || '—')}</b></span>
+       </div>` +
       this.srow('receiptNoReset', 'เริ่มนับใหม่', '', [
         ['never', 'ไม่เริ่มใหม่'], ['year', 'ทุกปี'], ['month', 'ทุกเดือน'],
       ]) +
       this.frow('receiptLastManual', 'ใบล่าสุดที่ออกด้วยมือ',
         'ระบบจะนับต่อจากเลขนี้ ไม่ให้ชนกับเล่มเดิม') +
-      `<div class="stfact">
-         <span class="stfact__k">ใบถัดไปจะเป็นเลข</span>
-         <span class="stfact__v">${UI.esc(this.info.nextReceiptNo || '—')}</span>
-       </div>
+      `<p class="fhint">
+         ช่องที่ใส่ได้: <code>{ลำดับ4หลัก}</code> เปลี่ยนเลขหลักได้
+         · <code>{ปี}</code> เป็น พ.ศ. · <code>{ปีค.ศ.}</code> · <code>{เดือน}</code>
+         นอกนั้นพิมพ์ติดไปได้เลย เช่น <code>RC{ปี}-{ลำดับ4หลัก}</code>
+       </p>
        <p class="fhint">
-         ออกไปแล้ว ${this.info.receiptCount || 0} ใบ
          ใบที่ยกเลิกจะไม่ถูกลบ ระบบออกเป็นใบยกเลิกแล้วเก็บเลขเดิมไว้
          ถ้าลบทิ้งเลขจะขาดช่วงแล้วอธิบายกับสรรพากรไม่ได้
        </p>`)
 
-    + this.panel('หน้าตาใบเสร็จ', 'ข้อมูลผู้ออกดึงจากแท็บข้อมูลศูนย์',
+    + this.panel('หน้าตาใบเสร็จ', 'ใช้ฟอร์มเดิมของศูนย์ ข้อมูลผู้ออกดึงจากหน้าข้อมูลศูนย์',
       `<div class="fieldrow">
-         <span class="fieldrow__k">แบบฟอร์ม<small>ฟอร์มเดิมของศูนย์ แถบฟ้าหัวท้าย</small></span>
-         <span><button class="btn btn--ghost btn--sm" id="seeSample">ดูตัวอย่าง</button></span>
+         <span class="fieldrow__k">แบบฟอร์ม</span>
+         <span class="frow__pair">
+           <span class="pchip pchip--ok">ฟอร์มศูนย์ · แถบฟ้า</span>
+           <button class="btn btn--ghost btn--sm" id="seeSample">ดูตัวอย่าง</button>
+         </span>
        </div>` +
+      this.imgRow('receiptLogo', 'โลโก้', 'ขึ้นมุมขวาบนของใบ') +
       this.frow('receiptSigner', 'ผู้มีอำนาจลงนาม', 'ขึ้นใต้เส้นลายเซ็น') +
+      this.imgRow('receiptSign', 'ลายเซ็นและตราประทับ',
+        'ไม่ใส่ก็ได้ ใบจะเว้นเส้นไว้ให้เซ็นมือเหมือนฟอร์มเดิม') +
       this.frow('receiptRows', 'จำนวนบรรทัดในตาราง',
         'ของเดิมหกบรรทัด เว้นไว้ให้ความสูงใบเท่ากันทุกใบ',
         { type: 'number', ph: String(d.receiptRows) }) +
       this.srow('receiptIssue', 'ออกใบเมื่อไหร่', '', [
         ['manual', 'ออกเองเมื่อผู้ปกครองขอ'],
         ['auto',   'ออกอัตโนมัติทุกครั้งที่รับเงิน'],
-      ]) +
-      `<p class="fhint">
-         โลโก้กับรูปลายเซ็นยังไม่ได้ทำ ตอนนี้ใบพิมพ์ออกมาโดยเว้นเส้นไว้ให้เซ็นมือ
-         ซึ่งเป็นวิธีเดียวกับฟอร์มกระดาษเดิมของศูนย์
-       </p>`)
+      ]))
 
-    + this.panel('ส่งเอกสารแบบไหน', 'เป็นค่าตั้งต้น ตอนกดออกใบยังเปลี่ยนรายใบได้',
+    + this.panel('ส่งเอกสารแบบไหน', 'เลือกค่าตั้งต้น ตอนกดออกใบยังเปลี่ยนรายใบได้',
       this.picks('receiptDeliver', [
         { v: 'email', t: 'ส่ง PDF ทางอีเมล',
-          d: 'A4 ไฟล์เดียวกับที่พิมพ์ ส่งเข้าอีเมลผู้ปกครองทันทีที่ออกใบ' },
+          d: 'A4 ไฟล์เดียวกับที่พิมพ์ ส่งเข้าอีเมลผู้ปกครองทันทีที่ออกใบ ' +
+             'พร้อมเก็บสำเนาไว้ในไดรฟ์ของศูนย์' },
         { v: 'print', t: 'พิมพ์ A4',
           d: 'เปิดหน้าพิมพ์เลย ไม่ส่งอีเมล เหมาะกับผู้ปกครองที่มารับเด็กเองทุกครั้ง' },
         { v: 'etax',  t: 'e-Tax Invoice by Email',
@@ -402,7 +431,10 @@ const Settings = {
       `<div class="notice notice--warn">
          e-Tax Invoice by Email เป็นระบบของกรมสรรพากร รอเจ้าของยืนยันจะใช้หรือไม่
        </div>
-       <button class="btn btn--ghost btn--sm" data-go="receipt">ไปหน้าใบเสร็จ</button>`);
+       <p class="fhint">
+         ตอนนี้ระบบเก็บค่านี้ไว้แล้ว แต่ยังส่งอีเมลเองไม่ได้
+         ออกใบแล้วต้องกดพิมพ์ A4 เอง ส่วนการส่งเมลและเก็บสำเนาในไดรฟ์ยังไม่ได้ทำ
+       </p>`);
   },
 
   // ── ใบตัวอย่าง ────────────────────────────────────────────
@@ -430,6 +462,8 @@ const Settings = {
       phone:   this.val('centerPhone')   || '',
       email:   this.val('centerEmail')   || '',
       signer:  this.val('receiptSigner') || '',
+      logo:    this.val('receiptLogo') || '',
+      sign:    this.val('receiptSign') || '',
       rows:    Math.max(1, Math.min(30, rows)),
       vat:     vat,
     };
@@ -479,6 +513,55 @@ const Settings = {
             v === String(val) ? ' selected' : ''}>${text}</option>`).join('')}
         </select>
       </div>`;
+  },
+
+  // ── แถวเลือกรูป ───────────────────────────────────────────
+  // รูปเก็บเป็น data URI ในชีต ไม่ได้เก็บเป็นไฟล์ในไดรฟ์
+  // โลโก้กับลายเซ็นมีอย่างละรูปเดียวและเปลี่ยนปีละครั้ง เก็บในชีตจึงไม่ต้องมี
+  // ปลายทางให้ดูแล และตอนพิมพ์ใบ ภาพอยู่ในหน้าแล้ว ไม่ต้องยิงขอใหม่
+  // ถ้าต้องยิงขอแล้วช้าหรือพลาด ใบจะพิมพ์ออกมาโดยไม่มีโลโก้ ซึ่งแก้ย้อนหลังไม่ได้
+  imgRow(key, label, hint) {
+    const v = String(this.val(key) || '');
+    return `
+      <div class="fieldrow">
+        <span class="fieldrow__k">${label}${hint ? `<small>${hint}</small>` : ''}</span>
+        <span class="frow__pair">
+          <button class="btn btn--ghost btn--sm" data-pick="${key}">เลือกรูป</button>
+          ${v ? `<img class="imgchip" src="${UI.esc(v)}" alt="">
+                 <button class="btn btn--ghost btn--sm" data-clear="${key}">เอาออก</button>`
+              : '<span class="pchip">ยังไม่มี</span>'}
+          <input type="file" accept="image/*" hidden data-file="${key}">
+        </span>
+      </div>`;
+  },
+
+  // ย่อรูปในเบราว์เซอร์ก่อนส่ง ช่องในชีตเก็บได้ 50,000 ตัวอักษร
+  // ย่อที่ฝั่งนี้เพราะ Apps Script แปลงรูปไม่ได้ ถ้าปล่อยให้ส่งรูปเต็มไป
+  // จะโดนตีกลับหลังรออัปโหลดเสร็จ ซึ่งเสียเวลาเปล่าและคนจะไม่รู้ว่าต้องทำยังไงต่อ
+  shrink(file, done) {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 360;
+        const s   = Math.min(1, max / Math.max(img.width, img.height));
+        const cv  = document.createElement('canvas');
+        cv.width  = Math.max(1, Math.round(img.width  * s));
+        cv.height = Math.max(1, Math.round(img.height * s));
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+
+        // ลองแบบโปร่งใสก่อน เพราะลายเซ็นกับโลโก้มักต้องการพื้นหลังใส
+        // ใหญ่ไปค่อยถอยไปเป็น jpeg ซึ่งเล็กกว่ามากแต่พื้นหลังจะทึบ
+        let out = cv.toDataURL('image/png');
+        if (out.length > 40000) out = cv.toDataURL('image/jpeg', 0.8);
+        if (out.length > 44000) out = cv.toDataURL('image/jpeg', 0.6);
+        done(out.length > 44000 ? null : out);
+      };
+      img.onerror = () => done(null);
+      img.src = fr.result;
+    };
+    fr.onerror = () => done(null);
+    fr.readAsDataURL(file);
   },
 
   // ตัวเลือกที่ต้องอ่านคำอธิบายก่อนเลือกใช้วิทยุ ไม่ใช่ดรอปดาวน์

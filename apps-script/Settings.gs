@@ -31,17 +31,28 @@ var SETTING_KEYS = {
   // ใบเสร็จใครก็ออกได้ ใบกำกับภาษีออกได้เฉพาะคนที่จด VAT
   // vatRegistered จึงเป็นตัวตัดสินว่าใบที่ออกจะเป็นเอกสารชนิดไหน
   vatRegistered:     true,   // '' = ยังไม่จด · '1' = จดแล้ว
-  receiptNoDigits:   true,   // เลขที่เอกสารกี่หลัก ของเดิมในเล่มกระดาษคือสี่
-  receiptNoPrefix:   true,   // คำนำหน้าเลขที่ เว้นว่างได้ ของเดิมไม่มี
+  receiptNoFormat:   true,   // รูปแบบเลขที่ เช่น {ลำดับ4หลัก} หรือ RC{ปี}-{ลำดับ4หลัก}
   receiptNoReset:    true,   // never | year | month
   receiptLastManual: true,   // ใบล่าสุดที่ออกด้วยมือ ระบบนับต่อจากเลขนี้
   receiptSigner:     true,   // ชื่อผู้มีอำนาจลงนาม ขึ้นใต้เส้นลายเซ็น
+  receiptLogo:       true,   // โลโก้ เก็บเป็น data URI ย่อแล้วจากฝั่งเบราว์เซอร์
+  receiptSign:       true,   // ลายเซ็นและตราประทับ เก็บแบบเดียวกับโลโก้
   receiptRows:       true,   // จำนวนบรรทัดในตาราง เว้นว่างไว้ให้ใบสูงเท่ากัน
   receiptIssue:      true,   // manual = ออกเมื่อผู้ปกครองขอ · auto = ทุกครั้งที่รับเงิน
   receiptDeliver:    true,   // email | print | etax
   receiptEmail:      true,   // อีเมลที่ใช้ส่งใบ
   etaxRequestNo:     true,   // เลขที่คำขอ e-Tax ไม่กรอกแล้วเลือก etax ไม่ได้
 };
+
+// รูปภาพเก็บเป็น data URI ในชีต ไม่ได้เก็บเป็นไฟล์ในไดรฟ์
+//
+// โลโก้กับลายเซ็นเป็นส่วนหนึ่งของแบบฟอร์ม ไม่ใช่ของที่ผู้ใช้อัปโหลดเข้ามาเรื่อย ๆ
+// มีอย่างละรูปเดียวและเปลี่ยนปีละครั้ง เก็บในชีตจึงไม่ต้องมีปลายทางให้ดูแล
+// ไม่ต้องมี endpoint เช็ก token และที่สำคัญคือตอนพิมพ์ใบ ภาพอยู่ในหน้าแล้ว
+// ไม่ต้องยิงขอใหม่ ซึ่งถ้ายิงขอแล้วช้าหรือพลาด ใบจะพิมพ์ออกมาโดยไม่มีโลโก้
+//
+// ช่องในชีตเก็บได้ 50,000 ตัวอักษร เบราว์เซอร์จึงย่อรูปก่อนส่งเสมอ
+var SETTING_IMG_MAX = 45000;
 
 // ค่าตัวเลขมีขอบเขตที่ยอมรับได้ ตั้งนอกช่วงนี้แล้วระบบจะใช้งานไม่ได้จริง
 // เช่น ลิงก์เชิญอายุ 5 นาทีคือลิงก์ที่หมดอายุก่อนคนเปิดอีเมลเจอ
@@ -50,8 +61,6 @@ var SETTING_RANGE = {
   resetTtlMinutes: { min: 10, max: 1440, unit: 'นาที' },
   sessionTtlHours: { min: 1,  max: 720,  unit: 'ชั่วโมง' },
 
-  // สี่หลักคือของเดิมในเล่มกระดาษ น้อยกว่าสามจะวนกลับมาซ้ำเร็วเกินไป
-  receiptNoDigits: { min: 3,  max: 10,   unit: 'หลัก' },
   receiptRows:     { min: 1,  max: 30,   unit: 'บรรทัด' },
 };
 
@@ -168,8 +177,21 @@ function saveSettings(sess, p) {
     if (k === 'receiptLastManual' && value) {
       if (!/^[0-9]+$/.test(value)) throw new Error('ใบล่าสุดที่ออกด้วยมือต้องเป็นตัวเลขเท่านั้น');
     }
-    if (k === 'receiptNoPrefix' && value && !/^[A-Za-z0-9ก-๙/-]{1,8}$/.test(value)) {
-      throw new Error('คำนำหน้าเลขที่ใส่ได้ไม่เกิน 8 ตัว และห้ามมีช่องว่าง');
+
+    // รูปแบบที่ไม่มีตัวนับ จะออกใบที่สองแล้วได้เลขซ้ำกับใบแรกทันที
+    // เป็นความผิดพลาดที่ไม่มีอะไรฟ้องจนกว่าจะถูกเรียกดูย้อนหลัง จึงกันไว้ตรงนี้
+    if (k === 'receiptNoFormat' && value) {
+      if (!/\{ลำดับ[0-9]+หลัก\}/.test(value)) {
+        throw new Error('รูปแบบเลขที่ต้องมี {ลำดับ4หลัก} อยู่ด้วย ไม่งั้นเลขจะซ้ำกันทุกใบ');
+      }
+      if (value.length > 40) throw new Error('รูปแบบเลขที่ยาวเกินไป');
+    }
+
+    if ((k === 'receiptLogo' || k === 'receiptSign') && value) {
+      if (value.indexOf('data:image/') !== 0) throw new Error('ไฟล์ที่เลือกไม่ใช่รูปภาพ');
+      if (value.length > SETTING_IMG_MAX) {
+        throw new Error('รูปใหญ่เกินไป ลองใช้รูปที่เล็กกว่านี้');
+      }
     }
 
     if (current[k]) updateRow(SHEET.SETTINGS, { id: k, value: value });
@@ -217,7 +239,7 @@ function getSystemInfo(sess) {
       resetTtlMinutes: RESET_TTL_MINUTES,
       sessionTtlHours: SESSION_TTL / 3600,
       ageBands:        AGE_BANDS_DEFAULT,
-      receiptNoDigits: RECEIPT_NO_DIGITS,
+      receiptNoFormat: RECEIPT_NO_FORMAT,
       receiptRows:     RECEIPT_ROWS,
     },
     bands: ageBands(),

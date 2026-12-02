@@ -178,6 +178,7 @@ const Receipts = {
               <div class="doc__ad">${UI.esc(c.address || '')}${
                 c.taxId ? '<br>เลขประจำตัวผู้เสียภาษี: ' + UI.esc(c.taxId) : ''}</div>
             </div>
+            ${c.logo ? `<img class="doc__logo" src="${UI.esc(c.logo)}" alt="">` : ''}
           </div>
 
           <div class="doc__b">
@@ -238,7 +239,10 @@ const Receipts = {
             <div class="doc__pay">ชำระเงินโดย : ${UI.esc(this.payWord(r.method))}</div>
 
             <div class="doc__sign">
-              <span>ลงชื่อ</span><span class="doc__line"></span><span>ผู้รับเงิน</span>
+              <span>ลงชื่อ</span>
+              <span class="doc__line">${c.sign
+                ? `<img class="doc__signimg" src="${UI.esc(c.sign)}" alt="">` : ''}</span>
+              <span>ผู้รับเงิน</span>
             </div>
             <!-- ยังไม่ได้ตั้งชื่อผู้มีอำนาจลงนาม เว้นเป็นเส้นเปล่าไว้ให้เขียนมือ
                  ดีกว่าพิมพ์วงเล็บว่าง ๆ ลงกระดาษ ซึ่งดูเหมือนระบบพัง -->
