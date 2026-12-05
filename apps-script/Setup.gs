@@ -341,6 +341,7 @@ function checkFiles() {
     'Settings.gs':   'getSettings',
     'Receipts.gs':   'issueReceipt',
     'Accounting.gs': 'getAccounting',
+    'Onboard.gs':    'getSetupState',
     'Ledger.gs':     'getLedger',
     'Attendance.gs': 'getAttendanceBoard',
     'Dashboard.gs':  'getDashboard',

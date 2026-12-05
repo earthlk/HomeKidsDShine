@@ -386,19 +386,33 @@ const Settings = {
   // ── รอบบัญชีและยอดยกมา ────────────────────────────────────
   // สามอย่างที่ขาดแล้วตัวเลขผิดโดยไม่มีอะไรฟ้อง
   pAcct() {
-    return this.panel('ยอดยกมา', 'ศูนย์เปิดก่อนใช้ระบบนี้',
-      this.frow('systemStart', 'เริ่มใช้ระบบวันที่', '', { type: 'date' }) +
-      this.frow('openingCash', 'เงินสดและเงินฝากยกมา', '', { type: 'number', ph: '0' }) +
-      this.frow('openingReceivable', 'ลูกหนี้ยกมา',
-        'ค่าคอร์สที่ค้างอยู่ก่อนหน้า', { type: 'number', ph: '0' }) +
-      this.frow('openingDeferred', 'ภาระค่าสอนคงค้างยกมา',
-        'คาบที่เก็บเงินไปแล้วแต่ยังไม่ได้สอน', { type: 'number', ph: '0' }) +
-      `<p class="fhint">ไม่ใส่ก็ได้ แต่ตัวเลขจะเริ่มจากศูนย์ซึ่งไม่ตรงกับความจริง
-        เงินในลิ้นชักมีอยู่จริงแต่ระบบจะบอกว่าไม่มี และไม่มีอะไรบอกว่ามันไม่ตรง</p>`)
+    // ยอดยกมาเป็นของที่ตั้งครั้งเดียวตอนย้ายเข้าระบบ ไม่ใช่ค่าที่ปรับเรื่อย ๆ
+    // จึงอยู่ที่หน้าเริ่มต้นระบบคู่กับขั้นตอนอื่นของการย้ายเข้า
+    // ตรงนี้แสดงให้เห็นว่าตอนนี้ตั้งอะไรไว้ แล้วพาไปแก้ที่เดียว
+    return this.panel('ยอดยกมา', 'ตั้งที่หน้าเริ่มต้นระบบ', this.acctOpening())
 
     + this.panel('ปิดเดือน', 'ล็อกแล้วบันทึกย้อนหลังเข้าเดือนนั้นไม่ได้', this.acctMonths())
 
     + this.panel('กระทบยอดธนาคาร', 'ยืนยันว่าเงินเข้าบัญชีจริง', this.acctBank());
+  },
+
+  acctOpening() {
+    const a = this.acct;
+    if (!a) return '<p class="fhint">กำลังอ่านยอดยกมา…</p>';
+    const o = a.opening;
+
+    const row = (k, v) => `
+      <div class="fieldrow"><span class="fieldrow__k">${k}</span>
+        <span><b>${v}</b></span></div>`;
+
+    return row('เริ่มใช้ระบบวันที่',
+        o.start ? UI.esc(UI.thaiDate(o.start)) : 'ยังไม่ได้กำหนด')
+      + row('เงินสดและเงินฝากยกมา', UI.money(o.cash))
+      + row('ลูกหนี้ยกมา', UI.money(o.receivable))
+      + row('ภาระค่าสอนคงค้างยกมา', UI.money(o.deferred))
+      + `<button class="btn btn--ghost btn--sm" data-go="setup">ไปหน้าเริ่มต้นระบบ</button>
+         ${o.start ? '' : `<p class="fhint">ยังไม่ได้กำหนดวันเริ่มใช้ระบบ
+           สรุปการเงินจึงยังคำนวณเงินคงเหลือให้ไม่ได้</p>`}`;
   },
 
   acctMonths() {

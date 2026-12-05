@@ -850,20 +850,22 @@ add('admin', 'acct', 'ตั้งค่า — รอบบัญชีแล�
         .map((t, i) => `<button class="set__t${i === 5 ? ' is-on' : ''}">${t}</button>`).join('')}
     </div>
     <div style="display:flex;flex-direction:column;gap:var(--sp-4);min-width:0">
+      <!-- ยอดยกมาตั้งที่หน้าเริ่มต้นระบบ ไม่ได้ตั้งซ้ำที่นี่
+           มันเป็นของที่ใส่ครั้งเดียวตอนย้ายเข้าระบบ ไม่ใช่ค่าที่ปรับเรื่อย ๆ
+           จึงควรอยู่คู่กับขั้นตอนอื่นของการย้ายเข้า ตรงนี้แค่แสดงว่าตั้งอะไรไว้
+           ช่องกรอกสองที่สำหรับค่าเดียวกันจะเพี้ยนกันวันใดวันหนึ่ง -->
       <div class="panel">
-        <div class="panel__h">ยอดยกมา <span>ศูนย์เปิดก่อนใช้ระบบนี้</span></div>
+        <div class="panel__h">ยอดยกมา <span>ตั้งที่หน้าเริ่มต้นระบบ</span></div>
         <div style="padding:var(--sp-3) var(--sp-4)">
           <div class="fieldrow"><span class="fieldrow__k">เริ่มใช้ระบบวันที่</span>
-            <input class="field__input" type="date" value="2026-08-01"></div>
+            <span><b>1 ส.ค. 2569</b></span></div>
           <div class="fieldrow"><span class="fieldrow__k">เงินสดและเงินฝากยกมา</span>
-            <input class="field__input" value="45,000"></div>
-          <div class="fieldrow"><span class="fieldrow__k">ลูกหนี้ยกมา
-            <small>ค่าคอร์สที่ค้างอยู่ก่อนหน้า</small></span>
-            <input class="field__input" value="8,200"></div>
-          <div class="fieldrow"><span class="fieldrow__k">ภาระค่าสอนคงค้างยกมา
-            <small>คาบที่เก็บเงินไปแล้วแต่ยังไม่ได้สอน</small></span>
-            <input class="field__input" value="16,400"></div>
-          <p class="fhint">ไม่ใส่ก็ได้ แต่ตัวเลขจะเริ่มจากศูนย์ซึ่งไม่ตรงกับความจริง</p>
+            <span><b>45,000</b></span></div>
+          <div class="fieldrow"><span class="fieldrow__k">ลูกหนี้ยกมา</span>
+            <span><b>8,200</b></span></div>
+          <div class="fieldrow"><span class="fieldrow__k">ภาระค่าสอนคงค้างยกมา</span>
+            <span><b>16,400</b></span></div>
+          <button class="btn btn--ghost btn--sm">ไปหน้าเริ่มต้นระบบ</button>
         </div>
       </div>
 

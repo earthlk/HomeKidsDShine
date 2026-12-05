@@ -150,6 +150,9 @@ const ROUTES = {
   recordPayments:  { roles: [ROLE.ADMIN], fn: (s, p) => recordPayments(s, p) },
   removePayment:   { roles: [ROLE.ADMIN], fn: (s, p) => removePayment(s, p) },
 
+  // เริ่มต้นระบบครั้งแรก
+  getSetupState:   { roles: [ROLE.ADMIN], fn: (s)    => getSetupState(s) },
+
   // รอบบัญชี ยอดยกมา และการกระทบยอดธนาคาร — ผู้ดูแลศูนย์เท่านั้น
   getAccounting:   { roles: [ROLE.ADMIN], fn: (s)    => getAccounting(s) },
   closeMonth:      { roles: [ROLE.ADMIN], fn: (s, p) => closeMonth(s, p) },

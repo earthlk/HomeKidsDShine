@@ -3907,3 +3907,32 @@ button.crow:hover { background: var(--cream); }
 
   .rcset__r .stprev { margin-top: 0; padding-top: 0; border-top: none; }
 }
+
+/* ── ตัวเลขขั้นตอนในหน้าเริ่มต้นระบบ ─────────────────────────
+   ย้ายมาจาก mock.css ของ mockup ทั้งก้อน เพราะหน้านี้สร้างจริงแล้ว
+   ของจริงต้องเป็นเจ้าของสไตล์ ไม่ใช่ยืมของ mockup ไปใช้ */
+.step__n {
+  width: 22px; height: 22px; flex-shrink: 0;
+  border-radius: var(--r-pill); display: grid; place-items: center;
+  font-family: var(--font-head); font-size: 11px; font-weight: 600;
+  background: var(--line-soft); color: var(--mist);
+}
+.step__n--done { background: var(--sage-tint); color: var(--sage); }
+.step__n--todo { background: var(--clay-tint); color: var(--clay); }
+
+/* ── รายการขั้นตอนในหน้าเริ่มต้นระบบ ─────────────────────────
+   ไม่ได้ใช้ .irow เพราะแถวนั้นจัดแบบมีตัวเลขเงินชิดขวา
+   พอเอามาใช้กับขั้นตอนที่ไม่มีตัวเลข เลขขั้นกับชื่อขั้นจะถูกดันแยกคนละมุม */
+.srows { display: flex; flex-direction: column; }
+.srow {
+  display: flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--line-soft);
+}
+.srows .srow:first-child { border-top: none; }
+.srow__b { flex: 1; min-width: 0; font-size: var(--t-sm); font-weight: 500; }
+.srow__b small { display: block; font-weight: 400; color: var(--mist); }
+
+/* ขั้นที่ทำแล้วจางลง แต่ยังอ่านออก เพราะเป็นรายการให้ไล่ดูว่าอะไรเหลือ
+   ไม่ใช่ของที่ต้องซ่อนทิ้ง */
+.srow.is-done .srow__b { color: var(--ink-soft); font-weight: 400; }

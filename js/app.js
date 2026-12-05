@@ -453,24 +453,34 @@ const App = {
     try { put(''); } catch (e) { /* หน้ายังไม่โหลด ปล่อยว่างไว้ */ }
   },
 
+  // หน้าที่เข้าถึงได้แต่ไม่มีปุ่มในเมนู เพราะเป็นงานที่ทำครั้งเดียว
+  // ใส่ลงเมนูถาวรก็เปลืองที่ไปตลอดอายุการใช้งานเพื่องานที่ทำวันเดียว
+  // ค่าที่เก็บคือเมนูที่ควรไฮไลต์ไว้ คนจะได้ไม่งงว่าตัวเองหลุดออกจากเมนูไปแล้ว
+  SUBPAGE:  { setup: 'settings' },
+  SUBTITLE: { setup: 'เริ่มต้นระบบครั้งแรก' },
+
   go(pageId) {
-    const role = Store.get('role');
-    const item = (NAV[role] || []).find(i => i.id === pageId);
+    const role   = Store.get('role');
+    const nav    = NAV[role] || [];
+    const parent = this.SUBPAGE[pageId];
+    const item   = nav.find(i => i.id === pageId) ||
+                   (parent && nav.find(i => i.id === parent));
     if (!item) return;
 
     this.current = pageId;
-    this.paintTabs(NAV[role] || [], pageId);
+    this.paintTabs(nav, parent || pageId);
     // ล้างก่อน แล้วค่อยใส่ของที่ส่งมา ไม่งั้นการล้างจะลบคำค้นที่เพิ่งใส่ไป
     this.clearQuery(pageId);
     this.applyPending(pageId);
 
     // อัปเดตสถานะเมนูให้ตรงกับหน้าปัจจุบัน
     document.querySelectorAll('[data-page]').forEach(btn => {
-      if (btn.dataset.page === pageId) btn.setAttribute('aria-current', 'page');
+      if (btn.dataset.page === (parent || pageId)) btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
     });
 
-    document.getElementById('pageTitle').textContent = item.label;
+    document.getElementById('pageTitle').textContent =
+      this.SUBTITLE[pageId] || item.label;
 
     // กดเปลี่ยนหลายหน้าติดกัน หน้าที่โหลดช้ากว่าอาจตอบกลับมาทีหลัง
     // แล้วเขียนทับหน้าที่ผู้ใช้เลือกล่าสุด
