@@ -214,18 +214,17 @@ function shell(role, dev, pid, title, body) {
           ${ICO[i[2]]}<span>${esc(i[1])}</span>
           ${i[3] ? `<span class="navlink__n">${i[3]}</span>` : ''}</button>`).join('')}
       </nav>
-      <div class="rail__foot">
-        <button class="rail__user">
-          <div class="rail__avatar">${esc(name.charAt(0))}</div>
-          <div style="min-width:0"><div class="rail__uname">${esc(name)}</div>
-            <div class="rail__urole">${esc(label)}</div></div>
-        </button>
-      </div>
     </aside>
     <div class="main">
+      <!-- ชื่อ วันที่ และปุ่มบัญชี อยู่มุมขวาบนด้วยกัน เพราะตอบคำถามเดียวกันว่า
+           ตอนนี้ใครใช้อยู่ วันที่เท่าไร เดิมปุ่มบัญชีอยู่ท้ายแถบซ้าย คนละมุมกับวันที่ -->
       <header class="topbar">
         <h1 class="topbar__title">${esc(title)}</h1>
         <span class="topbar__date">26 พฤศจิกายน 2569</span>
+        <button class="topbar__account">
+          <span class="topbar__av">${esc(name.charAt(0))}</span>
+          <span class="topbar__who">${esc(name)}<small>${esc(label)}</small></span>
+        </button>
       </header>
       <main class="page">${body}</main>
     </div>
