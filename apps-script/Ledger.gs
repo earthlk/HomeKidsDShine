@@ -103,6 +103,33 @@ function getLedger(sess, p) {
       name:  CENTER_NAME,
       taxId: sMap.taxId || '',
     },
+
+    // ยอดยกมาจากก่อนใช้ระบบ ถ้าไม่ใส่ เงินสดในลิ้นชักจริงจะมีอยู่
+    // แต่ระบบบอกว่าไม่มี และไม่มีอะไรบอกว่ามันไม่ตรง
+    //
+    // cashNow คิดจากทุกรายการตั้งแต่วันเริ่มใช้ระบบ ไม่ใช่เฉพาะช่วงที่กรองดูอยู่
+    // เพราะ "ตอนนี้มีเงินเท่าไร" ไม่ได้ขึ้นกับว่ากำลังเปิดดูเดือนไหน
+    opening: ledgerOpening(),
+  };
+}
+
+// ── ยอดยกมาและเงินคงเหลือตอนนี้ ────────────────────────────
+function ledgerOpening() {
+  const start = String(setting('systemStart', '') || '').slice(0, 10);
+  const cash  = settingNum('openingCash', 0);
+
+  const all   = start ? todayTH() : '';
+  const inAll  = start ? ledgerIncomeRows(start, all).reduce((n, r) => n + r.amount, 0) : 0;
+  const outAll = start ? ledgerExpenseRows(start, all).reduce((n, r) => n + r.amount, 0) : 0;
+
+  return {
+    start:      start,
+    cash:       cash,
+    receivable: settingNum('openingReceivable', 0),
+    deferred:   settingNum('openingDeferred', 0),
+    // ไม่ได้ตั้งวันเริ่มใช้ระบบก็คำนวณเงินคงเหลือไม่ได้ ส่งค่าว่างไปแทนการเดา
+    // ตัวเลขที่เดามาจะดูเหมือนจริงจนไม่มีใครสงสัย ซึ่งแย่กว่าไม่มีตัวเลข
+    cashNow:    start ? Math.round((cash + inAll - outAll) * 100) / 100 : null,
   };
 }
 

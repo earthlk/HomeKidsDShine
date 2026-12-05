@@ -24,6 +24,7 @@ const Settings = {
   bands:    [],
   tab:      'center',
   trainers: null,   // อ่านเมื่อเปิดแท็บเงื่อนไขการจ้างเท่านั้น
+  acct:     null,   // อ่านเมื่อเปิดแท็บรอบบัญชีเท่านั้น
 
   // ── รายการแท็บ ────────────────────────────────────────────
   // เรียงตามที่ใช้บ่อย ของที่ยังไม่ได้ทำไปอยู่ท้าย
@@ -91,6 +92,7 @@ const Settings = {
     // ทุกแท็บที่ไม่ได้ใช้ก็ไม่ต้องรอ แล้วหลังบ้าน Apps Script คิวงานเดียว
     // ยิงของที่ไม่ได้ใช้ไปคือทำให้ทุกคนที่เหลือรอนานขึ้นโดยเปล่าประโยชน์
     if (this.tab === 'hire' && !this.trainers) this.loadTrainers();
+    if (this.tab === 'acct' && !this.acct)     this.loadAcct();
   },
 
   async loadTrainers() {
@@ -99,8 +101,15 @@ const Settings = {
     if (this.tab === 'hire') this.paintPanel();
   },
 
+  async loadAcct(force) {
+    if (force) { API.clearCache(); this.acct = null; }
+    const res = await API.call('getAccounting');
+    this.acct = res.ok ? res.data : { months: [], bank: { open: [] } };
+    if (this.tab === 'acct') this.paintPanel();
+  },
+
   soon(id) {
-    return ['expense', 'acct'].indexOf(id) >= 0;
+    return id === 'expense';
   },
 
   paintPanel() {
@@ -129,11 +138,7 @@ const Settings = {
          'รายการประจำที่สร้างร่างให้ทุกเดือน',
          'ที่เก็บสลิปใน Drive และกฎว่ายอดเท่าไหร่ต้องแนบสลิป']),
       receipt: () => this.pReceipt(),
-      acct:    () => this.pSoon('รอบบัญชีและยอดยกมา',
-        'ตอนนี้ตัวเลขทุกอย่างเริ่มนับจากวันที่เริ่มใช้ระบบ',
-        ['ยอดยกมาจากก่อนใช้ระบบ เงินสด ลูกหนี้ และคาบที่เก็บเงินแล้วแต่ยังไม่ได้สอน',
-         'ปิดเดือนแล้วล็อกไม่ให้แก้ย้อนหลัง',
-         'กระทบยอดธนาคาร ยืนยันว่าเงินเข้าบัญชีจริงไม่ใช่แค่มีสลิป']),
+      acct:    () => this.pAcct(),
     }[this.tab];
 
     box.innerHTML = fn ? fn() : '';
@@ -202,6 +207,22 @@ const Settings = {
         App.pending = { page: 'trainers', q: b.dataset.trainer };
         App.go('trainers');
       };
+    });
+
+    box.querySelectorAll('[data-confirm]').forEach(b => {
+      b.onclick = (e) => UI.run(e.currentTarget, 'กำลังยืนยัน', async () => {
+        const r = await API.call('confirmPayment', { id: b.dataset.confirm, confirmed: true });
+        if (!r.ok) return UI.toast(r.message, 'error');
+        UI.toast('ยืนยันแล้วว่าเงินเข้า');
+        await Settings.loadAcct(true);
+      });
+    });
+    box.querySelectorAll('[data-close]').forEach(b => {
+      b.onclick = (e) => UI.run(e.currentTarget, 'กำลังปิด',
+        () => Settings.closeMonth(b.dataset.close, false));
+    });
+    box.querySelectorAll('[data-reopen]').forEach(b => {
+      b.onclick = () => Settings.askReopen(b.dataset.reopen);
     });
 
     box.querySelectorAll('[data-pick]').forEach(b => {
@@ -360,6 +381,148 @@ const Settings = {
          ไม่มีปุ่มสำรองในหน้านี้เพราะจะกลายเป็นสำเนาที่เก่ากว่าของจริงเสมอ</p>
        <p class="fhint">ชีตนี้คือข้อมูลจริงทั้งหมด ใครเปิดได้ก็เห็นข้อมูลเด็กและผู้ปกครอง
          ทั้งศูนย์ อย่าแชร์ให้คนนอก และอย่าตั้งเป็นใครมีลิงก์ก็เปิดได้</p>`);
+  },
+
+  // ── รอบบัญชีและยอดยกมา ────────────────────────────────────
+  // สามอย่างที่ขาดแล้วตัวเลขผิดโดยไม่มีอะไรฟ้อง
+  pAcct() {
+    return this.panel('ยอดยกมา', 'ศูนย์เปิดก่อนใช้ระบบนี้',
+      this.frow('systemStart', 'เริ่มใช้ระบบวันที่', '', { type: 'date' }) +
+      this.frow('openingCash', 'เงินสดและเงินฝากยกมา', '', { type: 'number', ph: '0' }) +
+      this.frow('openingReceivable', 'ลูกหนี้ยกมา',
+        'ค่าคอร์สที่ค้างอยู่ก่อนหน้า', { type: 'number', ph: '0' }) +
+      this.frow('openingDeferred', 'ภาระค่าสอนคงค้างยกมา',
+        'คาบที่เก็บเงินไปแล้วแต่ยังไม่ได้สอน', { type: 'number', ph: '0' }) +
+      `<p class="fhint">ไม่ใส่ก็ได้ แต่ตัวเลขจะเริ่มจากศูนย์ซึ่งไม่ตรงกับความจริง
+        เงินในลิ้นชักมีอยู่จริงแต่ระบบจะบอกว่าไม่มี และไม่มีอะไรบอกว่ามันไม่ตรง</p>`)
+
+    + this.panel('ปิดเดือน', 'ล็อกแล้วบันทึกย้อนหลังเข้าเดือนนั้นไม่ได้', this.acctMonths())
+
+    + this.panel('กระทบยอดธนาคาร', 'ยืนยันว่าเงินเข้าบัญชีจริง', this.acctBank());
+  },
+
+  acctMonths() {
+    const a = this.acct;
+    if (!a) return '<p class="fhint">กำลังอ่านรอบบัญชี…</p>';
+    if (!a.months.length) return UI.empty('ยังไม่มีเดือนให้ปิด', 'ตั้งวันเริ่มใช้ระบบก่อน');
+
+    return `<div class="irows">${a.months.map(m => `
+      <div class="irow">
+        <span class="irow__open" style="cursor:default">
+          <span class="irow__who">${UI.esc(m.label)}
+            <small>${m.current ? 'เดือนปัจจุบัน'
+              : m.closed ? 'ปิดแล้ว · ' + UI.esc(UI.thaiDate(m.closedAt, 'short'))
+              : 'ยังไม่ปิด' + (m.unconfirmed
+                  ? ' · มี ' + m.unconfirmed + ' รายการยังไม่ยืนยันเงินเข้า' : '')}</small></span>
+        </span>
+        ${m.current ? '<span class="irow__tag">กำลังเดิน</span>'
+          : m.closed
+            ? `<button class="irow__act" data-reopen="${UI.esc(m.ym)}">เปิดใหม่</button>`
+            : `<button class="irow__act${m.unconfirmed ? '' : ' irow__act--go'}"
+                 data-close="${UI.esc(m.ym)}" data-busy="กำลังปิด">ปิดเดือน</button>`}
+      </div>`).join('')}</div>
+    <p class="fhint">ปิดได้เฉพาะเดือนที่ผ่านไปแล้ว ปิดเดือนที่ยังเดินอยู่คือล็อกตัวเอง
+      ไม่ให้บันทึกเงินของวันนี้ เปิดใหม่ได้แต่ต้องบอกเหตุผล เพราะตัวเลขที่สรุปไปแล้วจะเปลี่ยน</p>`;
+  },
+
+  // ปิดเดือนทั้งที่ยังมีเงินโอนที่ไม่ได้ยืนยัน หลังบ้านจะไม่ปิดให้ทันที
+  // แต่ส่งรายการที่ค้างกลับมาถามก่อน ปิดไปเลยเงียบ ๆ แปลว่ารับรองตัวเลข
+  // ที่ยังไม่รู้ว่าจริงไหม ซึ่งเป็นสิ่งที่การปิดเดือนมีไว้ป้องกัน
+  async closeMonth(ym, anyway) {
+    const res = await API.call('closeMonth', { ym: ym, anyway: !!anyway });
+    if (!res.ok) return UI.toast(res.message, 'error');
+
+    if (res.data.needConfirm) {
+      UI.openSheet(`
+        <div class="sheet__title">ปิด ${UI.esc(res.data.label)} เลยหรือไม่</div>
+        <p class="sttext">${UI.esc(res.data.message)}</p>
+        <div class="irows">${res.data.open.map(x => `
+          <div class="irow"><span class="irow__open" style="cursor:default">
+            <span class="irow__who">${UI.esc(x.child || 'ไม่ทราบชื่อเด็ก')}
+              <small>${UI.esc(UI.thaiDate(x.paidAt, 'short'))}</small></span>
+            <span class="irow__num"><b>${UI.money(x.amount)}</b></span></span>
+            <span class="irow__act irow__act--off" aria-hidden="true"></span></div>`).join('')}
+        </div>
+        <p class="sttext">ปิดไปเลยได้ แต่เท่ากับรับรองว่ายอดพวกนี้เข้าบัญชีจริง
+          ทั้งที่ยังไม่ได้เปิดแอปธนาคารดู</p>
+        <div class="sheet__actions">
+          <button class="btn btn--ghost" data-x>กลับไปยืนยันก่อน</button>
+          <button class="btn btn--primary" id="closeAnyway" data-busy="กำลังปิด">ปิดเลย</button>
+        </div>`);
+
+      document.querySelector('[data-x]').onclick = () => UI.closeSheet();
+      document.getElementById('closeAnyway').onclick = (e) =>
+        UI.run(e.currentTarget, 'กำลังปิด', async () => {
+          UI.closeSheet();
+          await Settings.closeMonth(ym, true);
+        });
+      return;
+    }
+
+    UI.toast('ปิด ' + res.data.label + ' แล้ว');
+    await this.loadAcct(true);
+  },
+
+  askReopen(ym) {
+    UI.openSheet(`
+      <div class="sheet__title">เปิดเดือนนี้ใหม่</div>
+      <p class="sttext">ตัวเลขที่สรุปส่งผู้ทำบัญชีไปแล้วจะเปลี่ยนได้อีก
+        ระบบจึงบันทึกไว้ว่าใครเปิดและเพราะอะไร</p>
+      <input class="field__input" id="roReason" placeholder="เหตุผลที่ต้องเปิดใหม่">
+      <div class="sheet__actions">
+        <button class="btn btn--ghost" data-x>ไม่เปิด</button>
+        <button class="btn btn--primary" id="roGo" data-busy="กำลังเปิด">ยืนยันเปิดใหม่</button>
+      </div>`);
+
+    document.querySelector('[data-x]').onclick = () => UI.closeSheet();
+    document.getElementById('roGo').onclick = (e) =>
+      UI.run(e.currentTarget, 'กำลังเปิด', async () => {
+        const reason = document.getElementById('roReason').value.trim();
+        const r = await API.call('reopenMonth', { ym: ym, reason: reason });
+        if (!r.ok) return UI.toast(r.message, 'error');
+        UI.closeSheet();
+        UI.toast('เปิด ' + r.data.label + ' ใหม่แล้ว');
+        await Settings.loadAcct(true);
+      });
+  },
+
+  acctBank() {
+    const a = this.acct;
+    if (!a) return '<p class="fhint">กำลังอ่านรายการโอน…</p>';
+    const b = a.bank;
+
+    return `
+      <div class="irows">
+        <div class="irow"><span class="irow__open" style="cursor:default">
+          <span class="irow__who">ยอดที่บันทึกว่าโอนแล้ว
+            <small>${UI.esc(b.label)} · ${b.count} รายการ</small></span>
+          <span class="irow__num"><b>${UI.money(b.total)}</b></span></span>
+          <span class="irow__act irow__act--off" aria-hidden="true"></span></div>
+        <div class="irow"><span class="irow__open" style="cursor:default">
+          <span class="irow__who">ยืนยันแล้วว่าเงินเข้า
+            <small>${b.okCount} รายการ</small></span>
+          <span class="irow__num"><b>${UI.money(b.okSum)}</b></span></span>
+          <span class="irow__act irow__act--off" aria-hidden="true"></span></div>
+      </div>
+
+      ${b.open.length ? `
+        <div class="fieldrow"><span class="fieldrow__k">ยังไม่ได้ยืนยัน
+          <small>${b.open.length} รายการ รวม ${UI.money(b.openSum)}</small></span></div>
+        <div class="irows">${b.open.map(x => `
+          <div class="irow">
+            <span class="irow__open" style="cursor:default">
+              <span class="irow__who">${UI.esc(x.child || 'ไม่ทราบชื่อเด็ก')}
+                <small>${UI.esc(UI.thaiDate(x.paidAt, 'short'))}${
+                  x.ref ? ' · อ้างอิง ' + UI.esc(x.ref) : ''}</small></span>
+              <span class="irow__num"><b>${UI.money(x.amount)}</b></span>
+            </span>
+            <button class="irow__act irow__act--go" data-confirm="${UI.esc(x.id)}"
+              data-busy="กำลังยืนยัน">เงินเข้าแล้ว</button>
+          </div>`).join('')}</div>`
+        : '<p class="fhint">เงินโอนของเดือนนี้ยืนยันครบแล้ว</p>'}
+
+      <p class="fhint">ระบบไม่ได้เชื่อมกับบัญชีธนาคาร การยืนยันคือคนเปิดแอปธนาคารดูแล้วติ๊กเอง
+        มีไว้กันสลิปปลอมและกรณีโอนไม่สำเร็จแต่สลิปขึ้นแล้ว เงินสดไม่ต้องยืนยันเพราะเงินอยู่ในมือ</p>`;
   },
 
   // ── เงื่อนไขการจ้างผู้สอน ─────────────────────────────────

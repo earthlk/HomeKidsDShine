@@ -306,6 +306,10 @@ function createPayout(sess, p) {
   const from  = dates[0];
   const to    = dates[dates.length - 1];
 
+  // จ่ายค่าสอนลงวันที่วันนี้เสมอ ปิดเดือนปัจจุบันไม่ได้อยู่แล้ว
+  // แต่กันไว้เผื่อวันหนึ่งมีการจ่ายย้อนหลัง จะได้ไม่ทะลุไปเดือนที่ปิดแล้ว
+  guardClosedMonth(todayTH(), 'จ่ายค่าสอน');
+
   const money = payoutMoney(classes.reduce((sum, c) => sum + Number(c.fee || 0), 0));
 
   const payout = insertRow(SHEET.PAYOUTS, {
@@ -617,6 +621,11 @@ function payMetaOrThrow(p) {
   const paidAt = String(p.paidAt || '').trim() || todayTH();
   if (paidAt > todayTH()) throw new Error('วันที่รับเงินเป็นวันในอนาคตไม่ได้');
 
+  // เดือนที่ปิดรอบไปแล้วรับเงินย้อนเข้าไปไม่ได้
+  // ด่านอยู่ตรงนี้ที่เดียวเพราะทุกทางที่รับเงินผ่านฟังก์ชันนี้หมด
+  // ถ้าไปวางที่หน้าจอ การยิงตรงเข้ามาจะผ่านฉลุย
+  guardClosedMonth(paidAt, 'รับเงิน');
+
   return { method: method, reference: method === 'cash' ? '' : reference, paidAt: paidAt };
 }
 
@@ -721,6 +730,9 @@ function removePayment(sess, p) {
   const all = readAll(SHEET.FEEPAYMENTS);
   const row = all.find(x => String(x.id) === String(p.id));
   if (!row) throw new Error('ไม่พบรายการรับเงิน');
+
+  // ลบรายการของเดือนที่ปิดไปแล้ว ทำให้ยอดที่สรุปส่งไปแล้วเปลี่ยนย้อนหลัง
+  guardClosedMonth(String(row.paidAt || ''), 'ลบรายการรับเงิน');
 
   deleteRow(SHEET.FEEPAYMENTS, p.id);
   audit(sess.userId, 'DELETE_PAYMENT', 'enrollment', row.enrollmentId);

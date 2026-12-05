@@ -150,6 +150,12 @@ const ROUTES = {
   recordPayments:  { roles: [ROLE.ADMIN], fn: (s, p) => recordPayments(s, p) },
   removePayment:   { roles: [ROLE.ADMIN], fn: (s, p) => removePayment(s, p) },
 
+  // รอบบัญชี ยอดยกมา และการกระทบยอดธนาคาร — ผู้ดูแลศูนย์เท่านั้น
+  getAccounting:   { roles: [ROLE.ADMIN], fn: (s)    => getAccounting(s) },
+  closeMonth:      { roles: [ROLE.ADMIN], fn: (s, p) => closeMonth(s, p) },
+  reopenMonth:     { roles: [ROLE.ADMIN], fn: (s, p) => reopenMonth(s, p) },
+  confirmPayment:  { roles: [ROLE.ADMIN], fn: (s, p) => confirmPayment(s, p) },
+
   // ใบเสร็จ — ผู้ปกครองเปิดดูใบของตัวเองได้ แต่ออกและยกเลิกเป็นของผู้ดูแล
   listReceipts:    { roles: [ROLE.ADMIN, ROLE.PARENT], fn: (s, p) => listReceipts(s, p) },
   issueReceipt:    { roles: [ROLE.ADMIN], fn: (s, p) => issueReceipt(s, p) },

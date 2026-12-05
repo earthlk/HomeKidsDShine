@@ -792,6 +792,158 @@ test('ผู้ปกครองดูข้อมูลระบบไม่�
   assert.strictEqual(s.siteUrl, undefined);
 });
 
+// ── รอบบัญชี ยอดยกมา และการกระทบยอดธนาคาร ───────────────────
+// การปิดเดือนที่ไม่ได้ล็อกอะไรเลยคือป้ายติดไว้เฉย ๆ
+// ซึ่งแย่กว่าไม่มี เพราะคนจะเชื่อว่าตัวเลขนิ่งแล้วทั้งที่ยังขยับได้
+
+// เดือนก่อนหน้าเดือนปัจจุบัน ใช้ทดสอบการปิดรอบ
+const lastYm = () => {
+  const d = new Date();
+  d.setDate(1); d.setMonth(d.getMonth() - 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+};
+
+test('ปิดเดือนแล้วรับเงินย้อนเข้าเดือนนั้นไม่ได้จริง', () => {
+  const g  = boot();
+  const t  = admin(g);
+  const ym = lastYm();
+
+  const r = g.call('getIncomeBoard', {}, t).data.rows
+    .find(x => x.due > 0 && x.status !== 'noprice');
+
+  // ก่อนปิด ลงย้อนหลังเข้าเดือนนั้นได้
+  const before = g.call('recordPayments',
+    { items: [{ enrollmentId: r.id, amount: 50 }], method: 'cash', paidAt: ym + '-15' }, t);
+  assert.ok(before.ok, before.message);
+
+  assert.ok(g.call('closeMonth', { ym: ym, anyway: true }, t).ok);
+
+  const after = g.call('recordPayments',
+    { items: [{ enrollmentId: r.id, amount: 50 }], method: 'cash', paidAt: ym + '-16' }, t);
+  assert.strictEqual(after.ok, false, 'ปิดเดือนแล้วยังลงเงินย้อนหลังได้');
+  assert.ok(/ปิดรอบ/.test(after.message), 'ข้อความไม่ได้บอกว่าเพราะปิดรอบ: ' + after.message);
+
+  // เดือนปัจจุบันต้องยังลงได้ตามปกติ
+  assert.ok(g.call('recordPayments',
+    { items: [{ enrollmentId: r.id, amount: 50 }], method: 'cash' }, t).ok);
+});
+
+test('ปิดเดือนแล้วลบรายการของเดือนนั้นไม่ได้', () => {
+  const g  = boot();
+  const t  = admin(g);
+  const ym = lastYm();
+  const r  = g.call('getIncomeBoard', {}, t).data.rows
+    .find(x => x.due > 0 && x.status !== 'noprice');
+
+  const paid = g.call('recordPayments',
+    { items: [{ enrollmentId: r.id, amount: 50 }], method: 'cash', paidAt: ym + '-15' }, t);
+  const pid = g.call('getIncomeBoard', {}, t).data.rows
+    .find(x => x.id === r.id).payments.slice(-1)[0].id;
+  assert.ok(paid.ok);
+
+  assert.ok(g.call('closeMonth', { ym: ym, anyway: true }, t).ok);
+  assert.strictEqual(g.call('removePayment', { id: pid }, t).ok, false);
+});
+
+test('ปิดเดือนปัจจุบันไม่ได้ และปิดซ้ำไม่ได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const now = g.call('getAccounting', {}, t).data.today.slice(0, 7);
+
+  assert.strictEqual(g.call('closeMonth', { ym: now }, t).ok, false);
+  assert.ok(g.call('closeMonth', { ym: lastYm(), anyway: true }, t).ok);
+  assert.strictEqual(g.call('closeMonth', { ym: lastYm() }, t).ok, false);
+});
+
+test('ปิดเดือนที่ยังมีเงินโอนไม่ได้ยืนยัน จะถามก่อน ไม่ปิดให้เงียบ ๆ', () => {
+  const g  = boot();
+  const t  = admin(g);
+  const ym = lastYm();
+  const r  = g.call('getIncomeBoard', {}, t).data.rows
+    .find(x => x.due > 0 && x.status !== 'noprice');
+
+  assert.ok(g.call('recordPayments', {
+    items: [{ enrollmentId: r.id, amount: 50 }],
+    method: 'transfer', reference: 'TRF-1', paidAt: ym + '-10' }, t).ok);
+
+  const ask = g.call('closeMonth', { ym: ym }, t);
+  assert.ok(ask.ok, ask.message);
+  assert.strictEqual(ask.data.needConfirm, true, 'ปิดให้เลยทั้งที่ยังมีรายการค้างยืนยัน');
+  // ข้อมูลตัวอย่างอาจมีเงินโอนของเดือนก่อนอยู่แล้ว ขอแค่รายการที่เพิ่งลงต้องติดมาด้วย
+  assert.ok(ask.data.open.some(x => x.paidAt === ym + '-10'),
+    'รายการที่เพิ่งลงไม่ได้อยู่ในรายการค้างยืนยัน');
+
+  // ยังไม่ได้ปิดจริง ลงเงินได้อยู่
+  assert.ok(g.call('recordPayments',
+    { items: [{ enrollmentId: r.id, amount: 10 }], method: 'cash', paidAt: ym + '-11' }, t).ok);
+});
+
+test('เปิดเดือนใหม่ต้องมีเหตุผล แล้วลงเงินได้อีกครั้ง', () => {
+  const g  = boot();
+  const t  = admin(g);
+  const ym = lastYm();
+  const r  = g.call('getIncomeBoard', {}, t).data.rows
+    .find(x => x.due > 0 && x.status !== 'noprice');
+
+  assert.ok(g.call('closeMonth', { ym: ym, anyway: true }, t).ok);
+  assert.strictEqual(g.call('reopenMonth', { ym: ym, reason: ' ' }, t).ok, false);
+  assert.ok(g.call('reopenMonth', { ym: ym, reason: 'ลงยอดผิดเดือน' }, t).ok);
+
+  assert.ok(g.call('recordPayments',
+    { items: [{ enrollmentId: r.id, amount: 50 }], method: 'cash', paidAt: ym + '-20' }, t).ok);
+});
+
+test('ยืนยันเงินเข้าแล้วยอดค้างยืนยันลดลง และเงินสดไม่ต้องยืนยัน', () => {
+  const g = boot();
+  const t = admin(g);
+  const r = g.call('getIncomeBoard', {}, t).data.rows
+    .find(x => x.due > 0 && x.status !== 'noprice');
+
+  assert.ok(g.call('recordPayments', {
+    items: [{ enrollmentId: r.id, amount: 300 }], method: 'transfer', reference: 'TRF-9' }, t).ok);
+  assert.ok(g.call('recordPayments',
+    { items: [{ enrollmentId: r.id, amount: 100 }], method: 'cash' }, t).ok);
+
+  const b1 = g.call('getAccounting', {}, t).data.bank;
+  assert.strictEqual(b1.count, 1, 'เงินสดถูกนับเข้ามากระทบยอดด้วย');
+  assert.strictEqual(b1.openSum, 300);
+
+  assert.ok(g.call('confirmPayment', { id: b1.open[0].id, confirmed: true }, t).ok);
+  const b2 = g.call('getAccounting', {}, t).data.bank;
+  assert.strictEqual(b2.openSum, 0);
+  assert.strictEqual(b2.okSum, 300);
+});
+
+test('ยอดยกมาเข้าไปอยู่ในสรุปการเงิน', () => {
+  const g = boot();
+  const t = admin(g);
+  const today = g.call('getAccounting', {}, t).data.today;
+
+  // ยังไม่ตั้งวันเริ่มใช้ระบบ ไม่เดาเงินคงเหลือให้
+  assert.strictEqual(g.call('getLedger', {}, t).data.opening.cashNow, null);
+
+  assert.ok(g.call('saveSettings',
+    { systemStart: today.slice(0, 8) + '01', openingCash: '45000' }, t).ok);
+
+  const o = g.call('getLedger', {}, t).data.opening;
+  assert.strictEqual(o.cash, 45000);
+  assert.ok(o.cashNow !== null && o.cashNow >= 45000,
+    'เงินคงเหลือไม่ได้นับยอดยกมาเข้าไปด้วย: ' + o.cashNow);
+});
+
+test('วันเริ่มใช้ระบบที่รูปแบบผิดถูกตีกลับ', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.strictEqual(g.call('saveSettings', { systemStart: '1 ส.ค. 69' }, t).ok, false);
+  assert.ok(g.call('saveSettings', { systemStart: '2026-08-01' }, t).ok);
+});
+
+test('รอบบัญชีเป็นของผู้ดูแลศูนย์เท่านั้น', () => {
+  const g = boot();
+  assert.strictEqual(g.call('getAccounting', {}, trainer(g)).code, 'FORBIDDEN');
+  assert.strictEqual(g.call('closeMonth', { ym: lastYm() }, parent(g)).code, 'FORBIDDEN');
+});
+
 // ── เงื่อนไขการจ้างผู้สอน ───────────────────────────────────
 // ค่าพวกนี้คิดเงินจริง ตั้งผิดแล้วผู้สอนได้ไม่ครบและไม่มีอะไรฟ้อง
 // เพราะตัวเลขที่ออกมาดูสมเหตุสมผล แค่ผิด

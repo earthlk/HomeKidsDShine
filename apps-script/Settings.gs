@@ -54,6 +54,14 @@ var SETTING_KEYS = {
   substitutePay:   true,   // actual | regular — คาบสอนแทนจ่ายใคร
   travelPerClass:  true,   // ค่าเดินทางต่อคาบ บวกทุกคาบที่สอนจริง
   monthlyMin:      true,   // ขั้นต่ำต่อเดือน ได้ไม่ถึงให้เติมให้ถึง '' = ไม่กำหนด
+
+  // ── รอบบัญชีและยอดยกมา ──────────────────────────────────
+  // ศูนย์เปิดมาก่อนใช้ระบบนี้ ถ้าไม่ใส่ยอดยกมา ตัวเลขจะเริ่มจากศูนย์
+  // ซึ่งไม่ตรงกับความจริงและไม่มีอะไรบอกว่ามันไม่ตรง
+  systemStart:      true,   // เริ่มใช้ระบบวันที่ YYYY-MM-DD
+  openingCash:      true,   // เงินสดและเงินฝากยกมา
+  openingReceivable: true,  // ลูกหนี้ยกมา ค่าคอร์สที่ค้างอยู่ก่อนหน้า
+  openingDeferred:  true,   // ภาระค่าสอนคงค้าง เก็บเงินแล้วแต่ยังไม่ได้สอน
 };
 
 // รูปภาพเก็บเป็น data URI ในชีต ไม่ได้เก็บเป็นไฟล์ในไดรฟ์
@@ -82,6 +90,10 @@ var SETTING_RANGE = {
   withholding:     { min: 0,  max: 30,     unit: '%' },
   travelPerClass:  { min: 0,  max: 100000, unit: 'บาท' },
   monthlyMin:      { min: 0,  max: 1000000, unit: 'บาท' },
+
+  openingCash:       { min: 0, max: 100000000, unit: 'บาท' },
+  openingReceivable: { min: 0, max: 100000000, unit: 'บาท' },
+  openingDeferred:   { min: 0, max: 100000000, unit: 'บาท' },
 };
 
 // ค่าที่รับได้เฉพาะตัวเลือกที่กำหนด พิมพ์อย่างอื่นมาคือตีกลับ
@@ -198,6 +210,10 @@ function saveSettings(sess, p) {
     }
 
     // เลขที่เอกสารห้ามข้ามห้ามซ้ำ เลขเริ่มต้นจึงต้องเป็นตัวเลขล้วน
+    if (k === 'systemStart' && value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      throw new Error('วันเริ่มใช้ระบบต้องเป็นรูปแบบ ปี-เดือน-วัน');
+    }
+
     if (k === 'receiptLastManual' && value) {
       if (!/^[0-9]+$/.test(value)) throw new Error('ใบล่าสุดที่ออกด้วยมือต้องเป็นตัวเลขเท่านั้น');
     }
