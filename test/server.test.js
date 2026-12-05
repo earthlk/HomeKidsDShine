@@ -792,6 +792,126 @@ test('ผู้ปกครองดูข้อมูลระบบไม่�
   assert.strictEqual(s.siteUrl, undefined);
 });
 
+// ── เงื่อนไขการจ้างผู้สอน ───────────────────────────────────
+// ค่าพวกนี้คิดเงินจริง ตั้งผิดแล้วผู้สอนได้ไม่ครบและไม่มีอะไรฟ้อง
+// เพราะตัวเลขที่ออกมาดูสมเหตุสมผล แค่ผิด
+
+// คาบที่สอนแล้วและยังไม่ได้จ่าย เอาไว้ดูว่าค่าสอนคิดออกมาเท่าไร
+const oneClass = (g, t) => {
+  const rows = g.call('getFinanceBoard', {}, t).data.classes.filter(c => !c.payoutId);
+  assert.ok(rows.length, 'ข้อมูลตัวอย่างไม่มีคาบที่ค้างจ่าย');
+  return rows[0];
+};
+
+test('รายคาบ คิดจากอัตราของคอร์ส ไม่ขึ้นกับจำนวนเด็ก', () => {
+  const g = boot();
+  const t = admin(g);
+  const c = oneClass(g, t);
+  assert.strictEqual(c.fee, c.rate, 'รายคาบแต่ยอดไม่เท่าอัตราของคอร์ส');
+});
+
+test('รายหัวเด็ก คิดจากจำนวนเด็กที่มาจริง', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.ok(g.call('saveSettings', { hireModel: 'perHead', hirePerHead: '120' }, t).ok);
+  const c = oneClass(g, t);
+  const came = c.children.length - c.absentCount;
+  assert.strictEqual(c.fee, 120 * came,
+    `เด็กมา ${came} คน ควรได้ ${120 * came} แต่ได้ ${c.fee}`);
+});
+
+test('รายคาบบวกต่อหัว บวกเฉพาะเด็กตั้งแต่คนที่กำหนด', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.ok(g.call('saveSettings',
+    { hireModel: 'base+head', hirePerHead: '50', hireHeadFrom: '3' }, t).ok);
+  const c = oneClass(g, t);
+  const came  = c.children.length - c.absentCount;
+  const extra = Math.max(0, came - 2);
+  assert.strictEqual(c.fee, c.rate + 50 * extra,
+    `เด็กมา ${came} คน ควรบวก ${extra} หัว แต่ได้ ${c.fee} จากฐาน ${c.rate}`);
+});
+
+test('รายชั่วโมง คิดจากเวลาจริงของคาบ', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.ok(g.call('saveSettings', { hireModel: 'perHour', hirePerHour: '300' }, t).ok);
+  const c = oneClass(g, t);
+  const hrs = (Number(c.endTime.slice(0, 2)) * 60 + Number(c.endTime.slice(3, 5))
+            - Number(c.startTime.slice(0, 2)) * 60 - Number(c.startTime.slice(3, 5))) / 60;
+  assert.strictEqual(c.fee, Math.round(300 * hrs * 100) / 100,
+    `คาบยาว ${hrs} ชั่วโมง แต่ได้ ${c.fee}`);
+});
+
+test('ค่าเดินทางบวกทุกคาบที่ได้เงิน', () => {
+  const g = boot();
+  const t = admin(g);
+  const before = oneClass(g, t).fee;
+  assert.ok(g.call('saveSettings', { travelPerClass: '80' }, t).ok);
+  assert.strictEqual(oneClass(g, t).fee, before + 80);
+});
+
+test('ค่าตั้งการจ้างที่ไม่อยู่ในตัวเลือก หรือติดลบ ถูกตีกลับ', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.strictEqual(g.call('saveSettings', { hireModel: 'เหมาจ่าย' }, t).ok, false);
+  assert.strictEqual(g.call('saveSettings', { absentAllPay: 'บางที' }, t).ok, false);
+  assert.strictEqual(g.call('saveSettings', { travelPerClass: '-50' }, t).ok, false);
+  assert.strictEqual(g.call('saveSettings', { withholding: '99' }, t).ok, false);
+  assert.ok(g.call('saveSettings', { hireModel: 'perHour', withholding: '3' }, t).ok);
+});
+
+test('ภาษีหัก ณ ที่จ่าย หักจากยอดรอบ และเก็บที่มาของตัวเลขไว้ในใบจ่าย', () => {
+  const g = boot();
+  const t = admin(g);
+  assert.ok(g.call('saveSettings', { withholding: '3' }, t).ok);
+
+  const c   = oneClass(g, t);
+  const res = g.call('createPayout',
+    { trainerId: c.trainerId, sessionIds: c.sessionIds, method: 'cash' }, t);
+  assert.ok(res.ok, res.message);
+
+  const d = res.data;
+  assert.strictEqual(d.gross, c.fee);
+  assert.strictEqual(d.withheld, Math.round(c.fee * 3) / 100);
+  assert.strictEqual(d.amount, Math.round((c.fee - d.withheld) * 100) / 100);
+
+  // ใบจ่ายต้องตอบได้เองว่ายอดนี้มาจากไหน ไม่ใช่ต้องคิดใหม่จากค่าตั้งปัจจุบัน
+  const det = g.call('getPayoutDetail', { id: d.id }, t).data.payout;
+  assert.strictEqual(det.withheldPct, 3);
+  assert.strictEqual(det.gross, c.fee);
+});
+
+test('ขั้นต่ำต่อเดือนเติมให้ถึงก่อน แล้วค่อยหักภาษี', () => {
+  const g = boot();
+  const t = admin(g);
+  const c = oneClass(g, t);
+  const min = c.fee + 1000;
+  assert.ok(g.call('saveSettings',
+    { monthlyMin: String(min), withholding: '3' }, t).ok);
+
+  const d = g.call('createPayout',
+    { trainerId: c.trainerId, sessionIds: c.sessionIds, method: 'cash' }, t).data;
+
+  assert.strictEqual(d.topup, 1000, 'ไม่ได้เติมให้ถึงขั้นต่ำ');
+  // หักจากยอดหลังเติม ถ้าหักก่อนเติมผู้สอนจะได้ไม่ถึงขั้นต่ำที่ตกลงไว้
+  assert.strictEqual(d.withheld, Math.round(min * 3) / 100);
+  assert.strictEqual(d.amount, Math.round((min - d.withheld) * 100) / 100);
+});
+
+test('ค่าตั้งที่เปลี่ยนทีหลังไม่ย้อนไปแก้ใบจ่ายเก่า', () => {
+  const g = boot();
+  const t = admin(g);
+  const c = oneClass(g, t);
+  const d = g.call('createPayout',
+    { trainerId: c.trainerId, sessionIds: c.sessionIds, method: 'cash' }, t).data;
+
+  assert.ok(g.call('saveSettings', { withholding: '5', travelPerClass: '500' }, t).ok);
+  const det = g.call('getPayoutDetail', { id: d.id }, t).data.payout;
+  assert.strictEqual(det.amount, d.amount, 'ใบจ่ายเก่าเปลี่ยนตามค่าตั้งใหม่');
+  assert.strictEqual(det.withheldPct, 0);
+});
+
 // ── ใบเสร็จและใบกำกับภาษี ───────────────────────────────────
 // เลขที่เอกสารเป็นของที่สรรพากรดูเป็นหลัก ห้ามข้ามห้ามซ้ำ
 // สองเรื่องนี้พังเงียบ ตรวจเจอตอนถูกเรียกดูย้อนหลังซึ่งแก้ไม่ทันแล้ว

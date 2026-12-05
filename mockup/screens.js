@@ -794,10 +794,12 @@ add('admin', 'hire', 'ตั้งค่า — เงื่อนไขกา�
       <div class="panel">
         <div class="panel__h">รูปแบบการจ้าง <span>ค่ากลางของศูนย์</span></div>
         <div class="picks" style="padding:var(--sp-3) var(--sp-4);margin:0">
-          ${HIRE.map((h, i) => `<label class="pick">
-            <input type="radio" name="hire"${i === 0 ? ' checked' : ''}>
+          ${HIRE.map((h, i) => `<label class="pick${h[4] === 'off' ? ' is-off' : ''}">
+            <input type="radio" name="hire"${i === 0 ? ' checked' : ''}${
+              h[4] === 'off' ? ' disabled' : ''}>
             <span class="pick__b"><span class="pick__t">${h[1]}
-              ${h[3] ? `<span class="pchip pchip--ok">${h[3]}</span>` : ''}</span>
+              ${h[3] ? `<span class="pchip pchip--${h[4] === 'off' ? 'alert' : 'ok'}">${
+                h[3]}</span>` : ''}</span>
               <span class="pick__d">${h[2]}</span></span>
           </label>`).join('')}
         </div>

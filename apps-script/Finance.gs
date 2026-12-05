@@ -37,13 +37,68 @@ function buildFeeOverrides(obj) {
     .join(',');
 }
 
-// อัตราค่าสอนของผู้สอนคนหนึ่งในคอร์สหนึ่ง
+// อัตราตั้งต้นของผู้สอนคนหนึ่งในคอร์สหนึ่ง
 // มีค่าเฉพาะตัวใช้ค่านั้น ไม่มีก็ใช้ค่าตั้งต้นของคอร์ส
+//
+// ค่านี้เป็น "อัตรา" ไม่ใช่ "ยอดที่ได้" ความหมายของมันขึ้นกับรูปแบบการจ้าง
+// รายคาบคือได้เท่านี้ต่อคาบ รายชั่วโมงคือต่อชั่วโมง ฐานบวกต่อหัวคือฐาน
 function feeFor(trainer, course) {
   const own = parseFeeOverrides(trainer && trainer.feeOverrides);
   const id  = String((course && course.id) || '');
   if (Object.prototype.hasOwnProperty.call(own, id)) return Number(own[id]);
   return Number((course && course.trainerFee) || 0);
+}
+
+// ── ค่าสอนของคาบหนึ่ง ───────────────────────────────────────
+// คิดหลังนับเด็กในคาบเสร็จแล้ว เพราะสามในสี่รูปแบบต้องใช้จำนวนเด็ก
+// ถ้าคิดตอนสร้างคาบ จำนวนเด็กยังเป็นศูนย์ ทุกคาบจะได้ค่าสอนเท่ากันหมด
+// และไม่มีอะไรฟ้อง เพราะตัวเลขออกมาดูสมเหตุสมผล แค่ผิด
+function classFee(cls, rate) {
+  const model = setting('hireModel', HIRE_MODEL);
+  const heads = Math.max(0, cls.children.length - cls.absentCount);
+  const base  = Number(rate) || 0;
+
+  let fee = base;
+
+  if (model === 'perHead') {
+    fee = settingNum('hirePerHead', 0) * heads;
+
+  } else if (model === 'base+head') {
+    // บวกต่อหัวตั้งแต่เด็กคนที่กำหนด คนก่อนหน้านั้นรวมอยู่ในฐานแล้ว
+    const from  = Math.max(1, settingNum('hireHeadFrom', HIRE_HEAD_FROM));
+    const extra = Math.max(0, heads - (from - 1));
+    fee = base + settingNum('hirePerHead', 0) * extra;
+
+  } else if (model === 'perHour') {
+    fee = settingNum('hirePerHour', 0) * classHours(cls);
+  }
+
+  // เด็กไม่มาเลยทั้งคาบ ผู้สอนมารอตามนัดแล้วแต่ไม่ได้สอน
+  // ศูนย์เลือกเองว่าจ่ายเท่าไร ระบบไม่ตัดสินให้ แต่ต้องคิดให้ตรงกับที่เลือกไว้
+  // ask คือยังไม่ตัดสินใจ คิดเต็มไว้ก่อนแล้วให้คนกดแก้ตอนจ่าย จะได้ไม่หักเงินเงียบ ๆ
+  if (cls.children.length > 0 && heads === 0) {
+    const pol = setting('absentAllPay', HIRE_ABSENT_ALL);
+    if (pol === 'none')      fee = 0;
+    else if (pol === 'half') fee = fee / 2;
+  }
+
+  // ค่าเดินทางบวกทุกคาบที่ผู้สอนมาจริง รวมคาบที่เด็กไม่มาด้วย
+  // เพราะค่ารถจ่ายไปแล้วไม่ว่าเด็กจะมาหรือไม่ ยกเว้นนโยบายคือไม่จ่ายอะไรเลย
+  const travel = settingNum('travelPerClass', 0);
+  if (travel > 0 && fee > 0) fee += travel;
+
+  return Math.round(fee * 100) / 100;
+}
+
+// ความยาวคาบเป็นชั่วโมง ใช้กับรูปแบบรายชั่วโมง
+// เวลาเก็บเป็น HH:MM ไม่ได้เก็บเป็นเวลาจริง จึงคิดจากตัวเลขตรง ๆ
+function classHours(cls) {
+  const mins = (t) => {
+    const m = String(t || '').match(/^(\d{1,2}):(\d{2})/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+  };
+  const d = mins(cls.endTime) - mins(cls.startTime);
+  return d > 0 ? d / 60 : 0;
 }
 
 // ── รวมแถวนัดให้เป็นคาบ ─────────────────────────────────────
@@ -74,7 +129,9 @@ function groupToClasses(rows, enrollMap, courseMap, childMap, trainerMap) {
         children:    [],
         sessionIds:  [],
         payoutId:    String(s.payoutId || ''),
-        fee:         feeFor(trainer, course),
+        // อัตราตั้งต้น ส่วนยอดจริงคิดอีกทีหลังนับเด็กเสร็จ ดูท้ายฟังก์ชัน
+        rate:        feeFor(trainer, course),
+        fee:         0,
         // นับเด็กที่ไม่มาในคาบนี้ ไว้เตือนตอนจะจ่ายค่าสอน
         // ถ้าไม่มากันทั้งคาบแปลว่าผู้สอนมารอเปล่า จ่ายหรือไม่จ่ายเป็นนโยบายของศูนย์
         // ระบบไม่ตัดสินให้ แค่บอกให้เห็นก่อนกดจ่าย
@@ -93,6 +150,11 @@ function groupToClasses(rows, enrollMap, courseMap, childMap, trainerMap) {
   });
 
   const out = Object.keys(bucket).map(k => bucket[k]);
+
+  // คิดค่าสอนตอนนี้ ไม่ใช่ตอนสร้างคาบ เพราะรูปแบบรายหัวและฐานบวกต่อหัว
+  // ต้องรู้ว่าในคาบมีเด็กกี่คนและขาดกี่คน ซึ่งรู้ได้ก็ต่อเมื่อวนครบทุกแถวแล้ว
+  out.forEach(c => { c.fee = classFee(c, c.rate); });
+
   out.sort((a, b) =>
     String(b.date).localeCompare(String(a.date)) ||
     String(b.startTime).localeCompare(String(a.startTime)));
@@ -244,14 +306,18 @@ function createPayout(sess, p) {
   const from  = dates[0];
   const to    = dates[dates.length - 1];
 
-  const amount = classes.reduce((sum, c) => sum + Number(c.fee || 0), 0);
+  const money = payoutMoney(classes.reduce((sum, c) => sum + Number(c.fee || 0), 0));
 
   const payout = insertRow(SHEET.PAYOUTS, {
     trainerId:   trainerId,
     periodStart: from,
     periodEnd:   to,
     classCount:  classes.length,
-    amount:      amount,
+    amount:      money.net,
+    gross:       money.gross,
+    withheldPct: money.pct,
+    withheld:    money.withheld,
+    topup:       money.topup,
     status:      PAYOUT_STATUS.PAID,
     method:      method,
     reference:   method === 'cash' ? '' : reference,
@@ -268,7 +334,35 @@ function createPayout(sess, p) {
   });
 
   audit(sess.userId, 'PAY_TRAINER', 'payout', payout.id);
-  return { id: payout.id, classCount: classes.length, amount: amount, trainerName: trainer.name };
+  return {
+    id: payout.id, classCount: classes.length, trainerName: trainer.name,
+    amount: money.net, gross: money.gross,
+    withheld: money.withheld, withheldPct: money.pct, topup: money.topup,
+  };
+}
+
+// ── ยอดจ่ายจริงของรอบหนึ่ง ──────────────────────────────────
+// สองอย่างนี้คิดที่ระดับรอบ ไม่ใช่รายคาบ
+//
+// ขั้นต่ำต่อเดือนเติมก่อน แล้วค่อยหักภาษี เพราะขั้นต่ำคือค่าตอบแทนที่ตกลงกันไว้
+// ส่วนภาษีหักจากค่าตอบแทนทั้งก้อน ถ้าหักก่อนเติม ผู้สอนจะได้ไม่ถึงขั้นต่ำที่สัญญาไว้
+//
+// เก็บทุกตัวเลขไว้ในใบจ่าย ไม่ได้เก็บแค่ยอดสุทธิ เพราะถ้าเก็บแค่ยอดสุทธิ
+// แล้วมีคนมาถามย้อนหลังว่าทำไมได้เท่านี้ จะต้องคำนวณใหม่จากค่าตั้งปัจจุบัน
+// ซึ่งอาจเปลี่ยนไปแล้ว คำตอบที่ได้ก็จะไม่ตรงกับเงินที่จ่ายไปจริง
+function payoutMoney(gross) {
+  const g     = Math.round((Number(gross) || 0) * 100) / 100;
+  const min   = settingNum('monthlyMin', 0);
+  const topup = min > 0 && g < min ? Math.round((min - g) * 100) / 100 : 0;
+
+  const pct      = settingNum('withholding', 0);
+  const base     = g + topup;
+  const withheld = pct > 0 ? Math.round(base * pct) / 100 : 0;
+
+  return {
+    gross: g, topup: topup, pct: pct, withheld: withheld,
+    net: Math.round((base - withheld) * 100) / 100,
+  };
 }
 
 // ── แก้ไขข้อมูลการจ่ายที่บันทึกไปแล้ว ───────────────────────
@@ -349,6 +443,12 @@ function getPayoutDetail(sess, p) {
       periodEnd:   payout.periodEnd,
       classCount:  Number(payout.classCount || 0),
       amount:      Number(payout.amount || 0),
+      // ตัวเลขที่ตรึงไว้ตอนปิดรอบ ไม่ได้คิดใหม่จากค่าตั้งปัจจุบัน
+      // ค่าตั้งเปลี่ยนได้ แต่เงินที่จ่ายไปแล้วเปลี่ยนไม่ได้
+      gross:       Number(payout.gross || payout.amount || 0),
+      withheldPct: Number(payout.withheldPct || 0),
+      withheld:    Number(payout.withheld || 0),
+      topup:       Number(payout.topup || 0),
       status:      payout.status,
       method:      payout.method,
       reference:   payout.reference,

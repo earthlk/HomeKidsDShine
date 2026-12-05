@@ -42,6 +42,18 @@ var SETTING_KEYS = {
   receiptDeliver:    true,   // email | print | etax
   receiptEmail:      true,   // อีเมลที่ใช้ส่งใบ
   etaxRequestNo:     true,   // เลขที่คำขอ e-Tax ไม่กรอกแล้วเลือก etax ไม่ได้
+
+  // ── เงื่อนไขการจ้างผู้สอน ────────────────────────────────
+  // ค่ากลางของศูนย์ ผู้สอนคนไหนมีอัตราเฉพาะตัวจะทับค่าพวกนี้
+  hireModel:       true,   // perClass | perHead | base+head | perHour
+  hirePerHead:     true,   // บาทต่อเด็กหนึ่งคน ใช้กับ perHead และ base+head
+  hireHeadFrom:    true,   // base+head เริ่มบวกต่อหัวตั้งแต่เด็กคนที่เท่าไร
+  hirePerHour:     true,   // บาทต่อชั่วโมง ใช้กับ perHour
+  withholding:     true,   // ภาษีหัก ณ ที่จ่าย เป็นเปอร์เซ็นต์ '' = ไม่หัก
+  absentAllPay:    true,   // full | half | none | ask — เด็กไม่มาทั้งคาบจ่ายเท่าไร
+  substitutePay:   true,   // actual | regular — คาบสอนแทนจ่ายใคร
+  travelPerClass:  true,   // ค่าเดินทางต่อคาบ บวกทุกคาบที่สอนจริง
+  monthlyMin:      true,   // ขั้นต่ำต่อเดือน ได้ไม่ถึงให้เติมให้ถึง '' = ไม่กำหนด
 };
 
 // รูปภาพเก็บเป็น data URI ในชีต ไม่ได้เก็บเป็นไฟล์ในไดรฟ์
@@ -62,6 +74,14 @@ var SETTING_RANGE = {
   sessionTtlHours: { min: 1,  max: 720,  unit: 'ชั่วโมง' },
 
   receiptRows:     { min: 1,  max: 30,   unit: 'บรรทัด' },
+
+  // เงินทุกช่องห้ามติดลบ ค่าสอนติดลบแปลว่าผู้สอนจ่ายเงินให้ศูนย์
+  hirePerHead:     { min: 0,  max: 100000, unit: 'บาท' },
+  hireHeadFrom:    { min: 1,  max: 50,     unit: 'คน' },
+  hirePerHour:     { min: 0,  max: 100000, unit: 'บาท' },
+  withholding:     { min: 0,  max: 30,     unit: '%' },
+  travelPerClass:  { min: 0,  max: 100000, unit: 'บาท' },
+  monthlyMin:      { min: 0,  max: 1000000, unit: 'บาท' },
 };
 
 // ค่าที่รับได้เฉพาะตัวเลือกที่กำหนด พิมพ์อย่างอื่นมาคือตีกลับ
@@ -71,6 +91,10 @@ var SETTING_ENUM = {
   receiptNoReset: ['never', 'year', 'month'],
   receiptIssue:   ['manual', 'auto'],
   receiptDeliver: ['email', 'print', 'etax'],
+
+  hireModel:      ['perClass', 'perHead', 'base+head', 'perHour'],
+  absentAllPay:   ['full', 'half', 'none', 'ask'],
+  substitutePay:  ['actual', 'regular'],
 };
 
 // ── อ่านค่าเดียว พร้อมค่าตั้งต้น ────────────────────────────
@@ -241,6 +265,10 @@ function getSystemInfo(sess) {
       ageBands:        AGE_BANDS_DEFAULT,
       receiptNoFormat: RECEIPT_NO_FORMAT,
       receiptRows:     RECEIPT_ROWS,
+      hireModel:       HIRE_MODEL,
+      hireHeadFrom:    HIRE_HEAD_FROM,
+      absentAllPay:    HIRE_ABSENT_ALL,
+      substitutePay:   HIRE_SUBSTITUTE,
     },
     bands: ageBands(),
 

@@ -434,6 +434,13 @@ const App = {
       const apply = this.TABS[pageId];
       if (apply) { try { apply(p.tab); } catch (e) { /* หน้ายังไม่โหลด ปล่อยใช้ค่าตั้งต้น */ } }
     }
+
+    // ส่งคำค้นไปให้หน้าปลายทาง ใช้ตอนลิงก์จากที่อื่นมาหาคนใดคนหนึ่ง
+    // พามาถึงหน้าแล้วปล่อยให้หาเองในรายการยาว ๆ ไม่ต่างจากไม่ได้พามา
+    if (p.q) {
+      const put = this.QUERIES[pageId];
+      if (put) { try { put(p.q); } catch (e) { /* หน้ายังไม่โหลด ปล่อยว่างไว้ */ } }
+    }
   },
 
   // ช่องค้นหาของหน้าปลายทางเริ่มใหม่ทุกครั้งที่เข้าหน้า
@@ -453,8 +460,9 @@ const App = {
 
     this.current = pageId;
     this.paintTabs(NAV[role] || [], pageId);
-    this.applyPending(pageId);
+    // ล้างก่อน แล้วค่อยใส่ของที่ส่งมา ไม่งั้นการล้างจะลบคำค้นที่เพิ่งใส่ไป
     this.clearQuery(pageId);
+    this.applyPending(pageId);
 
     // อัปเดตสถานะเมนูให้ตรงกับหน้าปัจจุบัน
     document.querySelectorAll('[data-page]').forEach(btn => {
