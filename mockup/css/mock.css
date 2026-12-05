@@ -1,0 +1,536 @@
+/* ============================================================
+   ส่วนประกอบที่เสนอเพิ่มจากของเดิม
+   ต่อท้าย app.css ตัวจริง ไม่ได้แก้ของเดิมเลย
+   ============================================================ */
+
+/* ── รูปคน ──────────────────────────────────────────────────
+   ตอนนี้เป็นตัวอักษรบนพื้นสีประจำตัว พอมีรูปจริงเปลี่ยนเป็น <img>
+   ที่คลาสเดียวกันได้เลย ขนาดกับขอบไม่ต้องแก้ */
+.face {
+  width: var(--fs); height: var(--fs);
+  flex-shrink: 0;
+  border-radius: calc(var(--fs) * 0.3);
+  background: var(--fc);
+  color: #FFFFFF;
+  display: inline-grid; place-items: center;
+  font-family: var(--font-head);
+  font-size: calc(var(--fs) * 0.42);
+  font-weight: 500;
+  line-height: 1;
+  overflow: hidden;
+}
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.qface { display: inline-flex; gap: 3px; flex-shrink: 0; }
+.qface .face:not(:first-child) { margin-left: -8px; box-shadow: 0 0 0 2px var(--card); }
+
+/* ── แถบความคืบหน้า ─────────────────────────────────────────
+   สองชั้นในแถบเดียว เข้มคือสอนแล้ว อ่อนคือนัดไว้แล้วยังไม่ถึงวัน
+   ที่เหลือคือคาบที่ยังไม่ได้นัด ซึ่งเป็นช่องว่างที่ต้องชวนให้มาจอง */
+.bar {
+  display: block; position: relative;
+  height: 6px; border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+.bar__a, .bar__b {
+  position: absolute; top: 0; left: 0; bottom: 0;
+  border-radius: 99px;
+}
+.bar__b { background: var(--sage-soft); }
+.bar__a { background: var(--sage); z-index: 1; }
+.bar--off .bar__a { background: var(--mist); }
+.bar--off .bar__b { background: var(--line); }
+
+/* ── การ์ดคน ────────────────────────────────────────────────
+   ของเดิมสูง 215px เพราะเขียน "โรงเรียน/เป้าหมาย/ผู้ปกครอง" บรรทัดละอัน
+   ตัวนี้สูงราว 150px และได้แถบความคืบหน้าเพิ่มมาด้วย */
+.kgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+.kcard {
+  display: flex; flex-direction: column; gap: var(--sp-2);
+  padding: var(--sp-3);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  min-width: 0;
+}
+.kcard:hover { border-color: var(--clay); }
+.kcard.is-closed { opacity: 0.62; }
+
+.kcard__top { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.kcard__top--course { align-items: flex-start; }
+.kcard__id { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.kcard__id b {
+  font-family: var(--font-head); font-size: var(--t-base); font-weight: 500;
+  color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kcard__id small {
+  font-size: var(--t-xs); color: var(--mist);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kcard__warn {
+  width: 20px; height: 20px; flex-shrink: 0;
+  border-radius: 99px; background: var(--coral); color: #FFFFFF;
+  display: grid; place-items: center;
+  font-family: var(--font-head); font-size: var(--t-xs); font-weight: 600;
+}
+.kcard__faces { display: flex; gap: 4px; }
+
+.kcard__courses { display: flex; flex-direction: column; gap: var(--sp-2); }
+.prog { display: flex; flex-direction: column; gap: 3px; }
+.prog--sum { padding-top: var(--sp-1); }
+.prog__h {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--sp-2); font-size: var(--t-xs); color: var(--ink-soft); min-width: 0;
+}
+.prog__h span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog__h b {
+  font-family: var(--font-head); font-weight: 500; color: var(--ink);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.prog__h b.is-low, .is-low { color: var(--coral); }
+.prog__f { font-size: 11px; color: var(--mist); font-variant-numeric: tabular-nums; }
+
+.kcard__mini { display: flex; flex-direction: column; gap: 5px;
+               border-top: 1px solid var(--line-soft); padding-top: var(--sp-2); }
+.mini { display: grid; grid-template-columns: 22px minmax(54px, 1fr) 2fr 26px;
+        align-items: center; gap: var(--sp-2); font-size: var(--t-xs); }
+.mini__n { color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini__r { text-align: right; color: var(--mist); font-variant-numeric: tabular-nums; }
+
+.kcard__stats { display: flex; gap: var(--sp-4); padding: var(--sp-1) 0; }
+.kcard__stats span { display: flex; flex-direction: column; font-size: 11px; color: var(--mist); }
+.kcard__stats b {
+  font-family: var(--font-head); font-size: var(--t-md); font-weight: 600;
+  color: var(--ink); line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+
+.kcard__foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--sp-2); min-width: 0;
+  border-top: 1px solid var(--line-soft); padding-top: var(--sp-2);
+  font-size: var(--t-xs); color: var(--mist);
+}
+.kcard__foot > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── การ์ดบันทึกกิจกรรมฝั่งผู้ปกครอง ─────────────────────── */
+.acard {
+  padding: var(--sp-3); background: var(--card);
+  border-top: 1px solid var(--line-soft);
+}
+.acard:first-child { border-top: none; }
+.acard__h { display: flex; align-items: center; gap: var(--sp-3); }
+.acard__s { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--t-sm);
+            color: var(--ink); line-height: 1.6; }
+.acard__sk { font-size: var(--t-xs); color: var(--mist); }
+.stars { color: var(--honey); font-size: var(--t-sm); letter-spacing: 1px; }
+
+/* ── แผงและแถวบนหน้าภาพรวม ─────────────────────────────── */
+.two { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--sp-4); }
+.panel { background: var(--card); border: 1px solid var(--line);
+         border-radius: var(--r-lg); overflow: hidden; }
+.panel__h {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line-soft);
+  font-size: var(--t-sm); font-weight: 500;
+}
+.panel__h span { font-size: var(--t-xs); color: var(--mist); font-weight: 400; }
+.qrow {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--sp-2); padding: var(--sp-2) var(--sp-4);
+  border-top: 1px solid var(--line-soft); font-size: var(--t-sm); min-width: 0;
+}
+.qrow:first-of-type { border-top: none; }
+.qrow > span:first-child { min-width: 0; }
+.qrow small { display: block; font-size: var(--t-xs); color: var(--mist); }
+.qrow__n {
+  font-family: var(--font-head); font-variant-numeric: tabular-nums;
+  padding: 2px 9px; border-radius: 99px; font-size: var(--t-xs); white-space: nowrap;
+}
+.qrow__n--warn { background: var(--honey-tint); color: var(--honey); }
+.qrow__n--bad  { background: var(--coral-tint); color: var(--coral); }
+.qrow__n--ok   { background: var(--sage-tint);  color: var(--sage); }
+
+/* ── ปฏิทินแยกสีตามผู้สอน ─────────────────────────────── */
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--card);
+       border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.cal__d { border-top: 1px solid var(--line-soft); border-left: 1px solid var(--line-soft);
+          min-height: 82px; padding: 5px; font-size: var(--t-xs); min-width: 0; }
+.cal__d:nth-child(7n+1) { border-left: none; }
+.cal__hd { background: var(--cream); text-align: center; padding: 6px 0;
+           font-size: var(--t-xs); color: var(--ink-soft); border-left: 1px solid var(--line-soft); }
+.cal__hd:nth-child(7n+1) { border-left: none; }
+.cal__n { color: var(--mist); font-variant-numeric: tabular-nums; }
+.cal__d.is-today { background: var(--clay-tint); }
+.cal__d.is-today .cal__n { color: var(--clay); font-weight: 600; }
+.ev { display: block; margin-top: 3px; padding: 2px 5px; border-radius: 5px;
+      font-size: 10px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; border-left: 2px solid; }
+.ev--t1 { background: var(--sage-tint);  border-color: var(--sage);  color: #4A6338; }
+.ev--t2 { background: var(--honey-tint); border-color: var(--honey); color: #8A6118; }
+.ev--t3 { background: var(--clay-tint);  border-color: var(--clay);  color: var(--clay-dark); }
+.dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+
+/* ── หัวกลุ่มของรายการที่จัดกลุ่มไว้ ──────────────────── */
+.ghead {
+  display: flex; align-items: baseline; gap: var(--sp-2);
+  padding: var(--sp-3) 0 var(--sp-2);
+  font-size: var(--t-xs); color: var(--mist);
+}
+.ghead b { font-family: var(--font-head); font-weight: 600; font-size: var(--t-sm); color: var(--ink); }
+
+/* ── หน้าตั้งค่า ────────────────────────────────────────── */
+/* เมนูตั้งค่าเป็นแถวชิปด้านบน ไม่ใช่คอลัมน์ซ้าย
+   mockup แสดงเฉพาะเนื้อหาหน้า ไม่มีแถบเมนูหลักของแอป แต่ในแอปจริงมี
+   ถ้าวางเมนูตั้งค่าไว้ซ้าย จะกลายเป็นเมนูแนวตั้งสองอันติดกัน หน้าตาเหมือนกัน
+   มีปุ่มไฮไลต์ทั้งคู่ คนแยกไม่ออกว่าอันไหนเมนูแอป อันไหนเมนูของหน้านี้
+   ชิปขึ้นบรรทัดใหม่ได้ ดีกว่าแถบเลื่อน เพราะสิบสามหัวข้อถ้าเลื่อนจะเห็นทีละแปด */
+.set { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.set__nav { display: flex; flex-wrap: wrap; gap: var(--sp-1);
+            background: var(--card); border: 1px solid var(--line);
+            border-radius: var(--r-lg); padding: var(--sp-2); }
+.set__t { padding: 7px 14px; border: none; background: none; border-radius: var(--r-pill);
+          font: inherit; font-size: var(--t-sm); color: var(--ink-soft);
+          text-align: left; cursor: pointer; }
+.set__t.is-on { background: var(--clay-tint); color: var(--clay); font-weight: 500; }
+.fieldrow { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--sp-3);
+            align-items: center; padding: var(--sp-3) 0; border-top: 1px solid var(--line-soft); }
+.fieldrow:first-of-type { border-top: none; }
+.fieldrow__k { font-size: var(--t-sm); color: var(--ink-soft); }
+.fieldrow__k small { display: block; font-size: var(--t-xs); color: var(--mist); }
+
+.pchip--alert { background: var(--coral-tint); color: var(--coral); }
+
+/* ── จอแคบ ──────────────────────────────────────────────── */
+@media (max-width: 720px) {
+  .two, .set { grid-template-columns: minmax(0, 1fr); }
+  .kgrid { grid-template-columns: minmax(0, 1fr); }
+  .fieldrow { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
+  /* มือถือเลื่อนแนวนอน เพราะชิปสิบสามอันขึ้นบรรทัดใหม่จะกินจอไปห้าแถว */
+  .set__nav { flex-wrap: nowrap; overflow-x: auto;
+              border: none; background: none; padding: 0 0 var(--sp-1); }
+  .set__t { white-space: nowrap; flex: none; }
+  .cal__d { min-height: 58px; padding: 3px; }
+  .ev { font-size: 9px; padding: 1px 3px; }
+  .kcard__stats { gap: var(--sp-3); }
+}
+
+/* ── โครงมือถือของ mockup ───────────────────────────────────
+   ไม่ใช้ .shell ของ app.css เพราะตัวนั้นเป็น grid สองคอลัมน์ของจอใหญ่
+   ในกรอบ artboard ขนาด 390px จึงวางของผิดช่อง */
+.mshell { display: flex; flex-direction: column; height: 100%; background: var(--cream); }
+.mshell > .page { flex: 1; min-height: 0; overflow: hidden; }
+.mshell > .tabbar { position: static; }
+
+/* ── มุมมองคอร์สตามผู้สอน ───────────────────────────────────
+   ตอบว่าใครถือกี่คอร์ส แต่ละคอร์สมีเด็กกี่คน และงานกระจายกันดีไหม */
+.load { display: flex; flex-direction: column; gap: 3px; }
+.load__h { display: flex; align-items: baseline; justify-content: space-between;
+           gap: var(--sp-2); font-size: var(--t-xs); color: var(--ink-soft); min-width: 0; }
+.load__h span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.load__h b { font-family: var(--font-head); font-weight: 500; color: var(--ink);
+             white-space: nowrap; font-variant-numeric: tabular-nums; }
+.load__f { display: flex; gap: 3px; align-items: center; font-size: 11px; }
+
+/* แถบเทียบภาระงานระหว่างผู้สอน */
+.loadbar { display: grid; grid-template-columns: 26px 72px 1fr 58px 76px;
+           align-items: center; gap: var(--sp-2); font-size: var(--t-xs); }
+.loadbar__n { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loadbar__t { display: block; height: 10px; border-radius: 99px;
+              background: var(--line); overflow: hidden; }
+.loadbar__t i { display: block; height: 100%; border-radius: 99px; background: var(--clay); }
+.loadbar__v { text-align: right; font-family: var(--font-head);
+              font-variant-numeric: tabular-nums; color: var(--ink); }
+.loadbar__k { color: var(--mist); text-align: right; white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .loadbar { grid-template-columns: 26px 1fr 52px; row-gap: 3px; }
+  .loadbar__t { grid-column: 2 / -1; }
+  .loadbar__k { grid-column: 2 / -1; text-align: left; }
+}
+
+/* ── ผู้สอนประจำบนการ์ดคอร์ส ───────────────────────────── */
+.kcard__who {
+  display: flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-2) 0; border-top: 1px solid var(--line-soft);
+  font-size: var(--t-xs); min-width: 0; flex-wrap: wrap;
+}
+.kcard__wk { color: var(--mist); }
+.kcard__who b { font-weight: 500; color: var(--ink); white-space: nowrap; }
+.kcard__sub { display: flex; align-items: center; gap: 3px; color: var(--mist); }
+.kcard__chg { margin-left: auto; padding: 3px 9px; font-size: 11px; }
+
+/* ── แถวคิวงานแบบคอลัมน์จริง ────────────────────────────────
+   ของเดิมเป็น 1fr auto คอลัมน์ชื่อจึงกินที่ที่เหลือทั้งหมด
+   ชื่อยาวหกสิบพิกเซลแต่ช่องกว้างพันกว่า กลางแถวเลยโล่ง
+   ตัวนี้กำหนดความกว้างทุกคอลัมน์ และจำกัดความกว้างรวมไม่ให้ยืดไปเรื่อย ๆ */
+.irows--wide { max-width: 1180px; }
+
+.qln {
+  display: grid;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--t-sm);
+  min-width: 0;
+}
+.qln:not(.qln--head):hover { background: var(--cream); }
+.qln__av { display: flex; }
+.qln__c { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.qln__c b {
+  font-weight: 500; color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.qln__c small {
+  font-size: var(--t-xs); color: var(--mist);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.qln__c--n { text-align: right; }
+.qln__c--n b { font-family: var(--font-head); font-variant-numeric: tabular-nums; }
+.qln__c--f { flex-direction: row; align-items: center; gap: 4px; }
+
+/* หัวคอลัมน์เขียนครั้งเดียว แทนการเขียนคำกำกับซ้ำทุกแถว */
+.qln--head {
+  background: var(--cream);
+  border-top: none;
+  font-size: var(--t-xs);
+  color: var(--ink-soft);
+  padding-block: 6px;
+}
+.qln--head .qln__c { white-space: nowrap; }
+
+/* ความกว้างคอลัมน์ของแต่ละหน้า ตัวสุดท้ายเป็นที่ของปุ่ม */
+.qln--att { grid-template-columns: 32px minmax(90px,1fr) minmax(110px,1.3fr)
+            minmax(70px,0.8fr) minmax(110px,1.2fr) 182px; }
+.qln--act { grid-template-columns: 32px minmax(90px,1fr) minmax(110px,1.3fr)
+            minmax(70px,0.8fr) minmax(90px,1fr) 78px 86px; }
+.qln--inc { grid-template-columns: 32px minmax(90px,1fr) minmax(110px,1.2fr)
+            minmax(110px,1.2fr) minmax(96px,0.9fr) 92px; }
+.qln--pay { grid-template-columns: minmax(96px,1fr) minmax(120px,1.3fr)
+            minmax(110px,1.2fr) minmax(80px,0.9fr) minmax(76px,0.7fr); }
+.qln--pay.qln--pick { grid-template-columns: 20px minmax(96px,1fr) minmax(120px,1.3fr)
+            minmax(110px,1.2fr) minmax(80px,0.9fr) minmax(76px,0.7fr); }
+.qln--pick { cursor: pointer; }
+.qln--head .qln__sp { display: block; }
+
+/* หน้าที่ผู้สอนหรือผู้ปกครองเห็น คอลัมน์น้อยกว่าหนึ่งช่อง */
+.irows--wide .qln--att:not(.qln--head):has(.qln__c:nth-child(4):last-of-type),
+.irows--wide .qln--att.qln--head:has(.qln__c:nth-child(3):last-of-type) {
+  grid-template-columns: 32px minmax(90px,1fr) minmax(130px,1.4fr) minmax(120px,1.2fr) 182px;
+}
+
+@media (max-width: 860px) {
+  /* จอแคบยุบเหลือสองบรรทัด ชื่อกับข้อมูลหลักบรรทัดบน ที่เหลือบรรทัดล่าง */
+  .qln, .qln--att, .qln--act, .qln--inc, .qln--pay, .qln--pay.qln--pick {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+  .qln--head { display: none; }
+  .qln .qln__c:nth-child(n+3) { grid-column: 2 / -1; }
+  .qln .qln__c:nth-child(n+3) { flex-direction: row; gap: var(--sp-2); align-items: baseline; }
+  .qln .qln__c--n { grid-column: 2 / -1; text-align: left; }
+  .qln .markset, .qln .irow__act, .qln .irow__tag { grid-column: 2 / -1; justify-self: start; }
+  .qln .markset { display: flex; width: 100%; }
+  .qln .markbtn { flex: 1 1 0; }
+}
+
+/* ปุ่มในแถบเครื่องมือไม่ควรตัดบรรทัด ชื่อปุ่มสองบรรทัดอ่านเหมือนพัง */
+.ftools .btn { white-space: nowrap; }
+
+/* ── ตัวเลขขั้นตอนในตัวช่วยติดตั้ง ───────────────────────── */
+.step__n {
+  width: 22px; height: 22px; flex-shrink: 0;
+  border-radius: 99px; display: grid; place-items: center;
+  font-family: var(--font-head); font-size: 11px; font-weight: 600;
+  background: var(--line-soft); color: var(--mist);
+}
+.step__n--done { background: var(--sage-tint); color: var(--sage); }
+.step__n--now  { background: var(--clay); color: #FFFFFF; }
+
+/* ── บล็อกโค้ดในหน้าอธิบาย ─────────────────────────────── */
+.code {
+  margin: 0; padding: var(--sp-3);
+  background: var(--ink); color: #EFE7DA;
+  border-radius: var(--r-md);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px; line-height: 1.65;
+  white-space: pre-wrap; word-break: break-word;
+  overflow-x: auto;
+}
+
+/* ── รูปภาพในบันทึกกิจกรรม ─────────────────────────────── */
+.shots { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.shot {
+  position: relative; width: 62px; height: 62px; flex-shrink: 0;
+  border-radius: var(--r-md); overflow: hidden;
+  background: linear-gradient(135deg, var(--sage-tint), var(--honey-tint));
+  border: 1px solid var(--line);
+  display: grid; place-items: center;
+}
+.shot__i { font-size: var(--t-xs); color: var(--ink-soft); }
+.shot__x {
+  position: absolute; top: 2px; right: 2px;
+  width: 16px; height: 16px; border: none; border-radius: 99px;
+  background: rgba(61, 47, 34, 0.7); color: #FFFFFF;
+  font-size: 9px; line-height: 1; cursor: pointer;
+}
+.shot__add {
+  background: var(--cream); border: 1px dashed var(--mist);
+  color: var(--mist); font-size: var(--t-base);
+  display: flex; flex-direction: column; gap: 1px; cursor: pointer;
+}
+.shot__add small { font-size: 9px; }
+.shots--ro { margin: var(--sp-2) 0; }
+.shot--ro { width: 74px; height: 56px; }
+
+/* ── บล็อกรายคนในฟอร์มบันทึก ───────────────────────────── */
+.kid { padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line-soft); }
+.kid__h { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.kid__r { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+.kid__k { font-size: var(--t-xs); color: var(--mist); }
+.rate { display: flex; gap: 2px; }
+.rate__s {
+  border: none; background: none; cursor: pointer; padding: 0 2px;
+  font-size: var(--t-base); color: var(--line); line-height: 1;
+}
+.rate__s.is-on { color: var(--honey); }
+.markbtn.is-on { background: var(--clay); border-color: var(--clay); color: #FFFFFF; }
+
+/* ── ข้อควรระวังด้านสุขภาพ ──────────────────────────────────
+   ต้องอ่านออกตั้งแต่ตอนกวาดตา ไม่ใช่ตอนเปิดดูรายละเอียด
+   ใช้ทั้งจุดนำหน้าและสี ไม่พึ่งสีอย่างเดียว เผื่อคนตาบอดสี */
+.warn { color: var(--coral); font-weight: 500; }
+.warn::before {
+  content: '';
+  display: inline-block;
+  width: 5px; height: 5px;
+  margin-right: 5px;
+  margin-bottom: 1px;
+  border-radius: 99px;
+  background: var(--coral);
+  vertical-align: middle;
+}
+
+/* ── เอกสารใบเสร็จ / ใบกำกับภาษี ────────────────────────────
+   ถอดแบบจากฟอร์มจริงของศูนย์ที่ส่งมา ไม่ได้ออกแบบใหม่
+   สีฟ้าเป็นสีของเอกสาร ไม่ใช่สีของแอป จึงประกาศแยกไว้ในนี้
+   ไม่อ้างอิงตัวแปรธีม เพราะกระดาษต้องออกมาเหมือนกันทุกเครื่อง */
+.doc {
+  --dc:   #2DB5D9;   /* แถบหัว แถบท้าย หัวตาราง */
+  --dc-d: #1B96BE;   /* ตัวอักษรฟ้าเข้ม */
+  --dc-l: #8AD5E9;   /* เส้นกรอบอ่อน */
+  --dc-k: #2F5866;   /* ตัวเลขและข้อความในตาราง */
+  align-self: start;
+  min-width: 0;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  font-size: var(--t-xs);
+  color: var(--dc-k);
+  line-height: 1.55;
+}
+.docwrap { display: flex; flex-direction: column; align-self: start;
+           gap: var(--sp-3); min-width: 0; }
+/* ใน .docwrap แกนขวางคือแนวนอน ถ้าปล่อย align-self: start ของ .doc ไว้
+   ใบจะกว้างเท่าตารางแทนที่จะเท่าคอลัมน์ แล้วล้นจอมือถือ */
+.docwrap > .doc { align-self: stretch; }
+.doctools { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.doctools .fhint { margin: 0 0 0 auto; }
+
+/* แถบหัว */
+.doc__h {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--sp-4);
+  padding: 14px 20px;
+  background: var(--dc);
+  color: #FFFFFF;
+}
+.doc__co { font-family: var(--font-head); font-size: var(--t-base);
+           font-weight: 600; letter-spacing: 0.02em; }
+.doc__co small { display: block; font-size: var(--t-xs); font-weight: 400;
+                 letter-spacing: 0.06em; opacity: 0.95; }
+.doc__ad { margin-top: 6px; font-size: var(--t-xs); line-height: 1.7; }
+.doc__logo { width: 72px; height: 72px; flex-shrink: 0; }
+
+/* เนื้อกระดาษ */
+.doc__b { padding: 18px 22px 20px; }
+.doc__t { font-family: var(--font-head); text-align: right;
+          font-size: 25px; font-weight: 700; line-height: 1.15;
+          color: var(--dc-d); margin-bottom: 16px; }
+.doc__t small { display: block; font-size: 15px; letter-spacing: 0.06em;
+                color: var(--dc); font-weight: 600; }
+
+/* กล่องมุมมนสองกล่อง */
+.doc__boxes { display: flex; gap: var(--sp-4); align-items: flex-start;
+              justify-content: space-between; margin-bottom: 16px; }
+.doc__box { border: 1.2px solid var(--dc-l); border-radius: 12px;
+            padding: 10px 16px; min-width: 0; }
+.doc__box div { display: flex; gap: 6px; padding: 2px 0; }
+.doc__box dt { width: 62px; flex-shrink: 0; color: var(--dc-k); }
+.doc__box dd { margin: 0; }
+.doc__box--r dt { width: auto; }
+
+/* ตาราง */
+.doc__tb { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.doc__tb th, .doc__tb td { border: 1px solid var(--dc-l); padding: 6px 9px; }
+.doc__tb thead th { background: var(--dc); color: #FFFFFF; border-color: var(--dc);
+                    font-weight: 500; text-align: center; }
+.doc__tb tbody td { height: 27px; vertical-align: top; }
+.doc__tb .c { text-align: center; color: var(--dc-k); }
+.doc__tb .num { text-align: right; font-variant-numeric: tabular-nums;
+                white-space: nowrap; }
+.doc__tb .it { color: var(--dc-d); }
+.doc__tb .it small { display: block; color: var(--dc-k); opacity: 0.75; }
+.doc__tb tfoot td { height: 32px; vertical-align: middle; }
+.doc__tb tfoot .lab { border: none; text-align: center; }
+
+/* ท้ายกระดาษ */
+.doc__baht { padding: 12px 0 2px; }
+.doc__pay  { padding-bottom: 18px; }
+.doc__sign { display: flex; justify-content: flex-end; align-items: flex-end;
+             gap: 8px; padding-right: 10px; }
+.doc__line { display: inline-block; width: 150px; border-bottom: 1.2px solid var(--dc-k);
+             text-align: center; padding-bottom: 1px; }
+.doc__hand { font-family: var(--font-head); font-size: var(--t-base);
+             font-style: italic; color: #243F4A; }
+.doc__who  { text-align: center; padding-right: 58px; }
+
+/* แถบท้าย */
+.doc__foot { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center;
+             padding: 12px 20px; background: var(--dc); color: #FFFFFF;
+             font-weight: 500; }
+.doc__foot span { display: inline-flex; align-items: center; gap: 7px; }
+.doc__fi { width: 20px; height: 20px; border-radius: 99px; background: #FFFFFF;
+           color: var(--dc); display: inline-grid; place-items: center;
+           font-size: 11px; flex-shrink: 0; }
+.doc__fi svg { width: 12px; height: 12px; }
+
+/* ส่วนที่โผล่เฉพาะตอนจด VAT */
+.doc__vat td { border: none; padding: 2px 9px; text-align: right; }
+.doc__vat tr:last-child td { font-weight: 600; color: var(--dc-d); }
+
+/* บนมือถือยังเป็นกระดาษ A4 อยู่ดี จะยัดให้พอดีจอแล้วตัวเลขทับกันไม่ได้
+   เลยให้ตารางเลื่อนข้างในใบแทน ส่วนอื่นย่อลงให้อ่านออก */
+.doc__tbw { overflow-x: auto; }
+@media (max-width: 760px) {
+  .doc__h { padding: 12px 14px; gap: var(--sp-2); }
+  .doc__logo { width: 54px; height: 54px; }
+  .doc__b { padding: 14px 14px 16px; }
+  .doc__t { font-size: 20px; margin-bottom: 12px; }
+  .doc__t small { font-size: 12px; }
+  .doc__boxes { flex-direction: column; gap: var(--sp-2); }
+  .doc__box { width: 100%; }
+  /* ย่อตัวเลขให้ทั้งตารางอยู่ในจอ ดีกว่าให้เลื่อนข้างแล้วเห็นครึ่งคอลัมน์
+     เพราะคนดูหน้านี้เพื่อตรวจว่าใบถูกไหม ไม่ได้มาอ่านทีละช่อง */
+  .doc__tb { font-size: 9px; }
+  .doc__tb th, .doc__tb td { padding: 4px 4px; }
+  .doc__tb .it small { font-size: 8px; }
+  .doc__foot { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .doc__who { padding-right: 46px; }
+}
