@@ -4080,3 +4080,59 @@ button.qrow:hover { background: var(--cream); }
 @media (max-width: 900px) {
   .two { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── หน้าเช็กชื่อ: แถวแบบตาราง ตาม mockup ──────────────────────
+   ใช้ .qln ตัวเดียวกับหน้ารับเงิน เพิ่มเฉพาะความกว้างคอลัมน์และรูปอักษรย่อ */
+.qln--head {
+  background: var(--cream);
+  border-top: none;
+  font-size: var(--t-xs);
+  color: var(--ink-soft);
+  padding-block: 6px;
+  cursor: default;
+}
+.qln--head:hover { border-color: var(--line); }
+.qln--head .qln__c { white-space: nowrap; }
+.qln--att {
+  grid-template-columns: 32px minmax(90px,1fr) minmax(110px,1.3fr)
+                         minmax(70px,0.8fr) minmax(110px,1.2fr) 182px;
+  cursor: default;
+}
+.qln--att3 {
+  grid-template-columns: 32px minmax(90px,1fr) minmax(130px,1.4fr) minmax(120px,1.2fr) 182px;
+}
+.qln--att .qln__c b { display: block; font-weight: 500; }
+.qln--att .qln__time b { font-family: var(--font-head); }
+.qln--att .markset { justify-content: flex-end; }
+.qln--att:not(.qln--head):hover { border-color: var(--line); }
+
+@media (max-width: 860px) {
+  .qln--att, .qln--att3 {
+    grid-template-columns: 32px minmax(0, 1fr);
+    row-gap: 2px;
+  }
+  .qln--head { display: none; }
+  .qln--att .qln__c:nth-child(n+3) { grid-column: 2; }
+  .qln--att .markset,
+  .qln--att .irow__act,
+  .qln--att .irow__tag,
+  .qln--att .irow__done { grid-column: 2; justify-self: start; margin-top: var(--sp-2); }
+  .qln--att .markset { display: flex; width: 100%; padding: 0; }
+  .qln--att .markbtn { flex: 1 1 0; }
+}
+
+/* ชั้นช่วยของแถวเช็กชื่อ */
+.irows--wide { max-width: 1180px; }
+.qln__av { display: flex; }
+.qln__sp { display: none; }
+.qln--head .qln__sp { display: block; }
+.qln--att .qln__c { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+
+@media (max-width: 860px) {
+  /* ผู้สอนกับวันเวลาอ่านเป็นบรรทัดเดียว ไม่แยกสองฝั่ง แถวจะได้ไม่สูงเกิน */
+  .qln--att .qln__c:nth-child(n+4) {
+    flex-direction: row; flex-wrap: wrap; gap: 0 var(--sp-2); align-items: baseline;
+  }
+  .qln--att .qln__c:nth-child(n+4) b { display: inline; }
+  .qln--att .qln__c:nth-child(n+4) small { display: inline; }
+}

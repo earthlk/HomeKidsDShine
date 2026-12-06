@@ -165,13 +165,13 @@ const Attend = {
       const old   = list.filter(r => String(r.date) !== String(this.board.today));
       const group = (title, note, rows) => rows.length ? `
         <h3 class="isec">${UI.esc(title)}<small>${UI.esc(note)}</small></h3>
-        <div class="irows">${rows.map(r => this.row(r)).join('')}</div>` : '';
+        <div class="irows irows--wide">${this.head()}${rows.map(r => this.row(r)).join('')}</div>` : '';
 
       box.innerHTML =
         group('วันนี้', today.length + ' คาบ', today) +
         group('ค้างมาจากวันก่อน', old.length + ' คาบ', old);
     } else {
-      box.innerHTML = '<div class="irows">' +
+      box.innerHTML = '<div class="irows irows--wide">' + this.head() +
         list.map(r => this.row(r)).join('') + '</div>';
     }
 
@@ -203,27 +203,42 @@ const Attend = {
       'คาบที่ตัดสินไปแล้วจะเก็บไว้ที่นี่ ย้อนกลับได้ถ้าเลือกผิด');
   },
 
+  // หัวคอลัมน์เขียนครั้งเดียว แทนการเขียนคำกำกับซ้ำทุกแถว (ตาม mockup)
+  head() {
+    const admin = !this.board.isTrainer;
+    const cols = admin ? ['เด็ก', 'คอร์ส', 'ผู้สอน', 'วันเวลา'] : ['เด็ก', 'คอร์ส', 'วันเวลา'];
+    return `<div class="qln qln--head qln--att${admin ? '' : ' qln--att3'}">
+      <span class="qln__av"></span>
+      ${cols.map(c => `<span class="qln__c">${c}</span>`).join('')}
+      <span class="qln__sp"></span>
+    </div>`;
+  },
+
+  // คาบนี้ค้างมากี่วัน นับจากวันที่สอนถึงวันนี้
+  lateText(r) {
+    const t = String(this.board.today || '');
+    if (!t || String(r.date) >= t) return 'วันนี้';
+    const n = Math.round((Date.parse(t) - Date.parse(String(r.date).slice(0, 10))) / 86400000);
+    return n > 0 ? 'ค้าง ' + n + ' วัน' : 'วันนี้';
+  },
+
   row(r) {
     const admin = !this.board.isTrainer;
+    // อาการแพ้และโรคประจำตัวต้องอยู่ติดชื่อเด็ก ไม่ใช่ให้ไปเปิดหน้าเด็กเอง
+    // คนเช็กชื่อคือคนที่ยืนอยู่กับเด็ก และเป็นจังหวะเดียวที่ได้มองรายชื่อ
+    const warn = (r.alerts || []).length
+      ? `<small class="warn">${UI.esc(r.alerts.join(' · '))}</small>` : '';
+    const late = this.tab === 'unchecked' ? ' · ' + this.lateText(r) : '';
 
     return `
-      <div class="irow">
-        <div class="irow__open irow__open--flat">
-          <span class="irow__who">
-            ${UI.esc(r.childName)}
-            <small>${UI.esc(r.courseName)}${
-              admin && r.trainerName ? ' · ' + UI.esc(r.trainerName) : ''}${
-              r.makeupOfId ? ' · คาบชดเชย' : ''}</small>
-            ${/* อาการแพ้และโรคประจำตัวต้องอยู่ตรงนี้ ไม่ใช่ให้ไปเปิดหน้าเด็กเอง
-                 คนเช็กชื่อคือคนที่ยืนอยู่กับเด็ก และเป็นจังหวะเดียวที่ได้มองรายชื่อ */
-              (r.alerts || []).length
-                ? `<small class="warn">${UI.esc(r.alerts.join(' · '))}</small>` : ''}
-          </span>
-          <span class="irow__num">
-            <b class="irow__when">${UI.esc(UI.thaiDate(r.date, 'short'))}</b>
-            <small>${UI.esc(r.startTime)}–${UI.esc(r.endTime)}</small>
-          </span>
-        </div>
+      <div class="qln qln--att${admin ? '' : ' qln--att3'}">
+        <span class="qln__av">${UI.face(r.childName, 32)}</span>
+        <span class="qln__c"><b>${UI.esc(r.childName)}</b>${warn}</span>
+        <span class="qln__c">${UI.esc(r.courseName)}${
+          r.makeupOfId ? '<small>คาบชดเชย</small>' : ''}</span>
+        ${admin ? `<span class="qln__c">${UI.esc(r.trainerName || '')}</span>` : ''}
+        <span class="qln__c qln__time"><b>${UI.esc(UI.thaiDate(r.date, 'short'))}</b>
+          <small>${UI.esc(r.startTime)}–${UI.esc(r.endTime)}${late}</small></span>
         ${this.action(r, admin)}
       </div>`;
   },
