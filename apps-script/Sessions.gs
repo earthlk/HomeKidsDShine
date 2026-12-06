@@ -86,7 +86,14 @@ function getSchedule(sess, p) {
   out.sort((a, b) => String(a.date + a.startTime)
     .localeCompare(String(b.date + b.startTime)));
 
-  return { sessions: out, canEdit: sess.role === ROLE.ADMIN };
+  // รายชื่อผู้ฝึกสอนไว้ให้ผู้ดูแลกรองตาราง และใช้กำหนดสีประจำผู้สอน
+  // ลำดับตามตารางผู้ฝึกสอน ไม่ใช่ตามที่มีนัดในช่วงที่โหลด
+  // ไม่งั้นเปลี่ยนเดือนแล้วสีของครูแต่ละคนจะสลับกัน
+  const roster = sess.role === ROLE.ADMIN
+    ? trainers.map(t => ({ id: t.id, name: t.name || '' }))
+    : [];
+
+  return { sessions: out, canEdit: sess.role === ROLE.ADMIN, trainers: roster };
 }
 
 // เรื่องที่ต้องเตือนผู้ฝึกสอน ดึงมาแสดงบนนัดเลยไม่ต้องเปิดหาในหน้าเด็ก

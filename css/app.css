@@ -3966,3 +3966,32 @@ button.crow:hover { background: var(--cream); }
   /* zoom ถูกตั้งจาก JS ให้พอดีความกว้างคอลัมน์ ห้ามให้กฎเดิม (0.82) มาทับ */
   .rcset__r .stprev__p .doc { zoom: 1; }
 }
+
+
+/* ── สีประจำผู้สอนและตัวกรองในตารางนัด ─────────────────────────
+   ตาม mockup: สามสี sage / honey / clay วนตามลำดับผู้ฝึกสอน
+   ใช้กับนัดที่ยังไม่สอนเท่านั้น สอนแล้วหรือยกเลิกคงสีเทาตามเดิม
+   เพราะสีเทาคือสัญญาณว่าไม่ต้องทำอะไรกับคาบนี้แล้ว สีครูไม่ควรกลบมัน */
+.mev.tcol--1, .wev.tcol--1 { background: var(--sage-tint);  border-left-color: var(--sage); }
+.mev.tcol--2, .wev.tcol--2 { background: var(--honey-tint); border-left-color: var(--honey); }
+.mev.tcol--3, .wev.tcol--3 { background: var(--clay-tint);  border-left-color: var(--clay); }
+.mev--completed.tcol--1, .mev--completed.tcol--2, .mev--completed.tcol--3,
+.wev--completed.tcol--1, .wev--completed.tcol--2, .wev--completed.tcol--3 {
+  background: var(--line-soft); border-left-color: var(--mist);
+}
+.mev--cancelled.tcol--1, .mev--cancelled.tcol--2, .mev--cancelled.tcol--3,
+.wev--cancelled.tcol--1, .wev--cancelled.tcol--2, .wev--cancelled.tcol--3 {
+  background: var(--line-soft); border-left-color: var(--line);
+}
+
+.tlegend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin: 0 0 var(--sp-2); }
+.tlegend__i { display: inline-flex; align-items: center; gap: 6px; }
+.tdot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; border: 1px solid transparent; }
+.tdot.tcol--1 { background: var(--sage-tint);  border-color: var(--sage); }
+.tdot.tcol--2 { background: var(--honey-tint); border-color: var(--honey); }
+.tdot.tcol--3 { background: var(--clay-tint);  border-color: var(--clay); }
+
+@media (max-width: 760px) {
+  .calbar .whosel { flex: 1 1 100%; }
+  .calbar .whosel .field__input { flex: 1; min-width: 0; }
+}

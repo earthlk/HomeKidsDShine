@@ -10,6 +10,8 @@ const Cal = {
   meta:     null,          // ข้อมูลประกอบฟอร์ม โหลดเมื่อเปิดฟอร์มครั้งแรก
   anchor:   null,          // วันที่ใช้อ้างอิงว่ากำลังดูช่วงไหน
   view:     null,          // month | week | list | cards
+  trainers: [],            // รายชื่อผู้ฝึกสอน (เฉพาะผู้ดูแล) ใช้กรองและกำหนดสี
+  who:      '',            // รหัสผู้ฝึกสอนที่กรองอยู่ ว่าง = ทุกคน
 
   DAYS:   ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'],
   MONTHS: ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -31,6 +33,7 @@ const Cal = {
 
     this.sessions = res.data.sessions;
     this.canEdit  = res.data.canEdit;
+    this.trainers = res.data.trainers || [];
     this.paint(el);
   },
 
@@ -59,6 +62,16 @@ const Cal = {
           <button class="btn btn--ghost btn--sm" data-today>วันนี้</button>
         </div>
 
+        ${this.trainers.length > 1 ? `
+          <label class="whosel">
+            <span class="whosel__k">ผู้สอน</span>
+            <select class="field__input" id="calWho">
+              <option value="">ทุกคน</option>
+              ${this.trainers.map(t => `<option value="${UI.esc(t.id)}"${
+                String(this.who) === String(t.id) ? ' selected' : ''}>${UI.esc(t.name)}</option>`).join('')}
+            </select>
+          </label>` : ''}
+
         <div class="segbar">
           ${views.map(([v, label]) =>
             `<button class="segbar__btn${this.view === v ? ' is-on' : ''}" data-view="${v}">${label}</button>`
@@ -68,6 +81,7 @@ const Cal = {
         ${this.canEdit ? '<button class="btn btn--primary" data-new>ลงนัด</button>' : ''}
       </div>
 
+      ${this.legend()}
       <div id="calBody"></div>`;
 
     el.querySelectorAll('[data-move]').forEach(b => {
@@ -80,11 +94,33 @@ const Cal = {
     el.querySelectorAll('[data-view]').forEach(b => {
       b.onclick = () => { Cal.view = b.dataset.view; Cal.paint(el); };
     });
+    const who = el.querySelector('#calWho');
+    if (who) who.onchange = () => { Cal.who = who.value; Cal.paint(el); };
     const add = el.querySelector('[data-new]');
     if (add) add.onclick = () => Cal.openForm();
 
 
     this.paintBody();
+  },
+
+  // ── สีประจำผู้สอน ─────────────────────────────────────────
+  // มีสามสีตามชุดสีของแอป ครูคนที่สี่เป็นต้นไปใช้สีซ้ำวน ส่วนชื่อยังแยกได้จากตัวกรองและป้ายในนัด
+  // ผู้ฝึกสอนกับผู้ปกครองเห็นนัดของตัวเองอยู่แล้ว ไม่ต้องแยกสี
+  tIndex(trainerId) {
+    const i = this.trainers.findIndex(t => String(t.id) === String(trainerId));
+    return i < 0 ? -1 : i % 3;
+  },
+
+  tcls(s) {
+    const i = this.tIndex(s.trainerId);
+    return i < 0 ? '' : ' tcol--' + (i + 1);
+  },
+
+  legend() {
+    if (this.trainers.length < 2) return '';
+    return `<p class="fhint tlegend">${this.trainers.map((t, i) =>
+      `<span class="tlegend__i"><span class="tdot tcol--${(i % 3) + 1}"></span>${UI.esc(t.name)}</span>`
+    ).join('')}</p>`;
   },
 
   async move(dir) {
@@ -184,7 +220,7 @@ const Cal = {
 
       // แสดงได้สามรายการต่อวัน มากกว่านั้นบอกเป็นจำนวนเพื่อไม่ให้ช่องล้น
       const items = groups.slice(0, 3).map(g => `
-        <button class="mev mev--${UI.esc(g.lead.status)}" data-group="${UI.esc(g.key)}"
+        <button class="mev mev--${UI.esc(g.lead.status)}${this.tcls(g.lead)}" data-group="${UI.esc(g.key)}"
           data-date="${iso}" title="${UI.esc(this.groupTitle(g))}">
           <span class="mev__t">${UI.esc(g.lead.startTime)}</span>
           <span class="mev__n">${UI.esc(this.groupLabel(g))}</span>
@@ -277,7 +313,7 @@ const Cal = {
                        : (Store.get('role') === 'trainer' ? s.childName : s.trainerName);
 
     return `
-      <button class="wev wev--${UI.esc(s.status)}" data-group="${UI.esc(g.key)}"
+      <button class="wev wev--${UI.esc(s.status)}${this.tcls(s)}" data-group="${UI.esc(g.key)}"
         data-date="${UI.esc(iso)}" title="${UI.esc(this.groupTitle(g))}">
         <span class="wev__t">${UI.esc(s.startTime)}–${UI.esc(s.endTime)}</span>
         <span class="wev__n">${UI.esc(s.courseName)}${many ? ' ×' + g.items.length : ''}</span>
@@ -494,6 +530,7 @@ const Cal = {
   byDate() {
     const map = {};
     this.sessions.forEach(s => {
+      if (this.who && String(s.trainerId) !== String(this.who)) return;
       const k = String(s.date);
       if (!map[k]) map[k] = [];
       map[k].push(s);

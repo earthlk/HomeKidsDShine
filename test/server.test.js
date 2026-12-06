@@ -1271,6 +1271,27 @@ test('เงินที่รับแล้วแต่ยังไม่ไ�
   assert.ok(!after.some(x => x.batchId === b), 'ออกใบแล้วยังขึ้นเตือนอยู่');
 });
 
+// ── ตารางนัด: รายชื่อผู้สอนไว้กรองและกำหนดสี ──────────────────
+
+test('getSchedule ส่งรายชื่อผู้ฝึกสอนให้ผู้ดูแลเท่านั้น และเรียงตามตารางผู้ฝึกสอน', () => {
+  const g = boot();
+  const w = { from: '2000-01-01', to: '2099-12-31' };
+
+  const a = g.call('getSchedule', w, admin(g));
+  assert.ok(a.ok, a.message);
+  assert.ok(Array.isArray(a.data.trainers) && a.data.trainers.length >= 2,
+    'ผู้ดูแลต้องได้รายชื่อผู้ฝึกสอน');
+  assert.strictEqual(a.data.trainers.map(t => t.id).join(','), ['T1', 'T2', 'T3'].slice(0, a.data.trainers.length).join(','),
+    'ลำดับต้องคงที่ ไม่งั้นสีประจำผู้สอนสลับกันเวลาเปลี่ยนเดือน');
+
+  const t = g.call('getSchedule', w, trainer(g));
+  assert.ok(t.ok, t.message);
+  assert.strictEqual(t.data.trainers.length, 0, 'ผู้ฝึกสอนไม่ควรได้รายชื่อเพื่อนร่วมงาน');
+
+  const p = g.call('getSchedule', w, parent(g));
+  assert.strictEqual(p.data.trainers.length, 0, 'ผู้ปกครองไม่ควรได้รายชื่อผู้ฝึกสอน');
+});
+
 // ── สรุปผล ──────────────────────────────────────────────────
 
 if (fails.length) {
