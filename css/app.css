@@ -3995,3 +3995,29 @@ button.crow:hover { background: var(--cream); }
   .calbar .whosel { flex: 1 1 100%; }
   .calbar .whosel .field__input { flex: 1; min-width: 0; }
 }
+
+
+/* ── สีประจำผู้สอนเพิ่มเป็นสิบสี ─────────────────────────────
+   สามสีแรกเป็นสีของแอป สีที่ 4 ถึง 10 เลือกให้ต่างโทนกันชัดที่สุด
+   ไม่ได้คุมให้เข้าชุดกับแอป เพราะหน้านี้ต้องแยกว่าใครสอนด้วยการมองผ่านเร็ว ๆ */
+.mev.tcol--4, .wev.tcol--4 { background: #E1EEFA; border-left-color: #3B82C4; }
+.tdot.tcol--4 { background: #E1EEFA; border-color: #3B82C4; }
+.mev.tcol--5, .wev.tcol--5 { background: #EFE5F8; border-left-color: #8A5CC2; }
+.tdot.tcol--5 { background: #EFE5F8; border-color: #8A5CC2; }
+.mev.tcol--6, .wev.tcol--6 { background: #D9F2EE; border-left-color: #1F9E8F; }
+.tdot.tcol--6 { background: #D9F2EE; border-color: #1F9E8F; }
+.mev.tcol--7, .wev.tcol--7 { background: #FBE1EE; border-left-color: #D6448A; }
+.tdot.tcol--7 { background: #FBE1EE; border-color: #D6448A; }
+.mev.tcol--8, .wev.tcol--8 { background: #FBE0DE; border-left-color: #D0432F; }
+.tdot.tcol--8 { background: #FBE0DE; border-color: #D0432F; }
+.mev.tcol--9, .wev.tcol--9 { background: #EEF3C9; border-left-color: #8DA11E; }
+.tdot.tcol--9 { background: #EEF3C9; border-color: #8DA11E; }
+.mev.tcol--10, .wev.tcol--10 { background: #FDE6CF; border-left-color: #E8761A; }
+.tdot.tcol--10 { background: #FDE6CF; border-color: #E8761A; }
+
+.mev--completed.tcol--4, .wev--completed.tcol--4, .mev--completed.tcol--5, .wev--completed.tcol--5, .mev--completed.tcol--6, .wev--completed.tcol--6, .mev--completed.tcol--7, .wev--completed.tcol--7, .mev--completed.tcol--8, .wev--completed.tcol--8, .mev--completed.tcol--9, .wev--completed.tcol--9, .mev--completed.tcol--10, .wev--completed.tcol--10 {
+  background: var(--line-soft); border-left-color: var(--mist);
+}
+.mev--cancelled.tcol--4, .wev--cancelled.tcol--4, .mev--cancelled.tcol--5, .wev--cancelled.tcol--5, .mev--cancelled.tcol--6, .wev--cancelled.tcol--6, .mev--cancelled.tcol--7, .wev--cancelled.tcol--7, .mev--cancelled.tcol--8, .wev--cancelled.tcol--8, .mev--cancelled.tcol--9, .wev--cancelled.tcol--9, .mev--cancelled.tcol--10, .wev--cancelled.tcol--10 {
+  background: var(--line-soft); border-left-color: var(--line);
+}

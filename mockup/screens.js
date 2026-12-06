@@ -299,7 +299,7 @@ function calGrid(role) {
 
 ['admin', 'trainer', 'parent'].forEach(role => {
   add(role, 'cal', role === 'admin' ? 'ตารางนัด' : role === 'trainer' ? 'ตารางสอน' : 'ตารางเรียน',
-    role === 'admin' ? 'เพิ่มสีประจำผู้สอนและตัวกรอง ของเดิมอ่านไม่ออกว่าใครสอน'
+    role === 'admin' ? 'เพิ่มสีประจำผู้สอนสิบสีและตัวกรอง ของเดิมอ่านไม่ออกว่าใครสอน'
       : 'เห็นเฉพาะของตัวเอง ไม่มีตัวกรองผู้สอนเพราะไม่จำเป็น',
     () => `<div class="ftools">
       <div style="display:flex;gap:var(--sp-2);align-items:center">
@@ -317,7 +317,11 @@ function calGrid(role) {
     </div>
     ${role === 'admin' ? `<p class="fhint" style="margin:0 0 var(--sp-2)">
       <span class="dot ev--t1"></span> ครูแนน <span class="dot ev--t2"></span> ครูบอล
-      <span class="dot ev--t3"></span> ครูมิ้นท์</p>` : ''}
+      <span class="dot ev--t3"></span> ครูมิ้นท์
+      <span class="dot ev--t4"></span> ครูฟ้า <span class="dot ev--t5"></span> ครูม่วง
+      <span class="dot ev--t6"></span> ครูเต้ย <span class="dot ev--t7"></span> ครูพิม
+      <span class="dot ev--t8"></span> ครูแดง <span class="dot ev--t9"></span> ครูมะนาว
+      <span class="dot ev--t10"></span> ครูส้ม · ครูคนที่ 11 ขึ้นไปใช้สีวนซ้ำ</p>` : ''}
     ${calGrid(role)}`);
 });
 

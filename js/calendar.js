@@ -104,11 +104,11 @@ const Cal = {
   },
 
   // ── สีประจำผู้สอน ─────────────────────────────────────────
-  // มีสามสีตามชุดสีของแอป ครูคนที่สี่เป็นต้นไปใช้สีซ้ำวน ส่วนชื่อยังแยกได้จากตัวกรองและป้ายในนัด
+  // มีสิบสีต่างโทนกัน ครูคนที่สิบเอ็ดเป็นต้นไปใช้สีซ้ำวน ส่วนชื่อยังแยกได้จากตัวกรองและป้ายในนัด
   // ผู้ฝึกสอนกับผู้ปกครองเห็นนัดของตัวเองอยู่แล้ว ไม่ต้องแยกสี
   tIndex(trainerId) {
     const i = this.trainers.findIndex(t => String(t.id) === String(trainerId));
-    return i < 0 ? -1 : i % 3;
+    return i < 0 ? -1 : i % 10;
   },
 
   tcls(s) {
@@ -119,7 +119,7 @@ const Cal = {
   legend() {
     if (this.trainers.length < 2) return '';
     return `<p class="fhint tlegend">${this.trainers.map((t, i) =>
-      `<span class="tlegend__i"><span class="tdot tcol--${(i % 3) + 1}"></span>${UI.esc(t.name)}</span>`
+      `<span class="tlegend__i"><span class="tdot tcol--${(i % 10) + 1}"></span>${UI.esc(t.name)}</span>`
     ).join('')}</p>`;
   },
 
