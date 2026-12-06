@@ -345,8 +345,7 @@ function calGrid(role) {
         <button class="chipbtn">ตัดสินแล้ว <span class="chipbtn__n">0</span></button>` : ''}
       </div>
       ${role === 'admin' ? `<div class="ftools__right">
-        <input class="field__input ftools__q" type="search" placeholder="ค้นหาเด็ก คอร์ส ผู้สอน">
-        <button class="btn btn--ghost btn--sm">ล้างยอดตั้งต้น</button></div>` : ''}
+        <input class="field__input ftools__q" type="search" placeholder="ค้นหาเด็ก คอร์ส ผู้สอน"></div>` : ''}
     </div>
     <div class="irows irows--wide">
       ${qhead(role === 'admin' ? ['เด็ก', 'คอร์ส', 'ผู้สอน', 'วันเวลา']
