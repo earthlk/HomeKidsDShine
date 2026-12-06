@@ -95,13 +95,40 @@ function getAttendanceBoard(sess, p) {
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .slice(0, 100);
 
+  // สรุปของวันนี้สำหรับแผงด้านขวา นับจากทุกแถวของวันนี้ที่ไม่ได้ยกเลิก
+  // ไม่ใช่แค่แถวที่ยังไม่เช็ก ไม่งั้นเช็กไปครึ่งหนึ่งแล้วตัวเลขจะหดตาม
+  const todayAll = rows.filter(r => String(r.date) === today && r.state !== 'cancelled');
+  const byT = {};
+  todayAll.forEach(r => {
+    const k = String(r.trainerId);
+    if (!byT[k]) byT[k] = { name: r.trainerName, total: 0, checked: 0 };
+    byT[k].total++;
+    if (r.attendance) byT[k].checked++;
+  });
+  const todaySummary = {
+    total:     todayAll.length,
+    checked:   todayAll.filter(r => r.attendance).length,
+    byTrainer: Object.keys(byT).map(k => byT[k]).sort((a, b) => b.total - a.total),
+    // เด็กที่มีอาการแพ้หรือโรคประจำตัวและมีคาบวันนี้ ให้ผู้สอนเห็นก่อนเข้าห้อง
+    care: todayAll.filter(r => (r.alerts || []).length)
+      .sort((a, b) => String(a.startTime).localeCompare(String(b.startTime)))
+      .map(r => ({ childName: r.childName, alerts: r.alerts, courseName: r.courseName,
+                   startTime: r.startTime, trainerName: r.trainerName,
+                   attendance: r.attendance })),
+  };
+
   return {
     isTrainer: sess.role === ROLE.TRAINER,
     today:     today,
+    todaySummary: todaySummary,
     // คาบของวันนี้แยกกองไว้ แต่หน้าจอเอาไปแสดงรวมกับค้างเช็กในแท็บเดียว
     // ไม่ทำเป็นแท็บใหม่ เพราะคนที่เปิดหน้านี้มาต้องการเช็กชื่อ
     // ไม่ได้ต้องการเลือกก่อนว่าจะเช็กของวันไหน
     todayRows: pick('today'),
+    // ของวันนี้ที่เช็กไปแล้ว ไว้แสดงในคลาสเดิมต่อ จะได้เห็นผลและแก้เฉพาะคนที่กดผิด
+    // ถ้าหายไปทันทีที่กด ครูเช็กทั้งคลาสว่ามาแล้วแก้คนเดียวว่าขาดไม่ได้ เพราะแถวหายไปหมด
+    todayDone: todayAll.filter(r => r.attendance)
+      .sort((a, b) => String(a.startTime).localeCompare(String(b.startTime))),
     pending:   pick('pending'),
     unchecked: pick('unchecked'),
     decided:   decided,
@@ -151,6 +178,52 @@ function markAttendance(sess, p) {
   audit(sess.userId, 'ATTENDANCE', 'session', p.id);
 
   return { id: p.id, attendance: String(p.attendance || '') };
+}
+
+// ── เช็กชื่อทั้งคลาสพร้อมกัน ────────────────────────────────
+// ผู้สอนเช็กเป็นคลาส ไม่ใช่ทีละคน ส่งรายการนัดมาพร้อมค่าเดียวหรือค่ารายคนก็ได้
+//   ids         นัดที่ต้องการเช็ก ค่าเดียวกันทั้งหมด (attendance)
+//   marks       หรือส่ง [{id, attendance}] ถ้าแต่ละคนไม่เหมือนกัน
+// ตรวจทุกแถวก่อนเขียนแถวแรก ถ้ามีแถวไหนไม่ผ่านจะไม่เขียนเลยสักแถว
+// ไม่งั้นครูกดแล้วเห็นว่าสำเร็จ แต่จริง ๆ เช็กไปแค่ครึ่งคลาสโดยไม่รู้ตัว
+function markAttendanceBulk(sess, p) {
+  const marks = [].concat(p.marks || []).length
+    ? [].concat(p.marks).map(m => ({ id: String(m.id), attendance: String(m.attendance || '') }))
+    : [].concat(p.ids || []).map(id => ({ id: String(id), attendance: String(p.attendance || '') }));
+
+  if (!marks.length) throw new Error('ไม่ได้เลือกนัดที่จะเช็กชื่อ');
+  if (marks.length > 200) throw new Error('เช็กครั้งเดียวได้ไม่เกิน 200 รายการ');
+
+  const today = todayTH();
+  let me = null;
+  if (sess.role === ROLE.TRAINER) {
+    me = readAll(SHEET.TRAINERS).find(t => String(t.userId) === String(sess.userId));
+    if (!me) throw new Error('บัญชีนี้ยังไม่ได้ผูกกับข้อมูลผู้ฝึกสอน');
+  }
+
+  const ok = [ATTENDANCE.PRESENT, ATTENDANCE.LATE, ATTENDANCE.ABSENT];
+  const seen = {};
+  const rows = marks.map(m => {
+    if (seen[m.id]) throw new Error('มีนัดซ้ำในรายการ');
+    seen[m.id] = true;
+    if (ok.indexOf(m.attendance) < 0) throw new Error('สถานะการมาเรียนไม่ถูกต้อง');
+
+    const row = readOne(SHEET.SESSIONS, m.id);
+    if (!row) throw new Error('ไม่พบนัดหมาย');
+    if (row.status === SESSION_STATUS.CANCELLED) throw new Error('มีนัดที่ยกเลิกแล้วอยู่ในรายการ');
+    if (String(row.date) > today) {
+      throw new Error('นัดวันที่ ' + row.date + ' ยังไม่ถึงกำหนด เช็กชื่อล่วงหน้าไม่ได้');
+    }
+    if (me && String(row.trainerId) !== String(me.id)) {
+      throw new Error('เช็กชื่อได้เฉพาะคาบที่ตัวเองเป็นผู้สอน');
+    }
+    return { row: row, attendance: m.attendance };
+  });
+
+  rows.forEach(x => applyAttendance(x.row, x.attendance, '', sess.userId));
+  audit(sess.userId, 'ATTENDANCE_BULK', 'session', marks.map(m => m.id).join(','));
+
+  return { count: rows.length };
 }
 
 // เขียนค่าการมาเรียนลงแถว แยกออกมาเพราะฟอร์มบันทึกกิจกรรมก็เรียกใช้

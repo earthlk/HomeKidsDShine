@@ -172,6 +172,7 @@ const ROUTES = {
   getAttendanceBoard: { roles: [ROLE.ADMIN, ROLE.TRAINER], fn: (s, p) => getAttendanceBoard(s, p) },
   getAlerts:          { roles: [ROLE.ADMIN, ROLE.TRAINER], fn: (s)    => getAlerts(s) },
   markAttendance:     { roles: [ROLE.ADMIN, ROLE.TRAINER], fn: (s, p) => markAttendance(s, p) },
+  markAttendanceBulk: { roles: [ROLE.ADMIN, ROLE.TRAINER], fn: (s, p) => markAttendanceBulk(s, p) },
   decideMakeup:       { roles: [ROLE.ADMIN], fn: (s, p) => decideMakeup(s, p) },
   undoMakeup:         { roles: [ROLE.ADMIN], fn: (s, p) => undoMakeup(s, p) },
 

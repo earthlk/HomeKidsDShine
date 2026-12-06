@@ -326,50 +326,96 @@ function calGrid(role) {
 });
 
 // ─────────────────────────────── เช็กชื่อ
+// เช็กเป็นคลาส เพราะเด็กในห้องเดียวกันเรียนเวลาเดียวกัน ผู้สอนไม่ต้องกดทีละแถวทีละคน
+// หัวคลาสมีปุ่ม "ทุกคนมา" แล้วแก้เฉพาะคนที่ต่าง หรือติ๊กหลายคนแล้วกดทีเดียวที่แถบล่าง
+// แผงขวาบอกความคืบหน้าของวันนี้และเด็กที่ต้องระวัง ใช้พื้นที่ที่เดิมว่างบนจอใหญ่
 ['admin', 'trainer'].forEach(role => {
   add(role, 'att', 'เช็กชื่อ',
-    role === 'admin' ? 'สามแท็บ ผู้ดูแลระบบตัดสินคาบที่ขาดได้'
-      : 'ผู้สอนเห็นแท็บเดียว ตัดแท็บที่กดไม่ได้ออก',
-    () => `<div class="lstrip">
-      <div class="lstrip__i lstrip__i--alert"><span class="lstrip__k">ค้างเช็กชื่อ</span>
-        <span class="lstrip__v">${role === 'admin' ? 4 : 2}</span>
-        <span class="lstrip__n">คาบที่ผ่านวันไปแล้ว</span></div>
-      ${role === 'admin' ? `<div class="lstrip__i"><span class="lstrip__k">รอตัดสิน</span>
-        <span class="lstrip__v lstrip__v--warn">2</span>
-        <span class="lstrip__n">ขาดแล้วยังไม่ตัดสิน</span></div>` : ''}
-    </div>
-    <div class="ftools">
-      <div class="chipbar chipbar--tabs">
-        <button class="chipbtn is-on">ค้างเช็ก <span class="chipbtn__n">${role === 'admin' ? 4 : 2}</span></button>
-        ${role === 'admin' ? `<button class="chipbtn">รอตัดสิน <span class="chipbtn__n">2</span></button>
-        <button class="chipbtn">ตัดสินแล้ว <span class="chipbtn__n">0</span></button>` : ''}
+    role === 'admin' ? 'เช็กเป็นคลาส ทุกคนมาในปุ่มเดียว ติ๊กหลายคนกดทีเดียวได้ แผงขวาสรุปวันนี้'
+      : 'ผู้สอนเห็นเฉพาะคลาสของตัวเอง และมีแท็บเดียวที่ต้องใช้',
+    (dv) => {
+      const adm = role === 'admin';
+      // คลาส: [เวลา, คอร์ส, ผู้สอน, วันที่, ป้ายค้าง, [[ชื่อ, ข้อควรระวัง, มาร์ก, ติ๊ก]]]
+      const CLASSES = [
+        ['09:00–10:00', 'ว่ายน้ำเบื้องต้น', 'ครูแนน', '26 พ.ย. 69', '', [
+          ['น้องมะลิ', 'แพ้นมวัว', 'present', 0],
+          ['น้องปอ', 'แพ้เพนนิซิลลิน', '', 0],
+          ['น้องฟาง', '', 'late', 0]]],
+        ['13:00–13:45', 'ยิมนาสติกพื้นฐาน', 'ครูแนน', '16 พ.ย. 69', 'ค้าง 10 วัน', [
+          ['น้องฟาง', '', '', 0]]],
+        ['15:30–16:30', 'ศิลปะบำบัด', 'ครูบอล', '22 พ.ย. 69', 'ค้าง 4 วัน', [
+          ['น้องพายุ', 'หอบหืด · พักทุก 15 นาที', '', 1],
+          ['น้องกันต์', '', '', 1]]],
+      ].filter(c => adm || c[2] === 'ครูแนน');
+
+      const mk = (v) => ['present', 'late', 'absent'].map(k =>
+        `<button class="markbtn markbtn--${k}${v === k ? ' is-on' : ''}">${
+          {present: 'มา', late: 'สาย', absent: 'ขาด'}[k]}</button>`).join('');
+
+      const cls = CLASSES.map(c => {
+        const done = c[5].filter(r => r[2]).length;
+        return `<section class="cls">
+          <header class="cls__h">
+            <input type="checkbox" aria-label="เลือกทั้งคลาส">
+            <div class="cls__t"><b>${c[0]} · ${esc(c[1])}</b>
+              <small>${adm ? c[2] + ' · ' : ''}${c[3]}${c[4] ? ' · <span class="is-late">' + c[4] + '</span>' : ' · วันนี้'} · ${c[5].length} คน</small></div>
+            <span class="cls__prog">เช็กแล้ว ${done}/${c[5].length}</span>
+            <button class="btn btn--ghost btn--sm cls__all"${done === c[5].length ? ' disabled' : ''}>ทุกคนมา</button>
+          </header>
+          ${c[5].map(r => `<div class="crow${r[3] ? ' is-sel' : ''}">
+            <input type="checkbox"${r[3] ? ' checked' : ''} aria-label="เลือก ${esc(r[0])}">
+            ${face(r[0], 32)}
+            <span class="crow__who"><b>${esc(r[0])}</b>${r[1] ? '<small class="warn">' + esc(r[1]) + '</small>' : ''}</span>
+            <span class="markset">${mk(r[2])}</span>
+          </div>`).join('')}
+        </section>`;
+      }).join('');
+
+      return `<div class="lstrip">
+        <div class="lstrip__i"><span class="lstrip__k">วันนี้</span>
+          <span class="lstrip__v">2</span><span class="lstrip__n">คาบที่ยังไม่ได้เช็ก</span></div>
+        <div class="lstrip__i lstrip__i--alert"><span class="lstrip__k">ค้างมาจากวันก่อน</span>
+          <span class="lstrip__v">${adm ? 4 : 3}</span><span class="lstrip__n">ผ่านวันไปแล้วยังไม่เช็ก</span></div>
+        ${adm ? `<div class="lstrip__i"><span class="lstrip__k">รอตัดสิน</span>
+          <span class="lstrip__v lstrip__v--warn">2</span>
+          <span class="lstrip__n">ขาดแล้วยังไม่ตัดสิน</span></div>` : ''}
       </div>
-      ${role === 'admin' ? `<div class="ftools__right">
-        <input class="field__input ftools__q" type="search" placeholder="ค้นหาเด็ก คอร์ส ผู้สอน"></div>` : ''}
-    </div>
-    <div class="irows irows--wide">
-      ${qhead(role === 'admin' ? ['เด็ก', 'คอร์ส', 'ผู้สอน', 'วันเวลา']
-                               : ['เด็ก', 'คอร์ส', 'วันเวลา'], 'qln--att')}
-      ${(role === 'admin'
-        ? [['น้องพายุ', 'ศิลปะบำบัด', 'ครูบอล', '22 พ.ย. 69', '15:30–16:30', 'ค้าง 5 วัน',
-            'หอบหืด · พักทุก 15 นาที'],
-           ['น้องฟาง', 'ยิมนาสติกพื้นฐาน', 'ครูแนน', '16 พ.ย. 69', '13:00–13:45', 'ค้าง 10 วัน', ''],
-           ['น้องมะลิ', 'ว่ายน้ำเบื้องต้น', 'ครูแนน', '12 พ.ย. 69', '09:00–10:00', 'ค้าง 14 วัน',
-            'แพ้นมวัว'],
-           ['น้องพิม', 'ว่ายน้ำเบื้องต้น', 'ครูมิ้นท์', '8 ส.ค. 69', '16:00–17:00', 'ค้าง 110 วัน', '']]
-        : [['น้องพายุ', 'ศิลปะบำบัด', '', '22 พ.ย. 69', '15:30–16:30', 'ค้าง 5 วัน',
-            'หอบหืด · พักทุก 15 นาที'],
-           ['น้องฟาง', 'ยิมนาสติกพื้นฐาน', '', '16 พ.ย. 69', '13:00–13:45', 'ค้าง 10 วัน', '']])
-        .map(r => qline(r[0],
-          role === 'admin'
-            ? [[0, esc(r[0]), r[6] ? '<span class="warn">' + esc(r[6]) + '</span>' : ''],
-               [0, esc(r[1]), ''], [0, esc(r[2]), ''], [0, r[3], r[4] + ' · ' + r[5]]]
-            : [[0, esc(r[0]), r[6] ? '<span class="warn">' + esc(r[6]) + '</span>' : ''],
-               [0, esc(r[1]), ''], [0, r[3], r[4] + ' · ' + r[5]]],
-          `<span class="markset"><button class="markbtn markbtn--present">มา</button>
-           <button class="markbtn markbtn--late">สาย</button>
-           <button class="markbtn markbtn--absent">ขาด</button></span>`, 'qln--att')).join('')}
-    </div>`);
+      <div class="ftools">
+        <div class="chipbar chipbar--tabs">
+          <button class="chipbtn is-on">ค้างเช็ก <span class="chipbtn__n">${adm ? 6 : 5}</span></button>
+          ${adm ? `<button class="chipbtn">รอตัดสิน <span class="chipbtn__n">2</span></button>
+          <button class="chipbtn">ตัดสินแล้ว <span class="chipbtn__n">0</span></button>` : `<button class="chipbtn">ประวัติ <span class="chipbtn__n">2</span></button>`}
+        </div>
+        ${adm ? `<div class="ftools__right">
+          <input class="field__input ftools__q" type="search" placeholder="ค้นหาเด็ก คอร์ส ผู้สอน"></div>` : ''}
+      </div>
+      <div class="attgrid">
+        <div class="attmain">
+          ${cls}
+          <div class="bulkbar"><span class="bulkbar__n">เลือกแล้ว 2 คน</span>
+            <span class="markset"><button class="markbtn markbtn--present">มาทั้งหมด</button>
+              <button class="markbtn markbtn--late">สายทั้งหมด</button>
+              <button class="markbtn markbtn--absent">ขาดทั้งหมด</button></span>
+            <button class="bulkbar__x">ยกเลิกที่เลือก</button></div>
+        </div>
+        <aside class="attside">
+          <div class="panel">
+            <div class="panel__h">เช็กชื่อวันนี้ <span>26 พ.ย. 69</span></div>
+            <div class="attside__big">${adm ? '2/3' : '2/3'}<small>คาบที่เช็กแล้ว</small></div>
+            <span class="bar"><span class="bar__done" style="width:66%"></span></span>
+            ${adm ? `<div class="attside__t"><span>ครูแนน</span><b>2/3</b></div>` : ''}
+          </div>
+          <div class="panel">
+            <div class="panel__h">ต้องระวังวันนี้ <span>2 คน</span></div>
+            ${[['น้องมะลิ', 'แพ้นมวัว', '09:00 · ว่ายน้ำเบื้องต้น'],
+               ['น้องปอ', 'แพ้เพนนิซิลลิน', '09:00 · ว่ายน้ำเบื้องต้น']].map(k => `
+              <div class="attside__care">${face(k[0], 28)}
+                <span class="qrow__b"><b>${k[0]}</b><small class="warn">${k[1]}</small><small>${k[2]}</small></span>
+              </div>`).join('')}
+          </div>
+        </aside>
+      </div>`;
+    });
 });
 
 // ─────────────────────────────── บันทึกกิจกรรม

@@ -4136,3 +4136,100 @@ button.qrow:hover { background: var(--cream); }
   .qln--att .qln__c:nth-child(n+4) b { display: inline; }
   .qln--att .qln__c:nth-child(n+4) small { display: inline; }
 }
+
+/* ── หน้าเช็กชื่อ: เป็นคลาส เลือกหลายคน แผงข้างขวา ─────────────
+   ผู้สอนเช็กเป็นคลาสเดียวกันทั้งห้องในเวลาเดียวกัน ไม่ใช่ทีละคนทีละแถว
+   หัวคลาสบอกเวลา คอร์ส ผู้สอน และมีปุ่ม "ทุกคนมา" ที่เหลือแก้เฉพาะคนที่ต่าง */
+.attgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+@media (min-width: 1180px) {
+  .attgrid { grid-template-columns: minmax(0, 1fr) 340px; }
+  .attside { position: sticky; top: var(--sp-4); }
+}
+
+.cls {
+  background: var(--paper, var(--card));
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  margin-bottom: var(--sp-4);
+  overflow: hidden;
+}
+.cls__h {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--cream);
+  border-bottom: 1px solid var(--line);
+}
+.cls__t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cls__t b { font-family: var(--font-head); font-weight: 500; font-size: var(--t-base); }
+.cls__t small { font-size: var(--t-xs); color: var(--ink-soft); }
+.cls__t small .is-late { color: var(--coral); }
+.cls__prog { font-size: var(--t-xs); color: var(--mist); white-space: nowrap; }
+.cls__all { white-space: nowrap; }
+.cls__all[disabled] { opacity: 0.45; cursor: default; }
+
+.crow {
+  display: grid;
+  grid-template-columns: 24px 32px minmax(0, 1fr) auto;
+  gap: var(--sp-3);
+  align-items: center;
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line-soft);
+}
+.crow:last-child { border-bottom: none; }
+.crow.is-sel { background: var(--clay-tint); }
+.crow__who { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.crow__who b { font-weight: 500; }
+.crow__who small { font-size: var(--t-xs); color: var(--ink-soft); }
+.crow input[type="checkbox"], .cls__h input[type="checkbox"] {
+  width: 18px; height: 18px; accent-color: var(--clay); cursor: pointer; margin: 0;
+}
+.crow .markset { justify-content: flex-end; }
+
+.bulkbar {
+  position: sticky;
+  bottom: var(--sp-4);
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--ink);
+  color: #fff;
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop);
+}
+.bulkbar[hidden] { display: none; }
+.bulkbar__n { flex: 1 1 auto; font-size: var(--t-sm); }
+.bulkbar .markbtn { background: rgba(255,255,255,0.12); border-color: transparent; color: #fff; }
+.bulkbar .markbtn:hover { background: #fff; color: var(--ink); }
+.bulkbar__x {
+  border: none; background: none; color: rgba(255,255,255,0.75);
+  font: inherit; font-size: var(--t-xs); cursor: pointer; text-decoration: underline;
+}
+
+.attside { display: flex; flex-direction: column; gap: var(--sp-4); }
+.attside .panel { margin: 0; }
+.attside__big { padding: var(--sp-3) var(--sp-4) 0; font-family: var(--font-head); font-size: var(--t-lg); }
+.attside__big small { font-family: var(--font-body); font-size: var(--t-xs); color: var(--mist); margin-left: 6px; }
+.attside .bar { margin: var(--sp-2) var(--sp-4) var(--sp-3); }
+.attside__t { display: flex; justify-content: space-between; padding: 4px var(--sp-4);
+  font-size: var(--t-sm); color: var(--ink-soft); }
+.attside__t b { color: var(--ink); font-weight: 500; }
+.attside__care { display: flex; align-items: flex-start; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line-soft); }
+.attside__care:first-of-type { border-top: none; }
+.attside__care .qrow__b { display: flex; flex-direction: column; gap: 1px; font-size: var(--t-sm); min-width: 0; }
+.attside__care small { font-size: var(--t-xs); color: var(--ink-soft); }
+
+@media (max-width: 860px) {
+  .crow { grid-template-columns: 24px 32px minmax(0, 1fr); row-gap: var(--sp-2); }
+  .crow .markset { grid-column: 1 / -1; display: flex; padding: 0; }
+  .crow .markbtn { flex: 1 1 0; }
+  .cls__h { flex-wrap: wrap; }
+  .bulkbar { bottom: calc(var(--tabbar-h) + var(--sp-3)); }
+}
+.attmain { min-width: 0; }

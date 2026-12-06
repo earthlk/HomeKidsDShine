@@ -514,6 +514,72 @@ test('ผู้ฝึกสอนเช็กชื่อคาบของค�
   assert.strictEqual(r.ok, false, 'ครูเช็กชื่อคาบของครูคนอื่นได้');
 });
 
+test('เช็กชื่อทั้งคลาสพร้อมกัน ทุกคนถูกบันทึก และสรุปวันนี้นับเช็กแล้วเพิ่ม', () => {
+  const g = boot();
+  const t = admin(g);
+  const b0 = g.call('getAttendanceBoard', {}, t).data;
+  const ids = b0.todayRows.map(r => r.id);
+  assert.ok(ids.length >= 2, 'ข้อมูลทดสอบต้องมีคาบวันนี้อย่างน้อยสองแถว');
+
+  const r = g.call('markAttendanceBulk', { ids: ids, attendance: 'present' }, t);
+  assert.ok(r.ok, r.message);
+  assert.strictEqual(r.data.count, ids.length);
+
+  const b1 = g.call('getAttendanceBoard', {}, t).data;
+  assert.strictEqual(b1.todayRows.length, 0, 'เช็กแล้วยังค้างอยู่ในรายการของวันนี้');
+  assert.strictEqual(b1.todaySummary.checked, b0.todaySummary.checked + ids.length);
+  assert.strictEqual(b1.todaySummary.total, b0.todaySummary.total);
+});
+
+test('เช็กชื่อพร้อมกันรายคนต่างค่ากันได้ (marks)', () => {
+  const g = boot();
+  const t = admin(g);
+  const rows = g.call('getAttendanceBoard', {}, t).data.todayRows;
+  const r = g.call('markAttendanceBulk', { marks: [
+    { id: rows[0].id, attendance: 'present' },
+    { id: rows[1].id, attendance: 'absent' },
+  ] }, t);
+  assert.ok(r.ok, r.message);
+  const all = g.api.readAll('Sessions');
+  assert.strictEqual(all.find(x => String(x.id) === String(rows[0].id)).attendance, 'present');
+  assert.strictEqual(all.find(x => String(x.id) === String(rows[1].id)).attendance, 'absent');
+});
+
+test('เช็กชื่อพร้อมกัน ถ้ามีแถวเดียวไม่ผ่านจะไม่เขียนเลยสักแถว', () => {
+  const g = boot();
+  const t = trainer(g);                              // ครูแนน = T1
+  const mine = g.call('getAttendanceBoard', {}, t).data.todayRows;
+  const other = g.api.readAll('Sessions').find(s =>
+    String(s.trainerId) === 'T2' && String(s.date) <= g.api.todayTH());
+  assert.ok(mine.length && other);
+
+  const r = g.call('markAttendanceBulk',
+    { ids: [mine[0].id, other.id], attendance: 'present' }, t);
+  assert.strictEqual(r.ok, false, 'ครูเช็กคาบของคนอื่นผ่านทางเช็กพร้อมกันได้');
+  const s = g.api.readAll('Sessions').find(x => String(x.id) === String(mine[0].id));
+  assert.ok(!s.attendance, 'แถวที่ผ่านถูกเขียนไปทั้งที่ทั้งชุดไม่ผ่าน');
+});
+
+test('เช็กชื่อพร้อมกัน: ค่าไม่ถูกต้อง รายการว่าง และนัดล่วงหน้าถูกปฏิเสธ', () => {
+  const g = boot();
+  const t = admin(g);
+  const row = g.call('getAttendanceBoard', {}, t).data.todayRows[0];
+  assert.strictEqual(g.call('markAttendanceBulk', { ids: [row.id], attendance: 'xx' }, t).ok, false);
+  assert.strictEqual(g.call('markAttendanceBulk', { ids: [], attendance: 'present' }, t).ok, false);
+  const future = g.api.readAll('Sessions').find(s => String(s.date) > g.api.todayTH());
+  if (future) {
+    assert.strictEqual(
+      g.call('markAttendanceBulk', { ids: [future.id], attendance: 'present' }, t).ok, false);
+  }
+});
+
+test('ผู้ปกครองเช็กชื่อพร้อมกันไม่ได้', () => {
+  const g = boot();
+  const row = g.call('getAttendanceBoard', {}, admin(g)).data.todayRows[0];
+  assert.strictEqual(
+    g.call('markAttendanceBulk', { ids: [row.id], attendance: 'present' }, parent(g)).ok, false);
+});
+
 // ── การเงิน ─────────────────────────────────────────────────
 
 test('รับเงินแล้วยอดค้างลดลงเท่ากับที่รับมา', () => {

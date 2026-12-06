@@ -24,6 +24,7 @@ const Attend = {
 
   board: null,
   tab:   'unchecked',   // unchecked = ค้างเช็ก | pending = รอตัดสิน
+  sel:   {},            // นัดที่ติ๊กเลือกไว้ {id: true}
   query: '',            // decided = ตัดสินแล้ว | history = รวมสองอันหลัง (ผู้ฝึกสอน)
 
   MARK: {
@@ -95,7 +96,13 @@ const Attend = {
           </div>`}
       </div>
 
-      <div id="atList"></div>`;
+      <div class="attgrid">
+        <div class="attmain">
+          <div id="atList"></div>
+          <div class="bulkbar" id="atBulk" hidden></div>
+        </div>
+        <aside class="attside" id="atSide"></aside>
+      </div>`;
 
     if (!b.isTrainer) {
       box.querySelector('#at_q').addEventListener('input', e => {
@@ -144,7 +151,7 @@ const Attend = {
   },
 
   find(id) {
-    const all = (this.board.todayRows || [])
+    const all = (this.board.todayRows || []).concat(this.board.todayDone || [])
       .concat(this.board.unchecked || [], this.board.pending || [],
               this.board.decided || []);
     return all.find(r => String(r.id) === String(id));
@@ -156,20 +163,16 @@ const Attend = {
     if (!box) return;
 
     const list = this.rows();
-    if (!list.length) { box.innerHTML = this.emptyFor(this.tab); return; }
+    const keepToday = this.tab === 'unchecked' && (this.board.todayDone || []).length;
+    if (!list.length && !keepToday) {
+      box.innerHTML = this.emptyFor(this.tab);
+      this.paintSide();
+      this.syncSel();
+      return;
+    }
 
     if (this.tab === 'unchecked') {
-      // ของวันนี้ขึ้นก่อนเสมอ เพราะเป็นใบรายชื่อที่กำลังจะใช้
-      // ของที่ค้างมาจากวันก่อนอยู่ล่าง เป็นของที่ต้องตามเก็บ
-      const today = list.filter(r => String(r.date) === String(this.board.today));
-      const old   = list.filter(r => String(r.date) !== String(this.board.today));
-      const group = (title, note, rows) => rows.length ? `
-        <h3 class="isec">${UI.esc(title)}<small>${UI.esc(note)}</small></h3>
-        <div class="irows irows--wide">${this.head()}${rows.map(r => this.row(r)).join('')}</div>` : '';
-
-      box.innerHTML =
-        group('วันนี้', today.length + ' คาบ', today) +
-        group('ค้างมาจากวันก่อน', old.length + ' คาบ', old);
+      box.innerHTML = this.classes(list).map(c => this.classBlock(c)).join('');
     } else {
       box.innerHTML = '<div class="irows irows--wide">' + this.head() +
         list.map(r => this.row(r)).join('') + '</div>';
@@ -178,12 +181,171 @@ const Attend = {
     box.querySelectorAll('[data-mark]').forEach(btn => {
       btn.onclick = () => Attend.mark(btn.dataset.id, btn.dataset.mark, btn);
     });
+    box.querySelectorAll('[data-all]').forEach(btn => {
+      btn.onclick = () => Attend.markMany(
+        JSON.parse(btn.dataset.all), 'present', btn);
+    });
+    box.querySelectorAll('[data-pick]').forEach(cb => {
+      cb.onchange = () => { Attend.toggle(cb.dataset.pick, cb.checked); };
+    });
+    box.querySelectorAll('[data-pickall]').forEach(cb => {
+      cb.onchange = () => {
+        JSON.parse(cb.dataset.pickall).forEach(id => Attend.toggle(id, cb.checked, true));
+        Attend.syncSel();
+      };
+    });
+    this.paintSide();
+    this.syncSel();
     box.querySelectorAll('[data-decide]').forEach(btn => {
       btn.onclick = () => Attend.openDecide(btn.dataset.decide);
     });
     box.querySelectorAll('[data-undo]').forEach(btn => {
       btn.onclick = () => Attend.undo(btn.dataset.undo);
     });
+  },
+
+  // ── จัดเป็นคลาส ───────────────────────────────────────────
+  // คลาสคือกลุ่มนัดที่วัน เวลา ผู้สอน และคอร์สเดียวกัน เด็กหลายคนอยู่ห้องเดียวกัน
+  // ของวันนี้ขึ้นก่อนเรียงตามเวลา ของที่ค้างมาตามหลังเรียงเก่าสุดก่อน
+  // ของวันนี้รวมคนที่เช็กไปแล้วด้วย เพื่อให้เห็นทั้งห้องและแก้เฉพาะคนที่ต่าง
+  classes(list) {
+    const b = this.board;
+    const q = this.query.trim().toLowerCase();
+    const hit = (r) => !q || [r.childName, r.childFull, r.courseName, r.trainerName]
+      .some(v => String(v || '').toLowerCase().indexOf(q) >= 0);
+
+    const rows = list.concat((b.todayDone || []).filter(r =>
+      !list.some(x => String(x.id) === String(r.id)) && hit(r)));
+
+    const map = {}, order = [];
+    rows.forEach(r => {
+      const key = [r.date, r.startTime, r.endTime, r.trainerId, r.courseName].join('|');
+      if (!map[key]) {
+        map[key] = { key: key, date: r.date, startTime: r.startTime, endTime: r.endTime,
+                     courseName: r.courseName, trainerName: r.trainerName, rows: [] };
+        order.push(map[key]);
+      }
+      map[key].rows.push(r);
+    });
+
+    const today = String(b.today);
+    return order.sort((x, y) => {
+      const xt = String(x.date) === today, yt = String(y.date) === today;
+      if (xt !== yt) return xt ? -1 : 1;
+      return xt
+        ? String(x.startTime).localeCompare(String(y.startTime))
+        : (String(x.date) + x.startTime).localeCompare(String(y.date) + y.startTime);
+    });
+  },
+
+  classBlock(c) {
+    const admin = !this.board.isTrainer;
+    const todayCls = String(c.date) === String(this.board.today);
+    const open = c.rows.filter(r => !r.attendance);
+    const done = c.rows.length - open.length;
+    const ids = c.rows.map(r => String(r.id));
+    const late = todayCls ? '' : this.lateText(c.rows[0]);
+
+    return `
+      <section class="cls">
+        <header class="cls__h">
+          <input type="checkbox" data-pickall='${UI.esc(JSON.stringify(ids))}'
+            aria-label="เลือกทั้งคลาส">
+          <div class="cls__t">
+            <b>${UI.esc(c.startTime)}–${UI.esc(c.endTime)} · ${UI.esc(c.courseName)}</b>
+            <small>${admin && c.trainerName ? UI.esc(c.trainerName) + ' · ' : ''}${
+              UI.esc(UI.thaiDate(c.date, 'short'))}${
+              todayCls ? ' · วันนี้' : ' · <span class="is-late">' + UI.esc(late) + '</span>'} · ${
+              c.rows.length} คน</small>
+          </div>
+          <span class="cls__prog">เช็กแล้ว ${done}/${c.rows.length}</span>
+          <button class="btn btn--ghost btn--sm cls__all"
+            data-all='${UI.esc(JSON.stringify(open.map(r => String(r.id))))}'
+            ${open.length ? '' : 'disabled'}>ทุกคนมา</button>
+        </header>
+        ${c.rows.map(r => this.crow(r)).join('')}
+      </section>`;
+  },
+
+  crow(r) {
+    const warn = (r.alerts || []).length
+      ? `<small class="warn">${UI.esc(r.alerts.join(' · '))}</small>` : '';
+    return `
+      <div class="crow${this.sel[r.id] ? ' is-sel' : ''}" data-row="${UI.esc(r.id)}">
+        <input type="checkbox" data-pick="${UI.esc(r.id)}"${this.sel[r.id] ? ' checked' : ''}
+          aria-label="เลือก ${UI.esc(r.childName)}">
+        ${UI.face(r.childName, 32)}
+        <span class="crow__who"><b>${UI.esc(r.childName)}</b>${warn}${
+          r.makeupOfId ? '<small>คาบชดเชย</small>' : ''}</span>
+        <span class="markset">
+          ${Object.keys(this.MARK).map(k => `
+            <button class="markbtn markbtn--${k}${r.attendance === k ? ' is-on' : ''}"
+              data-mark="${k}" data-id="${UI.esc(r.id)}">${this.MARK[k]}</button>`).join('')}
+        </span>
+      </div>`;
+  },
+
+  // ── เลือกหลายคน ───────────────────────────────────────────
+  toggle(id, on, quiet) {
+    if (on) this.sel[id] = true; else delete this.sel[id];
+    if (!quiet) this.syncSel();
+  },
+
+  syncSel() {
+    const ids = Object.keys(this.sel);
+    document.querySelectorAll('[data-pick]').forEach(cb => {
+      cb.checked = !!this.sel[cb.dataset.pick];
+      const row = cb.closest('.crow');
+      if (row) row.classList.toggle('is-sel', cb.checked);
+    });
+    const bar = document.getElementById('atBulk');
+    if (!bar) return;
+    bar.hidden = !ids.length;
+    if (!ids.length) { bar.innerHTML = ''; return; }
+    bar.innerHTML = `
+      <span class="bulkbar__n">เลือกแล้ว ${ids.length} คน</span>
+      <span class="markset">
+        ${Object.keys(this.MARK).map(k => `
+          <button class="markbtn markbtn--${k}" data-bulk="${k}">${this.MARK[k]}ทั้งหมด</button>`).join('')}
+      </span>
+      <button class="bulkbar__x" data-bulkclear>ยกเลิกที่เลือก</button>`;
+    bar.querySelectorAll('[data-bulk]').forEach(btn => {
+      btn.onclick = () => Attend.markMany(Object.keys(Attend.sel), btn.dataset.bulk, btn);
+    });
+    bar.querySelector('[data-bulkclear]').onclick = () => { Attend.sel = {}; Attend.syncSel(); };
+  },
+
+  // ── แผงด้านขวา ────────────────────────────────────────────
+  paintSide() {
+    const el = document.getElementById('atSide');
+    if (!el) return;
+    const s = this.board.todaySummary || { total: 0, checked: 0, byTrainer: [], care: [] };
+    const pct = s.total ? (s.checked / s.total) * 100 : 0;
+
+    el.innerHTML = `
+      <div class="panel">
+        <div class="panel__h">เช็กชื่อวันนี้ <span>${UI.esc(UI.thaiDate(this.board.today, 'short'))}</span></div>
+        ${s.total ? `
+          <div class="attside__big">${s.checked}/${s.total}<small>คาบที่เช็กแล้ว</small></div>
+          <span class="bar" role="img" aria-label="เช็กแล้ว ${s.checked} จาก ${s.total}">
+            <span class="bar__done" style="width:${pct}%"></span>
+          </span>
+          ${!this.board.isTrainer && s.byTrainer.length > 1 ? s.byTrainer.map(t => `
+            <div class="attside__t"><span>${UI.esc(t.name)}</span>
+              <b>${t.checked}/${t.total}</b></div>`).join('') : ''}`
+          : '<p class="qrow__empty">วันนี้ไม่มีคาบสอน</p>'}
+      </div>
+      <div class="panel">
+        <div class="panel__h">ต้องระวังวันนี้ <span>${s.care.length} คน</span></div>
+        ${s.care.length ? s.care.map(k => `
+          <div class="attside__care">
+            ${UI.face(k.childName, 28)}
+            <span class="qrow__b"><b>${UI.esc(k.childName)}</b>
+              <small class="warn">${UI.esc(k.alerts.join(' · '))}</small>
+              <small>${UI.esc(k.startTime)} · ${UI.esc(k.courseName)}</small></span>
+          </div>`).join('')
+          : '<p class="qrow__empty">วันนี้ไม่มีเด็กที่ต้องระวังเป็นพิเศษ</p>'}
+      </div>`;
   },
 
   emptyFor(tab) {
@@ -299,6 +461,25 @@ const Attend = {
       : 'บันทึกว่า' + name + this.MARK[value] + 'แล้ว');
   },
 
+  // เช็กหลายคนพร้อมกัน ใช้ทั้งปุ่ม "ทุกคนมา" ของคลาสและแถบเลือกหลายคน
+  async markMany(ids, value, btn) {
+    if (!ids.length) return;
+    if (btn) btn.disabled = true;
+
+    const res = await API.call('markAttendanceBulk', { ids: ids, attendance: value });
+    if (!res.ok) {
+      if (btn) btn.disabled = false;
+      UI.toast(res.message, 'error');
+      return;
+    }
+
+    this.sel = {};
+    await this.reload();
+    UI.toast(value === 'absent'
+      ? 'บันทึกว่าขาด ' + res.data.count + ' คน ไปเลือกวิธีจัดการได้ที่แท็บรอตัดสิน'
+      : 'บันทึกว่า' + this.MARK[value] + ' ' + res.data.count + ' คนแล้ว');
+  },
+
   // ── ตัดสินคาบที่ขาด ───────────────────────────────────────
   openDecide(id) {
     const r = this.find(id);
@@ -409,9 +590,20 @@ const Attend = {
       : 'ย้อนกลับแล้ว คาบกลับไปอยู่ในรายการรอตัดสิน');
   },
 
+  // โหลดกระดานใหม่แล้ววาดทับ ไม่ขึ้นหน้าโหลดและไม่เด้งกลับขึ้นบนสุด
+  // เช็กชื่อแล้วต้องอยู่ที่คลาสเดิมเพื่อแก้คนที่กดผิดหรือเช็กคลาสถัดไปต่อ
   async reload() {
     API.clearCache('getAttendanceBoard');
-    await this.render(document.getElementById('page'));
+    const box = document.getElementById('atBody');
+    const res = await API.cached('getAttendanceBoard');
+    if (!box || !res.ok || res.data.noProfile) {
+      await this.render(document.getElementById('page'));
+    } else {
+      const y = window.scrollY;
+      this.board = res.data;
+      this.paint(box);
+      window.scrollTo(0, y);
+    }
     App.refreshAlerts();
   },
 };
