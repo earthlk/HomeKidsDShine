@@ -327,25 +327,26 @@ function calGrid(role) {
 
 // ─────────────────────────────── เช็กชื่อ
 // เช็กเป็นคลาส เพราะเด็กในห้องเดียวกันเรียนเวลาเดียวกัน ผู้สอนไม่ต้องกดทีละแถวทีละคน
-// หัวคลาสมีปุ่ม "ทุกคนมา" แล้วแก้เฉพาะคนที่ต่าง หรือติ๊กหลายคนแล้วกดทีเดียวที่แถบล่าง
+// เลือก มา สาย ขาด ให้ครบทั้งห้องก่อน แล้วกด "บันทึกการเช็กชื่อ" ที่หัวคลาสครั้งเดียว
+// "ทุกคนมา" เติมให้เฉพาะคนที่ยังไม่ได้เลือก ป้ายสีเหลืองคือยังไม่ได้บันทึก
 // แผงขวาบอกความคืบหน้าของวันนี้และเด็กที่ต้องระวัง ใช้พื้นที่ที่เดิมว่างบนจอใหญ่
 ['admin', 'trainer'].forEach(role => {
   add(role, 'att', 'เช็กชื่อ',
-    role === 'admin' ? 'เช็กเป็นคลาส ทุกคนมาในปุ่มเดียว ติ๊กหลายคนกดทีเดียวได้ แผงขวาสรุปวันนี้'
+    role === 'admin' ? 'เช็กเป็นคลาส เลือกให้ครบทั้งห้องแล้วกดบันทึกที่หัวคลาสครั้งเดียว แผงขวาสรุปวันนี้'
       : 'ผู้สอนเห็นเฉพาะคลาสของตัวเอง และมีแท็บเดียวที่ต้องใช้',
     (dv) => {
       const adm = role === 'admin';
-      // คลาส: [เวลา, คอร์ส, ผู้สอน, วันที่, ป้ายค้าง, [[ชื่อ, ข้อควรระวัง, มาร์ก, ติ๊ก]]]
+      // คลาส: [เวลา, คอร์ส, ผู้สอน, วันที่, ป้ายค้าง, [[ชื่อ, ชื่อเต็ม, ข้อควรระวัง, มาร์ก, ข้อมูลประกอบ, ยังไม่บันทึก]]]
       const CLASSES = [
         ['09:00–10:00', 'ว่ายน้ำเบื้องต้น', 'ครูแนน', '26 พ.ย. 69', '', [
-          ['น้องมะลิ', 'แพ้นมวัว', 'present', 0],
-          ['น้องปอ', 'แพ้เพนนิซิลลิน', '', 0],
-          ['น้องฟาง', '', 'late', 0]]],
+          ['น้องมะลิ', 'มะลิวัลย์ รุ่งเรือง', 'แพ้นมวัว', 'present', 'อายุ 7 ปี 7 เดือน · เรียนแล้ว 8/12 คาบ', 1],
+          ['น้องปอ', 'ปวริศ ทองดี', 'แพ้เพนนิซิลลิน', 'absent', 'อายุ 8 ปี 3 เดือน · เรียนแล้ว 8/12 คาบ · ขาดสะสม 1 ครั้ง', 1],
+          ['น้องฟาง', 'ข้าวฟ่าง แสงทอง', '', 'late', 'อายุ 6 ปี 10 เดือน · เรียนแล้ว 5/8 คาบ', 1]]],
         ['13:00–13:45', 'ยิมนาสติกพื้นฐาน', 'ครูแนน', '16 พ.ย. 69', 'ค้าง 10 วัน', [
-          ['น้องฟาง', '', '', 0]]],
+          ['น้องฟาง', 'ข้าวฟ่าง แสงทอง', '', '', 'อายุ 6 ปี 10 เดือน · เรียนแล้ว 5/8 คาบ', 0]]],
         ['15:30–16:30', 'ศิลปะบำบัด', 'ครูบอล', '22 พ.ย. 69', 'ค้าง 4 วัน', [
-          ['น้องพายุ', 'หอบหืด · พักทุก 15 นาที', '', 1],
-          ['น้องกันต์', '', '', 1]]],
+          ['น้องพายุ', 'พายุ ใจงาม', 'หอบหืด · พักทุก 15 นาที', '', 'อายุ 9 ปี 5 เดือน · เรียนแล้ว 4/10 คาบ · ขาดสะสม 1 ครั้ง', 0],
+          ['น้องกันต์', 'กันต์ รุ่งเรือง', '', '', 'อายุ 5 ปี 8 เดือน · เรียนแล้ว 2/16 คาบ', 0]]],
       ].filter(c => adm || c[2] === 'ครูแนน');
 
       const mk = (v) => ['present', 'late', 'absent'].map(k =>
@@ -353,20 +354,23 @@ function calGrid(role) {
           {present: 'มา', late: 'สาย', absent: 'ขาด'}[k]}</button>`).join('');
 
       const cls = CLASSES.map(c => {
-        const done = c[5].filter(r => r[2]).length;
+        const dirty = c[5].filter(r => r[5]).length;
+        const saved = c[5].filter(r => r[3] && !r[5]).length;
         return `<section class="cls">
           <header class="cls__h">
-            <input type="checkbox" aria-label="เลือกทั้งคลาส">
             <div class="cls__t"><b>${c[0]} · ${esc(c[1])}</b>
               <small>${adm ? c[2] + ' · ' : ''}${c[3]}${c[4] ? ' · <span class="is-late">' + c[4] + '</span>' : ' · วันนี้'} · ${c[5].length} คน</small></div>
-            <span class="cls__prog">เช็กแล้ว ${done}/${c[5].length}</span>
-            <button class="btn btn--ghost btn--sm cls__all"${done === c[5].length ? ' disabled' : ''}>ทุกคนมา</button>
+            ${dirty ? `<span class="cls__prog cls__prog--dirty">ยังไม่ได้บันทึก ${dirty} คน</span>`
+                    : `<span class="cls__prog">บันทึกแล้ว ${saved}/${c[5].length}</span>`}
+            <button class="btn btn--ghost btn--sm cls__all"${c[5].every(r => r[3]) ? ' disabled' : ''}>ทุกคนมา</button>
+            <button class="btn btn--primary btn--sm cls__save"${dirty ? '' : ' disabled'}>บันทึกการเช็กชื่อ</button>
           </header>
-          ${c[5].map(r => `<div class="crow${r[3] ? ' is-sel' : ''}">
-            <input type="checkbox"${r[3] ? ' checked' : ''} aria-label="เลือก ${esc(r[0])}">
-            ${face(r[0], 32)}
-            <span class="crow__who"><b>${esc(r[0])}</b>${r[1] ? '<small class="warn">' + esc(r[1]) + '</small>' : ''}</span>
-            <span class="markset">${mk(r[2])}</span>
+          ${c[5].map(r => `<div class="crow${r[5] ? ' is-dirty' : ''}">
+            ${face(r[0], 36)}
+            <span class="crow__who"><b>${esc(r[0])} <em>${esc(r[1])}</em></b>
+              <small>${esc(r[4])}</small>
+              ${r[2] ? '<small class="warn">' + esc(r[2]) + '</small>' : ''}</span>
+            <span class="markset">${mk(r[3])}</span>
           </div>`).join('')}
         </section>`;
       }).join('');
@@ -392,11 +396,6 @@ function calGrid(role) {
       <div class="attgrid">
         <div class="attmain">
           ${cls}
-          <div class="bulkbar"><span class="bulkbar__n">เลือกแล้ว 2 คน</span>
-            <span class="markset"><button class="markbtn markbtn--present">มาทั้งหมด</button>
-              <button class="markbtn markbtn--late">สายทั้งหมด</button>
-              <button class="markbtn markbtn--absent">ขาดทั้งหมด</button></span>
-            <button class="bulkbar__x">ยกเลิกที่เลือก</button></div>
         </div>
         <aside class="attside">
           <div class="panel">

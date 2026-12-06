@@ -4233,3 +4233,14 @@ button.qrow:hover { background: var(--cream); }
   .bulkbar { bottom: calc(var(--tabbar-h) + var(--sp-3)); }
 }
 .attmain { min-width: 0; }
+
+/* ── เช็กชื่อ: เลือกก่อนแล้วบันทึกทั้งคลาส ─────────────────── */
+.crow { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.crow__who b em { font-style: normal; font-weight: 400; font-size: var(--t-xs); color: var(--mist); margin-left: 6px; }
+.crow.is-dirty { background: var(--honey-tint); }
+.cls__prog--dirty { color: var(--honey); font-weight: 500; }
+.cls__save[disabled] { opacity: 0.45; cursor: default; }
+@media (max-width: 860px) {
+  .crow { grid-template-columns: 36px minmax(0, 1fr); }
+  .cls__h .cls__save, .cls__h .cls__all { flex: 1 1 0; }
+}

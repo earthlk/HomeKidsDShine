@@ -58,8 +58,20 @@ function getAttendanceBoard(sess, p) {
     visible = sessions.filter(s => String(s.trainerId) === String(me.id));
   }
 
+  // ข้อมูลประกอบรายคนที่ผู้สอนอยากเห็นตอนเช็กชื่อ: เรียนไปกี่คาบจากกี่คาบ และเคยขาดกี่ครั้ง
+  // นับจากคาบทั้งหมดของใบลงทะเบียนนั้น ไม่ใช่เฉพาะที่ผู้สอนคนนี้สอน
+  const byEnroll = groupBy(sessions, 'enrollmentId');
+  const statOf = (enrId) => {
+    const mine = byEnroll[String(enrId)] || [];
+    return {
+      taught:   mine.filter(x => x.status === SESSION_STATUS.COMPLETED).length,
+      absences: mine.filter(x => String(x.attendance) === ATTENDANCE.ABSENT).length,
+    };
+  };
+
   const rows = visible.map(s => {
     const enr    = enrolls[String(s.enrollmentId)]  || {};
+    const st     = statOf(s.enrollmentId);
     const child  = children[String(enr.childId)]    || {};
     const course = courses[String(enr.courseId)]    || {};
     const t      = tMap[String(s.trainerId)]        || {};
@@ -78,6 +90,10 @@ function getAttendanceBoard(sess, p) {
       enrollmentId: s.enrollmentId,
       childName:   child.nickname || child.name || '',
       childFull:   child.name || '',
+      dob:         child.dob || '',
+      taught:      st.taught,
+      total:       Number(enr.totalSessions) || 0,
+      absences:    st.absences,
       // ข้อควรระวังต้องมากับแถวเช็กชื่อด้วย ไม่ใช่มีแค่ในหน้าเด็ก
       // คนที่ยืนอยู่หน้าเด็กตอนเช็กชื่อคือคนที่ต้องรู้ว่าแพ้อะไร
       alerts:      childAlerts(child),
