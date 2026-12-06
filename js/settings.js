@@ -867,6 +867,18 @@ const Settings = {
     box.querySelectorAll('[data-kind]').forEach(b => {
       b.onclick = () => { Settings.previewKind = b.dataset.kind; Settings.paintPreview(); };
     });
+    this.fitPaper();
+  },
+
+  // วาดใบที่ความกว้าง A4 (794px) แล้วย่อให้พอดีคอลัมน์ ไม่ให้ใบกว้างเกินกระดาษ
+  // ขั้นต่ำ 0.55 บนจอแคบ ต่ำกว่านั้นอ่านตัวเลขไม่ออก ให้เลื่อนข้างในกล่องแทน
+  fitPaper() {
+    const box = document.getElementById('stPrevPaper');
+    const doc = box && box.querySelector('.doc');
+    if (!doc) return;
+    const w = box.clientWidth;
+    if (!w) return;
+    doc.style.zoom = String(Math.min(1, Math.max(0.55, w / 794)));
   },
 
   // ── แท็บที่พาไปหน้าอื่น ───────────────────────────────────
@@ -1075,3 +1087,8 @@ const Settings = {
 };
 
 PAGES.settings = (el) => Settings.render(el);
+
+// ใบตัวอย่างต้องย่อใหม่เมื่อหน้าต่างเปลี่ยนขนาด ไม่งั้นหมุนจอแล้วใบล้นหรือเล็กเกิน
+window.addEventListener("resize", () => {
+  if (document.getElementById("stPrevPaper")) Settings.fitPaper();
+});
