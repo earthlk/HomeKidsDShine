@@ -33,9 +33,10 @@ function getDashboard(sess) {
 // ── ตารางของวันนี้ ──────────────────────────────────────────
 // รวมคาบที่เวลาเดียวกันคอร์สเดียวกันผู้สอนคนเดียวกันเป็นแถวเดียว
 // เพราะนั่นคือหนึ่งคาบสอนจริง ไม่ใช่สามคาบ แค่มีเด็กสามคน
-function todayClasses(sess, today) {
+function todayClasses(sess, today, keep) {
   const rows = readAll(SHEET.SESSIONS)
-    .filter(s => String(s.date) === today && s.status !== SESSION_STATUS.CANCELLED);
+    .filter(s => String(s.date) === today && s.status !== SESSION_STATUS.CANCELLED)
+    .filter(s => !keep || keep(s));
 
   if (!rows.length) return [];
 
@@ -99,6 +100,55 @@ function unloggedClasses(activity) {
   return n;
 }
 
+// อายุเป็นวันของวันที่หนึ่งเทียบกับวันนี้ ใช้บอกว่าของค้างเก่าแค่ไหน
+// คำนวณจากสตริงวันที่ตรง ๆ ไม่ผ่านเขตเวลา เพราะวันที่ในชีตเป็นวันตามเวลาไทยอยู่แล้ว
+function dashAgeDays(iso, today) {
+  const a = String(iso || '').slice(0, 10).split('-').map(Number);
+  const b = String(today || '').slice(0, 10).split('-').map(Number);
+  if (a.length !== 3 || b.length !== 3 || !a[0] || !b[0]) return 0;
+  return Math.max(0, Math.round((Date.UTC(b[0], b[1] - 1, b[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 86400000));
+}
+
+// คาบที่ยังไม่ได้บันทึก แยกตามผู้สอน พร้อมวันที่เก่าสุด
+// นับเป็นคาบแบบเดียวกับ unloggedClasses ให้ตัวเลขรวมตรงกับตัวเลขในหน้าบันทึกกิจกรรม
+function unloggedSummary(activity, today) {
+  const seen = {};
+  const byTrainer = {};
+  let n = 0;
+  let oldest = '';
+  activity.rows.forEach(r => {
+    if (r.logged) return;
+    const key = [r.date, r.startTime, r.endTime, r.courseName, r.trainerId].join('|');
+    if (seen[key]) return;
+    seen[key] = true;
+    n++;
+    const t = r.trainerName || '';
+    byTrainer[t] = (byTrainer[t] || 0) + 1;
+    if (!oldest || String(r.date) < oldest) oldest = String(r.date);
+  });
+  const top = Object.keys(byTrainer).sort((a, b) => byTrainer[b] - byTrainer[a])[0] || '';
+  return { n: n, oldest: oldest, age: oldest ? dashAgeDays(oldest, today) : 0,
+           top: top, topN: top ? byTrainer[top] : 0 };
+}
+
+// คาบที่สอนแล้วแต่ยังไม่ได้จ่ายค่าสอน แยกตามผู้สอน
+// ใช้ getFinanceBoard ตัวเดียวกับหน้าจ่ายค่าสอน ตัวเลขจึงตรงกันเสมอ
+function unpaidTeaching(sess) {
+  const board = getFinanceBoard(sess, {});
+  const byTrainer = {};
+  let total = 0;
+  (board.classes || []).forEach(c => {
+    const fee = Number(c.fee) || 0;
+    total += fee;
+    const t = c.trainerName || '';
+    byTrainer[t] = (byTrainer[t] || 0) + fee;
+  });
+  return { total: total, count: (board.classes || []).length,
+           byTrainer: Object.keys(byTrainer)
+             .sort((a, b) => byTrainer[b] - byTrainer[a])
+             .map(t => ({ name: t, amount: byTrainer[t] })) };
+}
+
 // ── ผู้ดูแลระบบ ─────────────────────────────────────────────
 function adminBoard(sess, today) {
   const att      = getAttendanceBoard(sess, {});
@@ -126,48 +176,98 @@ function adminBoard(sess, today) {
   const dueTotal = income.rows.reduce((s, r) => s + r.due, 0);
   const noPrice  = income.rows.filter(r => r.status === FEE_STATUS.NOPRICE).length;
 
-  // ค่าสอนที่ค้างจ่าย ดูจากรอบที่สร้างแล้วแต่ยังไม่ได้ทำจ่าย
-  const payoutDue = readAll(SHEET.PAYOUTS)
-    .filter(p => String(p.status || '') !== 'paid' && String(p.status || '') !== 'cancelled');
-  const payoutTotal = payoutDue.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const classes = todayClasses(sess, today);
+  const unlogged = unloggedSummary(activity, today);
+  const owed = unpaidTeaching(sess);
+
+  const attN = att.unchecked.length + att.todayRows.length;
+  const attOldest = att.unchecked.length ? String(att.unchecked[0].date) : '';
+
+  // นับคาบของวันนี้แยกตามผู้สอน ไว้บอกว่าใครสอนกี่คาบ
+  const perTrainer = {};
+  classes.forEach(c => {
+    const t = c.trainerName || '—';
+    perTrainer[t] = (perTrainer[t] || 0) + 1;
+  });
+
+  // คอร์สที่เหลือให้สอนอีกไม่เกินหนึ่งคาบ ต้องชวนผู้ปกครองต่อก่อนเด็กหลุด
+  const ending = courses.enrollments.filter(e =>
+    e.state === 'active' && (e.totalSessions - e.done) > 0 && (e.totalSessions - e.done) <= 1);
+
+  // ค้างเกิน 30 วัน นับจากวันที่เริ่มเรียนของรายการนั้น
+  // ระบบยังไม่เก็บวันครบกำหนดชำระ จึงใช้วันเริ่มเรียนเป็นตัวแทน
+  const overdue = income.rows.filter(r =>
+    r.due > 0 && r.status !== FEE_STATUS.NOPRICE &&
+    r.startDate && dashAgeDays(r.startDate, today) > 30);
+
+  // บัญชีที่ยังไม่ได้ตั้งรหัสผ่านจากลิงก์ที่ส่งไป
+  const unverified = readAll(SHEET.USERS).filter(u =>
+    isTrue(u.active) && String(u.role) !== ROLE.ADMIN && !isVerified(u));
+
+  const money = (n) => Math.round(n).toLocaleString('en-US');
+  const names = (arr, n) => arr.slice(0, n).join(' ') + (arr.length > n ? ' และอีก ' + (arr.length - n) : '');
 
   // ลำดับความด่วนกำหนดเองที่นี่ ไม่เรียงตามจำนวน
   // เพราะจำนวนไม่ได้แปลว่าสำคัญกว่า บันทึกกิจกรรมค้าง 12 คาบ
   // ไม่ได้ด่วนกว่าเงินที่ยังเก็บไม่ได้ 17,000 บาท
-  //   1 ตั้งราคา   ติดอยู่ตรงนี้คือเก็บเงินไม่ได้เลย
-  //   2 เช็กชื่อ    ค้างอยู่คือค่าสอน คาบคงเหลือ และบันทึกกิจกรรมเดินต่อไม่ได้
-  //   3-4 เงิน      เข้าและออก
-  //   5 ตัดสินคาบ   กระทบจำนวนคาบที่ผู้ปกครองจ่ายมาแล้ว
-  //   6 คาบที่ยังไม่นัด  ศูนย์ติดหนี้คาบสอนอยู่ แต่ยังไม่มีใครทวง
-  //   7 ผู้สอน      งานจัดระเบียบ
-  //   8 บันทึกกิจกรรม  สำคัญ แต่ช้าได้ที่สุดในกองนี้
+  //   1 ตั้งราคา        ติดอยู่ตรงนี้คือเก็บเงินไม่ได้เลย
+  //   2 เช็กชื่อ         ค้างอยู่คือค่าสอน คาบคงเหลือ และบันทึกกิจกรรมเดินต่อไม่ได้
+  //   3 คอร์สใกล้หมด     ผู้ปกครองต้องตัดสินใจต่อก่อนคาบสุดท้าย
+  //   4 ตัดสินคาบ        กระทบจำนวนคาบที่ผู้ปกครองจ่ายมาแล้ว
+  //   5-6 เงินเข้า       ค้างชำระ และค้างเกิน 30 วัน
+  //   7 เงินออก          ค่าสอนที่สอนแล้วยังไม่ได้จ่าย
+  //   8 คาบที่ยังไม่นัด   ศูนย์ติดหนี้คาบสอนอยู่ แต่ยังไม่มีใครทวง
+  //   9-10 จัดระเบียบ    ผู้สอน และบัญชีที่ยังไม่ยืนยัน
+  //   11 บันทึกกิจกรรม   สำคัญ แต่ช้าได้ที่สุดในกองนี้
   return {
-    classes: todayClasses(sess, today),
+    classes: classes,
+    strip: [
+      { k: 'คาบวันนี้', v: classes.length,
+        sub: Object.keys(perTrainer).slice(0, 3).map(t => t + ' ' + perTrainer[t]).join(' · ') || 'วันนี้ไม่มีคาบ' },
+      { k: 'ค้างเช็กชื่อ', v: attN, tone: attN ? 'alert' : '',
+        sub: attN ? (attOldest ? 'เก่าสุด ' + dashAgeDays(attOldest, today) + ' วัน' : 'ของวันนี้') : 'เคลียร์แล้ว' },
+      { k: 'ค้างบันทึก', v: unlogged.n, tone: unlogged.n ? 'warn' : '',
+        sub: unlogged.top ? unlogged.top + ' ' + unlogged.topN : 'เคลียร์แล้ว' },
+      { k: 'ค้างชำระ', v: Math.round(dueTotal), fmt: 'money', tone: dueTotal ? 'warn' : '',
+        sub: unpaid.length ? unpaid.length + ' รายการ' : 'ครบทุกรายการ' },
+    ],
     jobs: [
+      { id: 'noprice', page: 'income', tab: 'noprice', rank: 1,
+        n: noPrice, label: 'รายการที่ยังไม่ได้ตั้งราคา เก็บเงินไม่ได้จนกว่าจะตั้ง', tone: 'alert',
+        sub: names(income.rows.filter(r => r.status === FEE_STATUS.NOPRICE)
+          .map(r => r.childName + ' ' + r.courseName), 2) },
       { id: 'attend-unchecked', page: 'attendance', tab: 'unchecked', rank: 2,
-        n: att.unchecked.length + att.todayRows.length,
-        label: 'คาบที่ยังไม่ได้เช็กชื่อ',
+        n: attN, label: 'คาบที่ยังไม่ได้เช็กชื่อ',
         tone: att.unchecked.length ? 'alert' : 'warn',
         sub: att.unchecked.length
-          ? 'ค้างมาจากวันก่อน ' + att.unchecked.length + ' คาบ' : 'ของวันนี้' },
-      { id: 'attend-pending', page: 'attendance', tab: 'pending', rank: 5,
-        n: att.pending.length, label: 'คาบที่เด็กขาด รอตัดสินว่าจะคืนคาบหรือตัดคาบ', tone: 'warn' },
-      { id: 'activity', page: 'activity', tab: 'pending', rank: 8,
-        n: unloggedClasses(activity),
-        label: 'คาบที่สอนแล้วยังไม่ได้บันทึกกิจกรรม', tone: 'warn' },
-      { id: 'noprice', page: 'income', tab: 'noprice', rank: 1,
-        n: noPrice, label: 'รายการที่ยังไม่ได้ตั้งราคา เก็บเงินไม่ได้จนกว่าจะตั้ง', tone: 'alert' },
-      { id: 'due', page: 'income', tab: 'due', rank: 3,
+          ? 'ค้างมาจากวันก่อน ' + att.unchecked.length + ' คาบ · เก่าสุด ' + dashAgeDays(attOldest, today) + ' วัน'
+          : 'ของวันนี้' },
+      { id: 'ending', page: 'courses', tab: 'active', rank: 3,
+        n: ending.length, label: 'คอร์สใกล้หมด', tone: 'alert',
+        sub: names(ending.map(e => e.childName), 3) + ' เหลืออีก 1 คาบ' },
+      { id: 'attend-pending', page: 'attendance', tab: 'pending', rank: 4,
+        n: att.pending.length, label: 'คาบที่เด็กขาด รอตัดสินว่าจะคืนคาบหรือตัดคาบ', tone: 'warn',
+        sub: names(att.pending.map(r => r.childName), 3) },
+      { id: 'due', page: 'income', tab: 'due', rank: 5,
         n: unpaid.length, label: 'รายการที่ยังเก็บเงินไม่ครบ', tone: 'warn',
-        sub: dueTotal ? 'รวม ' + Math.round(dueTotal).toLocaleString() + ' บาท' : '' },
-      { id: 'payout', page: 'payouts', tab: 'due', rank: 4,
-        n: payoutDue.length, label: 'รอบค่าสอนที่ยังไม่ได้จ่าย', tone: 'warn',
-        sub: payoutTotal ? 'รวม ' + Math.round(payoutTotal).toLocaleString() + ' บาท' : '' },
-      { id: 'unbooked', page: 'courses', tab: 'active', rank: 6,
+        sub: dueTotal ? 'รวม ' + money(dueTotal) + ' บาท' : '' },
+      { id: 'overdue', page: 'income', tab: 'due', rank: 6,
+        n: overdue.length, label: 'ค้างชำระเกิน 30 วัน', tone: 'warn',
+        sub: overdue.slice(0, 2).map(r => r.childName + ' ' + money(r.due)).join(' · ') },
+      { id: 'payout', page: 'payouts', tab: 'due', rank: 7,
+        n: Math.round(owed.total), fmt: 'money', label: 'ค้างจ่ายค่าสอน', tone: 'warn',
+        sub: owed.byTrainer.slice(0, 3).map(t => t.name + ' ' + money(t.amount)).join(' · ') },
+      { id: 'unbooked', page: 'courses', tab: 'active', rank: 8,
         n: unbookedKids, label: 'เด็กที่จ่ายเงินมาแล้วแต่ยังมีคาบที่ไม่ได้นัด', tone: 'warn',
         sub: unbooked ? 'รวม ' + unbooked + ' คาบ' : '' },
-      { id: 'notrainer', page: 'courses', tab: 'noTrainer', rank: 7,
+      { id: 'notrainer', page: 'courses', tab: 'noTrainer', rank: 9,
         n: noTrainer, label: 'การลงทะเบียนที่ยังไม่ได้กำหนดผู้สอน', tone: 'warn' },
+      { id: 'unverified', page: 'users', tab: '', rank: 10,
+        n: unverified.length, label: 'บัญชียังไม่ยืนยันอีเมล', tone: 'warn',
+        sub: names(unverified.map(u => u.name || u.email), 2) },
+      { id: 'activity', page: 'activity', tab: 'pending', rank: 11,
+        n: unlogged.n, label: 'คาบที่สอนแล้วยังไม่ได้บันทึกกิจกรรม', tone: 'warn',
+        sub: unlogged.oldest ? 'เก่าสุด ' + unlogged.age + ' วัน' : '' },
     ].filter(j => j.n > 0),
   };
 }
@@ -178,7 +278,7 @@ function trainerBoard(sess, today) {
   const activity = getActivityBoard(sess, {});
 
   if (att.noProfile) {
-    return { classes: [], jobs: [], noProfile: true };
+    return { classes: [], jobs: [], strip: [], noProfile: true };
   }
 
   // ของตัวเองเท่านั้น เทียบด้วย id ไม่ใช่ชื่อ เพราะชื่อซ้ำกันได้
@@ -187,18 +287,47 @@ function trainerBoard(sess, today) {
   const mine = todayClasses(sess, today)
     .filter(c => me && String(c.trainerId) === String(me.id));
 
+  const unlogged = unloggedSummary(activity, today);
+  const owed     = unpaidTeaching(sess);
+  const attN     = att.unchecked.length + att.todayRows.length;
+  const attOldest = att.unchecked.length ? String(att.unchecked[0].date) : '';
+
+  // คาบของสัปดาห์หน้า นับเป็นคาบสอน ไม่ใช่แถวเด็ก เหมือนตารางวันนี้
+  const horizon = addDays(today, 7);
+  const upcoming = {};
+  readAll(SHEET.SESSIONS).forEach(s => {
+    if (!me || String(s.trainerId) !== String(me.id)) return;
+    if (s.status !== SESSION_STATUS.SCHEDULED) return;
+    if (String(s.date) <= today || String(s.date) > horizon) return;
+    upcoming[[s.date, s.startTime, s.endTime].join('|')] = { date: s.date, startTime: s.startTime };
+  });
+  const slots = Object.keys(upcoming).sort().map(k => upcoming[k]);
+
+  const names = (arr, n) => arr.slice(0, n).join(' ') + (arr.length > n ? ' และอีก ' + (arr.length - n) : '');
+
   return {
     classes: mine,
+    strip: [
+      { k: 'คาบวันนี้ของฉัน', v: mine.length,
+        sub: mine.map(c => c.startTime).join(' · ') || 'วันนี้ไม่มีคาบ' },
+      { k: 'ค้างบันทึก', v: unlogged.n, tone: unlogged.n ? 'alert' : '',
+        sub: unlogged.n ? 'เก่าสุด ' + unlogged.age + ' วัน' : 'เคลียร์แล้ว' },
+      { k: 'ค่าสอนค้างรับ', v: Math.round(owed.total), fmt: 'money',
+        sub: owed.count ? owed.count + ' คาบ' : 'ไม่มีค้าง' },
+    ],
     jobs: [
-      { id: 'attend-unchecked', page: 'attendance', tab: 'unchecked', rank: 1,
-        n: att.unchecked.length + att.todayRows.length,
-        label: 'คาบที่ยังไม่ได้เช็กชื่อ',
-        tone: att.unchecked.length ? 'alert' : 'warn',
+      { id: 'activity', page: 'activity', tab: 'pending', rank: 1,
+        n: unlogged.n, label: 'ค้างบันทึกกิจกรรม', tone: 'alert',
+        oldest: unlogged.oldest, age: unlogged.age },
+      { id: 'attend-unchecked', page: 'attendance', tab: 'unchecked', rank: 2,
+        n: attN, label: 'ค้างเช็กชื่อ',
+        tone: 'warn',
         sub: att.unchecked.length
-          ? 'ค้างมาจากวันก่อน ' + att.unchecked.length + ' คาบ' : 'ของวันนี้' },
-      { id: 'activity', page: 'activity', tab: 'pending', rank: 2,
-        n: unloggedClasses(activity),
-        label: 'คาบที่สอนแล้วยังไม่ได้บันทึกกิจกรรม', tone: 'warn' },
+          ? names(att.unchecked.map(r => r.childName), 2) + ' · เก่าสุด ' + dashAgeDays(attOldest, today) + ' วัน'
+          : 'ของวันนี้' },
+      { id: 'week', page: 'calendar', tab: '', rank: 3,
+        n: slots.length, label: 'คาบสัปดาห์หน้า', tone: 'ok',
+        slots: slots.slice(0, 3) },
     ].filter(j => j.n > 0),
   };
 }
@@ -242,7 +371,32 @@ function parentBoard(sess, today) {
 
   const due = income.rows.filter(r => r.due > 0);
 
+  // คาบของวันนี้ ของลูกตัวเองเท่านั้น กรองที่ระดับแถวคาบ ก่อนจัดกลุ่ม
+  // ไม่งั้นเด็กคนอื่นที่เรียนคาบเดียวกันจะโผล่มาในชื่อกลุ่มของคาบ
+  const mineSet = {};
+  enrollMine.forEach(id => { mineSet[id] = true; });
+  const classes = todayClasses(sess, today, s => mineSet[String(s.enrollmentId)]);
+
+  // บันทึกใหม่ = บันทึกกิจกรรมที่ศูนย์เขียนไว้ใน 7 วันที่ผ่านมา
+  // ระบบยังไม่เก็บว่าผู้ปกครองเปิดอ่านแล้วหรือยัง จึงบอกได้แค่ว่าเพิ่งมี
+  const since = addDays(today, -7);
+  const activity = getActivityBoard(sess, {});
+  const fresh = activity.rows.filter(r =>
+    r.logged && String(r.loggedAt || r.date).slice(0, 10) >= since);
+
+  const first = next[0];
+  const dueTotal = due.reduce((s, r) => s + r.due, 0);
+
   return {
+    classes:  classes,
+    strip: [
+      { k: 'คาบถัดไป', v: first ? '' : '—', when: first ? { date: first.date, startTime: first.startTime } : null,
+        sub: first ? first.childName + ' · ' + first.courseName : 'ยังไม่มีนัด' },
+      { k: 'บันทึกใหม่', v: fresh.length, sub: '7 วันที่ผ่านมา' },
+      { k: 'ค้างชำระ', v: Math.round(dueTotal), fmt: 'money', tone: dueTotal ? 'warn' : '',
+        sub: due.length ? due[0].childName + ' · ' + due[0].courseName +
+             (due.length > 1 ? ' และอีก ' + (due.length - 1) : '') : 'ไม่มียอดค้าง' },
+    ],
     next:     next,
     children: people.children.map(c => ({
       id:      c.id,

@@ -349,6 +349,45 @@ test('งานค้างทุกชิ้นชี้ไปหน้าท�
     j.id + ' ชี้ไปหน้า ' + j.page + ' ซึ่งไม่มีอยู่'));
 });
 
+// ── แถบตัวเลขบนหน้าแรก ──────────────────────────────────────
+
+test('แถบตัวเลขของผู้ดูแลมีสี่ช่อง และตัวเลขตรงกับรายการงานค้างข้างล่าง', () => {
+  const g = boot();
+  const d = g.call('getDashboard', {}, admin(g)).data;
+  assert.strictEqual(d.strip.length, 4);
+
+  const cell = (k) => d.strip.find(c => c.k === k);
+  const att = jobOf(d, 'attend-unchecked');
+  assert.strictEqual(cell('ค้างเช็กชื่อ').v, att ? att.n : 0, 'ค้างเช็กชื่อบนแถบไม่ตรงกับงานค้าง');
+
+  const act = jobOf(d, 'activity');
+  assert.strictEqual(cell('ค้างบันทึก').v, act ? act.n : 0, 'ค้างบันทึกบนแถบไม่ตรงกับงานค้าง');
+
+  const due = jobOf(d, 'due');
+  assert.strictEqual(cell('ค้างชำระ').fmt, 'money');
+  assert.ok(!due || cell('ค้างชำระ').v > 0, 'มีรายการค้างชำระแต่แถบบอกศูนย์');
+});
+
+test('แถบตัวเลขของผู้สอนเป็นของตัวเอง ไม่รวมของคนอื่น', () => {
+  const g = boot();
+  const mine = g.call('getDashboard', {}, trainer(g)).data;
+  const all  = g.call('getDashboard', {}, admin(g)).data;
+  assert.strictEqual(mine.strip.length, 3);
+  const owedMine = mine.strip.find(c => c.k === 'ค่าสอนค้างรับ').v;
+  const owedAll  = (jobOf(all, 'payout') || { n: 0 }).n;
+  assert.ok(owedMine <= owedAll, 'ค่าสอนค้างรับของครูหนึ่งคนมากกว่ายอดรวมทั้งศูนย์');
+});
+
+test('หน้าแรกผู้ปกครองมีตารางวันนี้เฉพาะของลูกตัวเอง และไม่มีงานค้างของศูนย์', () => {
+  const g = boot();
+  const d = g.call('getDashboard', {}, parent(g)).data;
+  assert.strictEqual(d.strip.length, 3);
+  assert.ok(Array.isArray(d.classes), 'ไม่มี classes');
+  d.classes.forEach(c => c.kids.forEach(k =>
+    assert.ok(['มะลิ', 'กันต์'].some(n => String(k).indexOf(n) >= 0), 'เด็กคนอื่นโผล่ในตารางผู้ปกครอง: ' + k)));
+  assert.ok(!d.jobs, 'ผู้ปกครองไม่ควรได้รายการงานค้างของศูนย์');
+});
+
 // ── คาบของวันนี้ ────────────────────────────────────────────
 
 test('คาบของวันนี้ขึ้นทั้งบนหน้าแรกและหน้าเช็กชื่อ', () => {

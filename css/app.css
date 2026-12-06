@@ -4021,3 +4021,62 @@ button.crow:hover { background: var(--cream); }
 .mev--cancelled.tcol--4, .wev--cancelled.tcol--4, .mev--cancelled.tcol--5, .wev--cancelled.tcol--5, .mev--cancelled.tcol--6, .wev--cancelled.tcol--6, .mev--cancelled.tcol--7, .wev--cancelled.tcol--7, .mev--cancelled.tcol--8, .wev--cancelled.tcol--8, .mev--cancelled.tcol--9, .wev--cancelled.tcol--9, .mev--cancelled.tcol--10, .wev--cancelled.tcol--10 {
   background: var(--line-soft); border-left-color: var(--line);
 }
+
+
+/* ============================================================
+   หน้าภาพรวม ตาม mockup: แถบตัวเลขบน แล้วสองแผงข้างกัน
+   ============================================================
+   .face .qface .two .qrow เดิมอยู่ใน mock.css เพราะเป็นข้อเสนอ
+   พอหน้าภาพรวมสร้างจริงแล้ว ของจริงต้องเป็นเจ้าของสไตล์ ไม่ยืมของ mockup
+
+   หน้านี้ตอบคำถามเดียวคือวันนี้ต้องทำอะไร แถบบนคือตัวเลขที่อ่านเทียบกันได้ในพริบตา
+   แผงซ้ายคือตารางวันนี้ แผงขวาคือของที่ต้องจัดการเรียงตามความเร่ง */
+.face {
+  width: var(--fs, 28px); height: var(--fs, 28px);
+  flex-shrink: 0;
+  border-radius: calc(var(--fs, 28px) * 0.3);
+  background: var(--fc, var(--clay));
+  color: #FFFFFF;
+  display: inline-grid; place-items: center;
+  font-family: var(--font-head);
+  font-size: calc(var(--fs, 28px) * 0.42);
+  font-weight: 500;
+  line-height: 1;
+  overflow: hidden;
+}
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.qface { display: inline-flex; gap: 3px; flex-shrink: 0; }
+.qface .face:not(:first-child) { margin-left: -8px; box-shadow: 0 0 0 2px var(--card); }
+
+.two { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+       gap: var(--sp-4); align-items: start; }
+.two__col { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.qrow {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--sp-2); padding: var(--sp-2) var(--sp-4);
+  border: 0; border-top: 1px solid var(--line-soft);
+  background: none; width: 100%; text-align: left;
+  font: inherit; font-size: var(--t-sm); color: inherit; min-width: 0;
+}
+.qrow:first-of-type { border-top: none; }
+.qrow > span:first-child, .qrow__b { min-width: 0; }
+.qrow small { display: block; font-size: var(--t-xs); color: var(--mist); }
+.qrow small .warn, .qrow small.warn { color: var(--coral); }
+button.qrow { cursor: pointer; }
+button.qrow:hover { background: var(--cream); }
+.qrow__n {
+  font-family: var(--font-head); font-variant-numeric: tabular-nums;
+  padding: 2px 9px; border-radius: 99px; font-size: var(--t-xs); white-space: nowrap;
+  flex-shrink: 0;
+}
+.qrow__n--warn { background: var(--honey-tint); color: var(--honey); }
+.qrow__n--bad  { background: var(--coral-tint); color: var(--coral); }
+.qrow__n--ok   { background: var(--sage-tint);  color: var(--sage); }
+.qrow__empty { padding: var(--sp-4); color: var(--mist); font-size: var(--t-sm); text-align: center; }
+.qrow__kid { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; flex: 1; }
+.qrow__prog { display: flex; margin: 4px 0 6px; width: 100%; }
+.qrow__kid .qrow__b { flex: 1; }
+
+@media (max-width: 900px) {
+  .two { grid-template-columns: minmax(0, 1fr); }
+}

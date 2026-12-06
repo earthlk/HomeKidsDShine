@@ -170,6 +170,21 @@ const UI = {
     const p = n => String(n).padStart(2, '0');
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   },
+
+  // ── รูปคน ─────────────────────────────────────────────────
+  // ตอนนี้เป็นตัวอักษรบนพื้นสีประจำตัว คิดจากชื่อ คนเดิมได้สีเดิมทุกหน้า
+  // ตรงกับ face() ใน mockup พอมีรูปจริงเปลี่ยนเป็น <img> ที่คลาสเดียวกันได้เลย
+  FACE_HUES: ['#A96246', '#6F8C5D', '#C9902F', '#C05A52', '#7A6AA0', '#4E8A8A'],
+
+  face(name, size) {
+    const nm = String(name || '');
+    const ch = nm.replace(/^น้อง|^ครู|^คุณ(พ่อ|แม่)?/, '').charAt(0) || '?';
+    let n = 0;
+    for (let i = 0; i < nm.length; i++) n = (n + nm.charCodeAt(i)) % 997;
+    const c = this.FACE_HUES[n % this.FACE_HUES.length];
+    return `<span class="face" style="--fs:${size || 28}px;--fc:${c}" title="${this.esc(nm)}">${
+      this.esc(ch)}</span>`;
+  },
 };
 
 // ── ไอคอน (SVG ในตัว ไม่พึ่งไลบรารีภายนอก) ──────────────────
