@@ -492,16 +492,6 @@ const Activity = {
         <label class="field__label">รูปกิจกรรม <small>สูงสุด ${Photos.MAX} รูป อัปครั้งเดียวทุกคนในคาบเห็น</small></label>
         <div id="a_photos"></div>
       </div>
-      <div class="field">
-        <label class="field__label" for="a_pscope">รูปที่เพิ่มใหม่ใช้ทำอะไร</label>
-        <select class="field__input" id="a_pscope">
-          <option value="family">ส่งให้ผู้ปกครองของเด็กในคาบนี้</option>
-          <option value="internal">เก็บไว้ดูในศูนย์เท่านั้น</option>
-          <option value="publish" disabled>ขอใช้เผยแพร่ด้วย (ยังไม่เปิดใช้ รอระบบขอความยินยอม)</option>
-        </select>
-        <p class="fhint">สองตัวเลือกแรกเป็นการบันทึกการสอนตามสัญญาบริการ ไม่ต้องขอยินยอมรายรูป
-          กดที่รูปเพื่อดูเต็มจอ เปลี่ยนขอบเขต หรือลบ</p>
-      </div>
 
       ${People.fgroup('ผลรายคน', 'เด็กแต่ละคนตอบสนองไม่เหมือนกัน บันทึกแยกกันได้')}
       ${g.items.map((x, i) => this.childBlock(x, i)).join('')}
@@ -540,7 +530,6 @@ const Activity = {
     Photos.editor(document.getElementById('a_photos'), {
       sessionIds: g.items.map(x => x.id),
       photos:     this.classPhotos(g),
-      scope:      () => (document.getElementById('a_pscope') || {}).value,
       onChange:   (list) => this.photosChanged(g, list),
     });
   },
