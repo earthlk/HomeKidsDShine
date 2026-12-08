@@ -373,6 +373,8 @@ const Auth = {
     if (!silent) await API.call('logout', {});
     Store.clear();
     API.clearCache();
+    // รูปเด็กที่ค้างในหน่วยความจำของแท็บต้องไม่อยู่ต่อให้คนถัดไปที่ใช้เครื่องเดียวกัน
+    if (typeof Photos !== 'undefined') Photos.clear();
     this.renderSignIn();
   },
 };

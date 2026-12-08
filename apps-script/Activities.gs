@@ -49,6 +49,8 @@ function getActivityBoard(sess) {
   const courseMap  = indexBy(readAll(SHEET.COURSES), 'id');
   const trainerMap = indexBy(trainers, 'id');
   const actMap     = indexBy(readAll(SHEET.ACTIVITIES), 'sessionId');
+  // รูปของแต่ละนัด เฉพาะที่คนนี้มีสิทธิ์เห็น มีแค่ id กับขอบเขต ตัวรูปขอแยกทีหลัง
+  const photoMap   = photosBySession(sess);
 
   // ข้อมูลประกอบรายคนที่ผู้สอนอยากเห็นตอนเขียนบันทึก เหมือนที่หน้าเช็กชื่อแสดง
   const byEnroll = groupBy(sessions, 'enrollmentId');
@@ -112,6 +114,7 @@ function getActivityBoard(sess) {
         rating:   act.rating   || '',
         note:     act.note     || '',
         loggedAt: act.createdAt || '',
+        photos:   photoMap[String(s.id)] || [],
       };
     });
 
@@ -260,6 +263,8 @@ function removeActivity(sess, p) {
 
   deleteRow(SHEET.ACTIVITIES, act.id);
   updateRow(SHEET.SESSIONS, { id: p.sessionId, status: SESSION_STATUS.SCHEDULED });
+  // ลบบันทึกแล้วรูปของนัดนี้ต้องไม่ค้าง ผู้ปกครองจะเห็นรูปของคาบที่ไม่มีบันทึกไม่ได้
+  dropPhotosOfSessions([p.sessionId]);
 
   audit(sess.userId, 'DELETE_ACTIVITY', 'session', p.sessionId);
   return { success: true };

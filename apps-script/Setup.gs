@@ -345,6 +345,7 @@ function checkFiles() {
     'Ledger.gs':     'getLedger',
     'Attendance.gs': 'getAttendanceBoard',
     'Dashboard.gs':  'getDashboard',
+    'Photos.gs':     'uploadActivityPhoto',
   };
 
   const missing = [];

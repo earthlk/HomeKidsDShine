@@ -212,6 +212,9 @@ const SCHEMA = {
   [SHEET.PHOTOS]: [
     'id', 'fileId', 'fileUrl', 'thumbUrl', 'fileName', 'mimeType',
     'category', 'linkedId', 'uploadedBy', 'uploadedAt', 'deleted',
+    // รูปกิจกรรม (Photos.gs) เพิ่มต่อท้ายเสมอ
+    // thumbFileId รูปย่อ · scope family=ส่งถึงผู้ปกครอง internal=ดูในศูนย์เท่านั้น · bytes ขนาดรูปเต็ม
+    'thumbFileId', 'scope', 'bytes',
   ],
   [SHEET.CONSENT]: [
     'id', 'userId', 'userName', 'status', 'version',

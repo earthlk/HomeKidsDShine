@@ -420,7 +420,7 @@ function calGrid(role) {
 // ─────────────────────────────── บันทึกกิจกรรม
 ['admin', 'trainer', 'parent'].forEach(role => {
   if (role === 'parent') {
-    add(role, 'act', 'บันทึกการเรียน', 'ผู้ปกครองอ่านอย่างเดียว เรียงใหม่สุดขึ้นก่อน',
+    add(role, 'act', 'บันทึกการเรียน', 'ผู้ปกครองอ่านอย่างเดียว เรียงใหม่สุดขึ้นก่อน กดที่ "ดู" เพื่อเห็นรูปกิจกรรมและกดขยายเต็มจอ',
       () => `<div class="irows">
         ${[['น้องมะลิ', 'ว่ายน้ำเบื้องต้น · ครูแนน', '19 พ.ย. 69',
             'ฝึกท่าพื้นฐานและทบทวนของสัปดาห์ก่อน วันนี้กล้าลงน้ำเองโดยไม่ต้องจับมือ', 5],
@@ -1605,27 +1605,36 @@ add('admin', 'expset', 'ตั้งค่า — หมวดรายจ่า
           <div class="fieldrow"><span class="fieldrow__k">เป้าหมายครั้งถัดไป</span>
             <input class="field__input" value="เพิ่มระยะเวลาการฝึกต่อเนื่องเป็น 10 นาที"></div>
 
-          <div class="fieldrow"><span class="fieldrow__k">รูปภาพ
-            <small>สูงสุด 6 รูป ย่อขนาดให้อัตโนมัติก่อนส่ง</small></span>
-            <div class="shots">
-              ${[1, 2, 3].map(i => `<span class="shot">
-                <span class="shot__i">${i}</span>
-                <button class="shot__x">✕</button></span>`).join('')}
-              <button class="shot shot__add">＋<small>เพิ่มรูป</small></button>
+          <div class="fieldrow"><span class="fieldrow__k">รูปกิจกรรม
+            <small>สูงสุด 6 รูป อัปครั้งเดียวทุกคนในคาบเห็น</small></span>
+            <div>
+              <div class="pho">
+                ${[1, 2, 3].map(i => `<button class="pho__t" aria-label="ดูรูปที่ ${i}"
+                  style="background:linear-gradient(135deg,var(--sage-tint),var(--honey-tint))">
+                  <span class="shot__i">${i}</span>
+                  ${i === 3 ? '<span class="pho__tag">ภายในศูนย์</span>' : ''}</button>`).join('')}
+                <label class="pho__t pho__add">＋<small>เพิ่มรูป</small></label>
+              </div>
+              <p class="pho__n">3/6 รูป · ย่อขนาดอัตโนมัติก่อนส่ง และตัดข้อมูลตำแหน่งออก
+                · กดที่รูปเพื่อดูเต็มจอ เปลี่ยนขอบเขต หรือลบ</p>
             </div>
           </div>
 
-          <div class="fieldrow"><span class="fieldrow__k">รูปนี้ใช้ทำอะไร
+          <div class="fieldrow"><span class="fieldrow__k">รูปที่เพิ่มใหม่ใช้ทำอะไร
             <small>ค่าตั้งต้นพอสำหรับการใช้งานปกติ</small></span>
             <select class="field__input">
               <option>ส่งให้ผู้ปกครองของเด็กในคาบนี้</option>
               <option>เก็บไว้ดูในศูนย์เท่านั้น</option>
-              <option>ขอใช้เผยแพร่ด้วย — ต้องตรวจความยินยอม</option>
+              <option disabled>ขอใช้เผยแพร่ด้วย (ยังไม่เปิดใช้ รอระบบขอความยินยอม)</option>
             </select></div>
           <p class="fhint">
             สองตัวเลือกแรกไม่ต้องขอยินยอมรายรูป เพราะเป็นการบันทึกการสอนตามสัญญาบริการ
             และแจ้งไว้ในนโยบายตอนสมัครแล้ว
-            ตัวที่สามคือเอาไปลงเพจหรือใช้โฆษณา อันนั้นต้องยินยอมแยก
+            ตัวที่สามคือเอาไปลงเพจหรือใช้โฆษณา อันนั้นต้องยินยอมแยก จึงเปิดให้เลือกเมื่อมีระบบขอความยินยอมแล้ว
+          </p>
+          <p class="fhint">
+            รูปเป็นไฟล์ส่วนตัวของศูนย์ ไม่มีลิงก์สาธารณะ ผู้ปกครองเห็นเฉพาะรูปที่ส่งถึงผู้ปกครอง
+            ของคาบที่บุตรหลานเรียนและบันทึกแล้ว ผู้สอนเห็นเฉพาะคาบของตัวเอง
           </p>
         </div>
       </div>
@@ -1657,6 +1666,33 @@ add('admin', 'expset', 'ตั้งค่า — หมวดรายจ่า
           จะไม่อยู่ในคาบนี้ และไม่ถูกบันทึกรวมกับเด็กคนอื่น
         </p>
       </div>
+    </div>`);
+});
+
+// ─────────────────────────────── ดูรูปกิจกรรมเต็มจอ
+// กดรูปย่อในฟอร์มหรือในรายละเอียดของผู้ปกครอง จะขึ้นรูปย่อก่อนทันที แล้วสลับเป็นรูปเต็มเมื่อโหลดเสร็จ
+// ผู้สอนกับผู้ดูแลมีปุ่มเปลี่ยนขอบเขตและลบ ผู้ปกครองดูได้อย่างเดียว
+['admin', 'trainer', 'parent'].forEach(role => {
+  const manage = role !== 'parent';
+  add(role, 'photoview', 'ดูรูปกิจกรรมเต็มจอ',
+    manage ? 'ลูกศรหรือปัดนิ้วเลื่อนรูป Esc ปิด ลบต้องกดสองครั้ง (ไม่ใช้กล่องยืนยันของเบราว์เซอร์)'
+           : 'ผู้ปกครองเห็นเฉพาะรูปที่ส่งถึงผู้ปกครอง ไม่มีปุ่มแก้ไขหรือลบ',
+    () => `<div class="lbx" style="position:relative;inset:auto;height:560px;border-radius:var(--r-lg);overflow:hidden">
+      <div class="lbx__bar">
+        <span class="lbx__n">2 / ${manage ? 3 : 2}</span>
+        <span class="lbx__sc">ส่งถึงผู้ปกครอง</span>
+        <button class="lbx__x" aria-label="ปิด">✕</button>
+      </div>
+      <div class="lbx__stage">
+        <button class="lbx__nav lbx__nav--p" aria-label="รูปก่อนหน้า">‹</button>
+        <div style="width:min(520px,80%);height:100%;border-radius:var(--r-sm);
+          background:linear-gradient(135deg,#97B285,#FBF0D8 55%,#C9902F)"></div>
+        <button class="lbx__nav lbx__nav--n" aria-label="รูปถัดไป">›</button>
+      </div>
+      ${manage ? `<div class="lbx__foot">
+        <button class="btn btn--ghost btn--sm">เปลี่ยนเป็น ดูในศูนย์เท่านั้น</button>
+        <button class="btn btn--danger btn--sm">ลบรูปนี้</button>
+      </div>` : '<div class="lbx__foot"></div>'}
     </div>`);
 });
 

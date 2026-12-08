@@ -95,6 +95,7 @@ function boot(opts) {
   const o = opts || {};
   const book = new Book();
   const mails = [];
+  const ctx_drive = { n: 0, files: {}, folders: {} };
 
   const ctx = {
     console,
@@ -111,6 +112,13 @@ function boot(opts) {
                `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
       },
       getUuid: () => crypto.randomUUID(),
+      // ไบต์ของ Apps Script เป็นเลขมีเครื่องหมาย (-128..127) ทำให้เหมือนของจริง
+      // โค้ดที่ตรวจไบต์ต้องไม่ลืมแปลงด้วย & 255 ไม่งั้นผ่านในเทสแต่พังบนของจริง
+      base64Decode: b64 => Array.from(Buffer.from(String(b64), 'base64'), b => (b << 24) >> 24),
+      base64Encode: bytes => Buffer.from(bytes.map(b => b & 255)).toString('base64'),
+      newBlob: (bytes, type, name) => ({
+        getBytes: () => bytes, getContentType: () => type, getName: () => name,
+      }),
       computeDigest: (alg, text) =>
         Array.from(crypto.createHash('sha256').update(String(text)).digest()),
       DigestAlgorithm: { SHA_256: 'SHA_256' },
@@ -148,6 +156,40 @@ function boot(opts) {
         releaseLock: () => {},
       }),
     },
+    // ไดรฟ์ในหน่วยความจำ เก็บไบต์จริง เทสจึงตรวจได้ว่าไฟล์ถูกสร้างและถูกทิ้งขยะจริง
+    // ไม่มีคำสั่งแชร์เลยโดยเจตนา โค้ดที่พยายามแชร์ไฟล์จะพังในเทสทันที
+    DriveApp: (() => {
+      const store = ctx_drive;
+      const mkFile = (id) => ({
+        getId: () => id,
+        getBlob: () => ({ getBytes: () => store.files[id].bytes }),
+        setTrashed: t => { store.files[id].trashed = !!t; return mkFile(id); },
+      });
+      const mkFolder = (id) => ({
+        getId: () => id,
+        getUrl: () => 'https://drive.test/' + id,
+        createFile: blob => {
+          const fid = 'file-' + (++store.n);
+          store.files[fid] = { bytes: blob.getBytes(), name: blob.getName(), folder: id, trashed: false };
+          return mkFile(fid);
+        },
+      });
+      return {
+        createFolder: name => {
+          const id = 'folder-' + (++store.n);
+          store.folders[id] = { name };
+          return mkFolder(id);
+        },
+        getFolderById: id => {
+          if (!store.folders[id]) throw new Error('ไม่พบโฟลเดอร์');
+          return mkFolder(id);
+        },
+        getFileById: id => {
+          if (!store.files[id]) throw new Error('ไม่พบไฟล์');
+          return mkFile(id);
+        },
+      };
+    })(),
     Logger: { log: (...a) => { if (process.env.GAS_LOG) console.error('[gas]', ...a); } },
     ContentService: {
       createTextOutput: t => ({ setMimeType: () => t }),
@@ -226,7 +268,7 @@ function boot(opts) {
     return r.data.token;
   };
 
-  return { api, book, mails, call, login, ctx };
+  return { api, book, mails, call, login, ctx, drive: ctx_drive };
 }
 
 module.exports = { boot, Book, Sheet };

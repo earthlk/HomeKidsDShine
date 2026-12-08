@@ -4272,3 +4272,63 @@ button.qrow:hover { background: var(--cream); }
 .actwait span { min-width: 0; }
 @media (max-width: 860px) { .actwait { flex-direction: column; align-items: stretch; } }
 .kidblock__name .atag { margin-left: var(--sp-2); }
+
+/* ── รูปกิจกรรม: แถบรูปย่อ ──────────────────────────────────── */
+.pho { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.pho__t {
+  position: relative; width: 70px; height: 70px; flex: 0 0 auto; padding: 0;
+  border-radius: var(--r-md); overflow: hidden; cursor: pointer;
+  border: 1px solid var(--line); background: var(--cream);
+  display: grid; place-items: center; font: inherit; color: var(--mist);
+}
+.pho__t img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pho__t:not(.is-load):not(.is-miss):not(.is-up):not(.pho__add):hover { border-color: var(--clay); }
+.pho__t:focus-visible, .lbx button:focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; }
+.pho__t.is-load { background: linear-gradient(110deg, var(--sage-tint) 30%, var(--honey-tint) 50%, var(--sage-tint) 70%);
+  background-size: 200% 100%; animation: phoShim 1.2s linear infinite; }
+.pho__t.is-load img { visibility: hidden; }
+.pho__t.is-miss { background: var(--line-soft); cursor: default; }
+.pho__t.is-miss img { display: none; }
+.pho__t.is-miss::after { content: 'ไม่พบไฟล์'; font-size: var(--t-xs); }
+.pho__t.is-up { cursor: default; background: var(--cream); }
+.pho__add { border-style: dashed; background: var(--cream); font-size: var(--t-md); line-height: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.pho__add small { font-size: var(--t-xs); }
+.pho__add:hover { border-color: var(--clay); color: var(--clay); }
+.pho__tag { position: absolute; left: 3px; bottom: 3px; padding: 1px 6px; border-radius: var(--r-pill);
+  background: rgba(61, 47, 34, 0.78); color: #fff; font-size: 10px; line-height: 1.5; }
+.pho__n { margin: var(--sp-2) 0 0; font-size: var(--t-xs); color: var(--mist); }
+.spinner--sm { width: 20px; height: 20px; border-width: 2px; }
+@keyframes phoShim { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .pho__t.is-load { animation: none; } }
+@media (max-width: 860px) { .pho__t { width: 68px; height: 68px; } }
+
+/* ── ดูรูปเต็ม ─────────────────────────────────────────────── */
+.lbx { position: fixed; inset: 0; z-index: 95; background: rgba(30, 22, 15, 0.94);
+  display: flex; flex-direction: column; color: #fff; }
+.lbx__bar { display: flex; align-items: center; gap: var(--sp-3);
+  padding: max(var(--sp-3), env(safe-area-inset-top)) var(--sp-4) var(--sp-3); }
+.lbx__n { font-size: var(--t-sm); opacity: 0.85; }
+.lbx__sc { font-size: var(--t-xs); padding: 2px 10px; border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.14); }
+.lbx__x { margin-left: auto; width: 40px; height: 40px; border: none; border-radius: 50%; cursor: pointer;
+  background: rgba(255, 255, 255, 0.14); color: #fff; font-size: var(--t-base); }
+.lbx__stage { position: relative; flex: 1 1 auto; min-height: 0; display: grid; place-items: center; padding: 0 var(--sp-3); }
+.lbx__img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--r-sm);
+  transition: filter .2s; }
+.lbx__img.is-thumb { filter: blur(2px); }
+.lbx__wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.lbx__wait[hidden] { display: none; }
+.lbx__nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px;
+  border: none; border-radius: var(--r-md); background: rgba(255, 255, 255, 0.14); color: #fff;
+  font-size: 2rem; line-height: 1; cursor: pointer; }
+.lbx__nav:hover { background: rgba(255, 255, 255, 0.26); }
+.lbx__nav--p { left: var(--sp-3); }
+.lbx__nav--n { right: var(--sp-3); }
+.lbx__foot { display: flex; gap: var(--sp-2); justify-content: center; flex-wrap: wrap;
+  padding: var(--sp-3) var(--sp-4) max(var(--sp-4), env(safe-area-inset-bottom)); }
+@media (max-width: 860px) { .lbx__nav { width: 38px; height: 56px; opacity: 0.8; } }
+
+/* รูปเต็มต้องอยู่ในกรอบของตัวเอง ไม่ล้นไปทับปุ่มด้านล่าง */
+.lbx__stage { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.lbx__img { width: auto; height: auto; min-height: 0; }

@@ -200,7 +200,8 @@ const Activity = {
               UI.esc(UI.thaiDate(r.date, 'short'))}${
               todayCls ? ' · วันนี้'
                 : pending ? ' · <span class="is-late">ค้าง ' + this.lateDays(r.date) + ' วัน</span>' : ''} · ${
-              g.items.length} คน</small>
+              g.items.length} คน${this.classPhotos(g).length
+                ? ' · รูป ' + this.classPhotos(g).length : ''}</small>
           </div>
           <button class="btn ${pending ? 'btn--primary' : 'btn--ghost'} btn--sm"
             data-open="${UI.esc(g.key)}">${pending ? 'บันทึกกิจกรรม' : 'แก้ไข'}</button>
@@ -294,6 +295,15 @@ const Activity = {
       map[key].items.push(r);
     });
 
+    return out;
+  },
+
+  // รูปของคาบ รวมจากทุกคนในคาบ รูปเดียวผูกหลายนัดจึงต้องตัดที่ซ้ำออก
+  classPhotos(g) {
+    const seen = {}, out = [];
+    g.items.forEach(x => (x.photos || []).forEach(p => {
+      if (!seen[p.id]) { seen[p.id] = 1; out.push(p); }
+    }));
     return out;
   },
 
@@ -422,6 +432,11 @@ const Activity = {
         ${r.nextGoal ? `<p class="hrow__meta">ครั้งหน้า ${UI.esc(r.nextGoal)}</p>` : ''}
       </div>
 
+      ${this.classPhotos(g).length ? `<div class="dsection">
+        <h3 class="dsection__title">รูปกิจกรรม</h3>
+        ${Photos.strip(this.classPhotos(g), false)}
+      </div>` : ''}
+
       ${g.items.map(x => `
         <div class="dsection">
           <h3 class="dsection__title">ผลของ ${UI.esc(x.childName)}</h3>
@@ -434,6 +449,7 @@ const Activity = {
       </div>`);
 
     People.bindSheet({ close: () => UI.closeSheet() });
+    Photos.bindStrip(document.querySelector('#sheet [data-pho]'), this.classPhotos(g), {});
   },
 
 
@@ -472,6 +488,21 @@ const Activity = {
       ${People.finput('a_nextGoal', 'เป้าหมายครั้งหน้าของคาบ', r.nextGoal,
         'เช่น ฝึกกระโดดสองขาให้ต่อเนื่อง')}
 
+      <div class="field">
+        <label class="field__label">รูปกิจกรรม <small>สูงสุด ${Photos.MAX} รูป อัปครั้งเดียวทุกคนในคาบเห็น</small></label>
+        <div id="a_photos"></div>
+      </div>
+      <div class="field">
+        <label class="field__label" for="a_pscope">รูปที่เพิ่มใหม่ใช้ทำอะไร</label>
+        <select class="field__input" id="a_pscope">
+          <option value="family">ส่งให้ผู้ปกครองของเด็กในคาบนี้</option>
+          <option value="internal">เก็บไว้ดูในศูนย์เท่านั้น</option>
+          <option value="publish" disabled>ขอใช้เผยแพร่ด้วย (ยังไม่เปิดใช้ รอระบบขอความยินยอม)</option>
+        </select>
+        <p class="fhint">สองตัวเลือกแรกเป็นการบันทึกการสอนตามสัญญาบริการ ไม่ต้องขอยินยอมรายรูป
+          กดที่รูปเพื่อดูเต็มจอ เปลี่ยนขอบเขต หรือลบ</p>
+      </div>
+
       ${People.fgroup('ผลรายคน', 'เด็กแต่ละคนตอบสนองไม่เหมือนกัน บันทึกแยกกันได้')}
       ${g.items.map((x, i) => this.childBlock(x, i)).join('')}
 
@@ -503,6 +534,23 @@ const Activity = {
       save:  () => Activity.submit(g),
       del:   () => Activity.remove(g.items[0].id),
     });
+
+    // รูปผูกกับทุกนัดของเด็กที่อยู่ในฟอร์มนี้ (ทุกคนเช็กมา/สายแล้วเพราะเป็นเงื่อนไขของฟอร์ม)
+    // อัปแล้วบันทึกทันทีที่หลังบ้าน ไม่ต้องรอกดบันทึกฟอร์ม และถ้าปิดฟอร์มก็ยังอยู่
+    Photos.editor(document.getElementById('a_photos'), {
+      sessionIds: g.items.map(x => x.id),
+      photos:     this.classPhotos(g),
+      scope:      () => (document.getElementById('a_pscope') || {}).value,
+      onChange:   (list) => this.photosChanged(g, list),
+    });
+  },
+
+  // รูปเปลี่ยนแล้วหน้ารายการด้านหลังต้องเห็นตรงกัน และข้อมูลที่แคชไว้ต้องไม่เก่า
+  photosChanged(g, list) {
+    const copy = list.map(p => ({ id: p.id, scope: p.scope, at: p.at }));
+    g.items.forEach(x => { x.photos = copy.map(p => Object.assign({}, p)); });
+    API.clearCache('getActivityBoard');
+    if (typeof this.paintList === 'function' && document.getElementById('actList')) this.paintList();
   },
 
   // ผลเช็กชื่อแสดงให้ดูอย่างเดียว การเช็กชื่อทำที่หน้าเช็กชื่อ

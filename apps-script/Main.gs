@@ -131,6 +131,13 @@ const ROUTES = {
   saveActivity:     { roles: [ROLE.ADMIN, ROLE.TRAINER], fn: (s, p) => saveActivity(s, p) },
   removeActivity:   { roles: [ROLE.ADMIN],               fn: (s, p) => removeActivity(s, p) },
 
+  // รูปในบันทึกกิจกรรม — ตัวฟังก์ชันตรวจสิทธิ์รายใบเอง (ผู้ปกครองดูได้เฉพาะรูปของบุตรหลาน)
+  uploadActivityPhoto:   { roles: [ROLE.ADMIN, ROLE.TRAINER], fn: (s, p) => uploadActivityPhoto(s, p) },
+  deleteActivityPhoto:   { roles: [ROLE.ADMIN, ROLE.TRAINER], fn: (s, p) => deleteActivityPhoto(s, p) },
+  setActivityPhotoScope: { roles: [ROLE.ADMIN, ROLE.TRAINER], fn: (s, p) => setActivityPhotoScope(s, p) },
+  getPhotoThumbs:        { fn: (s, p) => getPhotoThumbs(s, p) },
+  getPhoto:              { fn: (s, p) => getPhoto(s, p) },
+
   // Phase 6 — การเงิน
   // ผู้ฝึกสอนเปิดหน้าการเงินได้ แต่เห็นเฉพาะของตัวเอง ตัวฟังก์ชันกรองเอง
   // เงินออก — ค่าสอนของผู้ฝึกสอน

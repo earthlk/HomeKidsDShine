@@ -193,7 +193,8 @@ test('ทุก action ที่อ่านข้อมูลตอบ ok ใ�
   const t = admin(g);
   const readers = Object.keys(g.api.ROUTES)
     .filter(a => /^get/.test(a) && a !== 'getPayQR' && a !== 'getPayoutDetail' &&
-                 a !== 'getMyCourseDetail');
+                 a !== 'getMyCourseDetail' &&
+                 a !== 'getPhoto');   // ต้องมี id ของรูปที่มีอยู่จริง มีเทสแยกใน section รูปกิจกรรม
   const bad = [];
   readers.forEach(a => {
     const r = g.call(a, {}, t);
@@ -1466,6 +1467,198 @@ test('getSchedule ส่งรายชื่อผู้ฝึกสอนใ�
 
   const p = g.call('getSchedule', w, parent(g));
   assert.strictEqual(p.data.trainers.length, 0, 'ผู้ปกครองไม่ควรได้รายชื่อผู้ฝึกสอน');
+});
+
+// ── รูปกิจกรรม ──────────────────────────────────────────────
+
+// JPEG เล็ก ๆ ที่ผ่านการตรวจไบต์ (FF D8 FF) ไม่ต้องเป็นรูปจริง เพราะหลังบ้านไม่ถอดรหัสภาพ
+function jpegUrl(n, first) {
+  const bytes = Buffer.alloc(n || 400, 7);
+  (first || [0xFF, 0xD8, 0xFF, 0xE0]).forEach((b, i) => { bytes[i] = b; });
+  return 'data:image/jpeg;base64,' + bytes.toString('base64');
+}
+
+// นัดที่เกิดขึ้นแล้ว ยังไม่ได้เช็กชื่อ เลือกตามผู้สอน/เด็กได้
+function freeSession(g, pick) {
+  const enr = g.api.readAll('Enrollments');
+  return g.api.readAll('Sessions').filter(s =>
+    !s.attendance && s.status !== 'cancelled' && String(s.date) <= g.api.todayTH())
+    .filter(s => !pick || pick(s, enr.find(e => String(e.id) === String(s.enrollmentId)) || {}));
+}
+
+function presentSession(g, t, pick) {
+  const s = freeSession(g, pick)[0];
+  assert.ok(s, 'ไม่มีนัดสำหรับทดสอบรูป');
+  assert.ok(g.call('markAttendance', { id: s.id, attendance: 'present' }, t).ok);
+  return s;
+}
+
+function upPhoto(g, t, ids, extra) {
+  return g.call('uploadActivityPhoto', Object.assign(
+    { sessionIds: [].concat(ids), full: jpegUrl(900), thumb: jpegUrl(400), scope: 'family' }, extra || {}), t);
+}
+
+test('รูปกิจกรรม: อัปได้เฉพาะเด็กที่เช็กมา/สาย เก็บเป็นไฟล์ส่วนตัวสองไฟล์ (เต็ม+ย่อ)', () => {
+  const g = boot();
+  const t = admin(g);
+  const s = freeSession(g)[0];
+
+  const no = upPhoto(g, t, s.id);
+  assert.strictEqual(no.ok, false, 'เด็กที่ยังไม่เช็กชื่อต้องแนบรูปไม่ได้');
+  assert.strictEqual(Object.keys(g.drive.files).length, 0);
+
+  assert.ok(g.call('markAttendance', { id: s.id, attendance: 'late' }, t).ok);
+  const r = upPhoto(g, t, s.id);
+  assert.ok(r.ok, r.message);
+  assert.strictEqual(Object.keys(g.drive.files).length, 2, 'ต้องมีไฟล์รูปเต็มกับรูปย่อ');
+
+  const row = g.api.readAll('Photos')[0];
+  assert.strictEqual(row.scope, 'family');
+  assert.ok(String(row.linkedId).indexOf(',' + s.id + ',') >= 0);
+  assert.ok(!row.fileUrl && !row.thumbUrl, 'ห้ามเก็บ URL ของไดรฟ์ไว้ในชีต');
+  assert.ok(String(row.fileName).indexOf('.jpg') > 0);
+
+  const board = g.call('getActivityBoard', {}, t).data.rows.find(x => String(x.id) === String(s.id));
+  assert.strictEqual(board.photos.length, 1);
+  assert.strictEqual(board.photos[0].id, r.data.photo.id);
+});
+
+test('รูปกิจกรรม: ปฏิเสธไฟล์ที่ไม่ใช่ JPEG จริง ใหญ่เกิน ขอบเขตแปลก และเกินหกรูป', () => {
+  const g = boot();
+  const t = admin(g);
+  const s = presentSession(g, t);
+
+  const bad = [
+    { full: 'data:image/png;base64,AAAA' },
+    { full: jpegUrl(900, [0x89, 0x50, 0x4E, 0x47]) },               // PNG ที่แกล้งใส่ชนิดเป็น jpeg
+    { full: jpegUrl(1700000) },
+    { thumb: jpegUrl(130000) },
+    { full: 'ไม่ใช่รูป' },
+    { scope: 'publish' },                                              // ยังไม่มีระบบยินยอม
+    { scope: 'everyone' },
+  ];
+  bad.forEach(x => assert.strictEqual(upPhoto(g, t, s.id, x).ok, false, JSON.stringify(Object.keys(x))));
+  assert.strictEqual(g.api.readAll('Photos').length, 0);
+  assert.strictEqual(Object.keys(g.drive.files).length, 0, 'รูปที่ไม่ผ่านต้องไม่ถูกสร้างในไดรฟ์');
+
+  for (let i = 0; i < 6; i++) assert.ok(upPhoto(g, t, s.id).ok, 'รูปที่ ' + (i + 1));
+  const seventh = upPhoto(g, t, s.id);
+  assert.strictEqual(seventh.ok, false);
+  assert.ok(String(seventh.message).indexOf('6') >= 0, seventh.message);
+});
+
+test('รูปกิจกรรม: ผู้สอนแนบ/ลบ/ดูได้เฉพาะคาบของตัวเอง และผู้ปกครองแนบไม่ได้', () => {
+  const g = boot();
+  const a = admin(g), tr = trainer(g), pa = parent(g);
+
+  // นัดของผู้สอนคนอื่นที่เช็กมาแล้ว (ข้อมูลตั้งต้นมีให้ ไม่ต้องเช็กเพิ่ม)
+  const other = g.api.readAll('Sessions').find(s => String(s.trainerId) !== 'T1' &&
+    s.attendance === 'present' && String(s.date) <= g.api.todayTH());
+  assert.ok(other);
+  assert.strictEqual(upPhoto(g, tr, other.id).ok, false, 'ผู้สอนอัปรูปให้คาบของคนอื่นได้');
+
+  const photo = upPhoto(g, a, other.id).data.photo.id;
+  assert.strictEqual(g.call('getPhoto', { id: photo }, tr).ok, false, 'ผู้สอนเห็นรูปของคาบคนอื่น');
+  assert.strictEqual(g.call('deleteActivityPhoto', { id: photo }, tr).ok, false);
+  assert.strictEqual(Object.keys(g.call('getPhotoThumbs', { ids: [photo] }, tr).data.thumbs).length, 0);
+
+  const mine = freeSession(g, s => String(s.trainerId) === 'T1')[0];
+  assert.ok(g.call('markAttendance', { id: mine.id, attendance: 'present' }, tr).ok);
+  const own = upPhoto(g, tr, mine.id);
+  assert.ok(own.ok, own.message);
+  assert.ok(g.call('getPhoto', { id: own.data.photo.id }, tr).ok);
+
+  [['uploadActivityPhoto', { sessionIds: [mine.id], full: jpegUrl(), thumb: jpegUrl() }],
+   ['deleteActivityPhoto', { id: own.data.photo.id }],
+   ['setActivityPhotoScope', { id: own.data.photo.id, scope: 'internal' }]].forEach(([act, p]) => {
+    const r = g.call(act, p, pa);
+    assert.strictEqual(r.ok, false, act);
+    assert.strictEqual(r.code, 'FORBIDDEN', act);
+  });
+});
+
+test('รูปกิจกรรม: ผู้ปกครองเห็นเฉพาะรูปที่ส่งถึงผู้ปกครอง ของคาบที่บันทึกแล้ว ของบุตรหลานตัวเอง', () => {
+  const g = boot();
+  const a = admin(g), pa = parent(g);
+  const kids = ['C1', 'C5'];
+
+  const mine  = presentSession(g, a, (s, e) => kids.indexOf(String(e.childId)) >= 0);
+  const notMy = presentSession(g, a, (s, e) => kids.indexOf(String(e.childId)) < 0);
+
+  const fam = upPhoto(g, a, mine.id, { scope: 'family' }).data.photo.id;
+  const inn = upPhoto(g, a, mine.id, { scope: 'internal' }).data.photo.id;
+  const oth = upPhoto(g, a, notMy.id, { scope: 'family' }).data.photo.id;
+
+  // คาบยังไม่บันทึกกิจกรรม ผู้ปกครองต้องยังไม่เห็นอะไร
+  assert.strictEqual(g.call('getPhoto', { id: fam }, pa).ok, false, 'เห็นรูปก่อนครูบันทึกกิจกรรม');
+
+  assert.ok(g.call('saveActivity', { summary: 'ฝึกทรงตัว', children: [{ sessionId: mine.id }] }, a).ok);
+  assert.ok(g.call('saveActivity', { summary: 'ฝึกทรงตัว', children: [{ sessionId: notMy.id }] }, a).ok);
+
+  const ok = g.call('getPhoto', { id: fam }, pa);
+  assert.ok(ok.ok, ok.message);
+  assert.ok(ok.data.dataUrl.indexOf('data:image/jpeg;base64,') === 0);
+  assert.strictEqual(g.call('getPhoto', { id: inn }, pa).ok, false, 'เห็นรูปที่เก็บไว้ดูในศูนย์เท่านั้น');
+  assert.strictEqual(g.call('getPhoto', { id: oth }, pa).ok, false, 'เห็นรูปของบุตรหลานคนอื่น');
+
+  const th = g.call('getPhotoThumbs', { ids: [fam, inn, oth] }, pa).data.thumbs;
+  assert.strictEqual(Object.keys(th).join(','), fam);
+
+  const rows = g.call('getActivityBoard', {}, pa).data.rows;
+  const row  = rows.find(x => String(x.id) === String(mine.id));
+  assert.strictEqual(row.photos.map(x => x.id).join(','), fam, 'บอร์ดของผู้ปกครองต้องมีแต่รูปที่เห็นได้');
+  assert.ok(rows.every(x => String(x.id) !== String(notMy.id)));
+});
+
+test('รูปกิจกรรม: ลบรูปแล้วไฟล์ในไดรฟ์ถูกทิ้งขยะ และลบบันทึกกิจกรรมแล้วรูปของนัดนั้นไม่ค้าง', () => {
+  const g = boot();
+  const a = admin(g);
+  const s = presentSession(g, a);
+  assert.ok(g.call('saveActivity', { summary: 'x', children: [{ sessionId: s.id }] }, a).ok);
+
+  const p1 = upPhoto(g, a, s.id).data.photo.id;
+  const p2 = upPhoto(g, a, s.id).data.photo.id;
+  assert.strictEqual(Object.keys(g.drive.files).length, 4);
+
+  assert.ok(g.call('setActivityPhotoScope', { id: p1, scope: 'internal' }, a).ok);
+  assert.strictEqual(g.api.readAll('Photos').find(x => x.id === p1).scope, 'internal');
+  assert.strictEqual(g.call('setActivityPhotoScope', { id: p1, scope: 'publish' }, a).ok, false);
+
+  assert.ok(g.call('deleteActivityPhoto', { id: p1 }, a).ok);
+  assert.strictEqual(g.api.readAll('Photos').length, 1);
+  assert.strictEqual(Object.values(g.drive.files).filter(f => f.trashed).length, 2);
+
+  assert.ok(g.call('removeActivity', { sessionId: s.id }, a).ok);
+  assert.strictEqual(g.api.readAll('Photos').length, 0, 'ลบบันทึกแล้วรูปยังค้างในชีต');
+  assert.strictEqual(Object.values(g.drive.files).filter(f => !f.trashed).length, 0,
+    'ลบบันทึกแล้วรูปเด็กยังค้างในไดรฟ์');
+  assert.strictEqual(g.call('getPhoto', { id: p2 }, a).ok, false);
+});
+
+test('รูปกิจกรรม: รูปเดียวผูกหลายนัดในคาบ ถอดทีละคนแล้วรูปอยู่ต่อจนไม่เหลือใคร', () => {
+  const g = boot();
+  const a = admin(g);
+  const [s1, s2] = [presentSession(g, a), presentSession(g, a)];
+  [s1, s2].forEach(s => assert.ok(
+    g.call('saveActivity', { summary: 'x', children: [{ sessionId: s.id }] }, a).ok));
+
+  const id = upPhoto(g, a, [s1.id, s2.id]).data.photo.id;
+  const rows = g.call('getActivityBoard', {}, a).data.rows;
+  [s1, s2].forEach(s => assert.strictEqual(
+    rows.find(x => String(x.id) === String(s.id)).photos[0].id, id));
+  assert.strictEqual(g.api.readAll('Photos').length, 1, 'รูปเดียวต้องมีแถวเดียว');
+
+  g.call('removeActivity', { sessionId: s1.id }, a);
+  assert.strictEqual(g.api.readAll('Photos').length, 1, 'ยังมีนัดที่ผูกอยู่ รูปต้องไม่ถูกลบ');
+  g.call('removeActivity', { sessionId: s2.id }, a);
+  assert.strictEqual(g.api.readAll('Photos').length, 0);
+});
+
+test('รูปกิจกรรม: โค้ดหลังบ้านไม่มีคำสั่งแชร์ไฟล์ในไดรฟ์ (รูปเด็กต้องเป็นไฟล์ส่วนตัวเสมอ)', () => {
+  const src = require('fs').readFileSync(
+    require('path').join(__dirname, '..', 'apps-script', 'Photos.gs'), 'utf8')
+    .split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+  assert.ok(!/setSharing|addViewer|addEditor|setAnyone|Access\./.test(src), 'พบคำสั่งแชร์ไฟล์');
 });
 
 // ── สรุปผล ──────────────────────────────────────────────────
