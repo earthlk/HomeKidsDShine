@@ -57,7 +57,7 @@ function bandOf(age) {
 // ── ความคืบหน้าของเด็กแต่ละคน แยกตามคอร์ส ──────────────────
 // หน้าเด็กแสดงหนึ่งแถบต่อหนึ่งคอร์สที่กำลังเรียน
 // เพื่อให้เห็นงานที่ค้างทันทีโดยไม่ต้องเปิดหน้าคอร์สมาเทียบ
-function progressByChild() {
+function progressByChild(fees) {
   const enrollments = readAll(SHEET.ENROLLMENTS);
   const sessions    = readAll(SHEET.SESSIONS);
   const courseMap   = indexBy(readAll(SHEET.COURSES), 'id');
@@ -74,7 +74,7 @@ function progressByChild() {
     const k      = String(e.childId);
 
     if (!out[k]) out[k] = [];
-    out[k].push({
+    out[k].push(Object.assign({
       enrollmentId: e.id,
       courseId:     e.courseId,
       courseName:   (courseMap[String(e.courseId)] || {}).name || '',
@@ -84,16 +84,41 @@ function progressByChild() {
       // ยังไม่ได้นัด = คาบที่จ่ายเงินมาแล้วแต่ยังไม่มีวัน คือของค้างที่ต้องตาม
       unbooked:     Math.max(0, total - taught - booked),
       pct:          total ? Math.round(taught * 100 / total) : 0,
-    });
+    }, fees ? (fees[String(e.id)] || {}) : {}));
   });
 
   return out;
 }
 
+// ราคา ยอดจ่าย และยอดค้างของแต่ละรายการลงทะเบียน สำหรับป้ายสถานะค่าเรียนบนการ์ดเด็ก
+// คิดแบบเดียวกับหน้ารับเงิน (ราคาของรายการ ไม่ระบุก็ใช้ราคาคอร์ส) ราคาศูนย์คือยังไม่ได้ตั้งราคา
+// ไม่ใช่จ่ายครบ ส่งเฉพาะผู้ดูแลและผู้ปกครอง ผู้ฝึกสอนไม่ต้องเห็นเรื่องเงิน
+function feesByEnrollment() {
+  const courseMap = indexBy(readAll(SHEET.COURSES), 'id');
+  const byEnroll  = groupBy(readAll(SHEET.FEEPAYMENTS), 'enrollmentId');
+  const out = {};
+
+  readAll(SHEET.ENROLLMENTS).forEach(e => {
+    const course = courseMap[String(e.courseId)] || {};
+    const price  = Number(e.price !== '' && e.price !== null && e.price !== undefined
+      ? e.price : (course.price || 0));
+    const paid   = (byEnroll[String(e.id)] || [])
+      .reduce((sum, x) => sum + Number(x.amount || 0), 0);
+
+    out[String(e.id)] = {
+      price: price, paid: paid,
+      due: Math.max(0, price - paid),
+      feeStatus: feeStatusOf(price, paid),
+    };
+  });
+  return out;
+}
+
 // เติมข้อมูลที่หน้าจอต้องใช้ลงในข้อมูลเด็กดิบ ๆ
 // ไม่แตะฟิลด์เดิมเลย เพิ่มอย่างเดียว ฟอร์มแก้ไขจึงยังทำงานเหมือนเดิม
-function enrichChildren(children) {
-  const prog = progressByChild();
+function enrichChildren(children, opt) {
+  opt = opt || {};
+  const prog = progressByChild(opt.fees ? feesByEnrollment() : null);
 
   return children.map(c => {
     const age = ageOf(c.dob);
@@ -102,6 +127,8 @@ function enrichChildren(children) {
       ageBand:  bandOf(age),
       alerts:   childAlerts(c),
       courses:  prog[String(c.id)] || [],
+      // รหัสรูปประจำตัว (ตัวรูปขอแยกผ่าน getPhotoThumbs) มีเฉพาะที่คนนี้เห็นได้
+      photoId:  (opt.photos || {})['child:' + String(c.id)] || '',
     });
   });
 }
@@ -115,12 +142,15 @@ function getPeople(sess) {
     .filter(c => String(c.parentId) === String(pid))
     .map(c => c.nickname || c.name || '');
 
-  const bands = ageBands().concat([{ id: 'b0', label: 'ยังไม่ได้กรอกวันเกิด' }]);
+  const bands  = ageBands().concat([{ id: 'b0', label: 'ยังไม่ได้กรอกวันเกิด' }]);
+  const photos = personPhotoIds(sess);
+  const pphoto = (id) => photos['parent:' + String(id)] || '';
 
   if (sess.role === ROLE.ADMIN) {
     return {
-      parents: parents.map(p => Object.assign({}, p, { kids: kidsOf(children, p.id) })),
-      children: enrichChildren(children),
+      parents: parents.map(p => Object.assign({}, p, {
+        kids: kidsOf(children, p.id), photoId: pphoto(p.id) })),
+      children: enrichChildren(children, { photos: photos, fees: true }),
       bands: bands, canEdit: true, canManage: true,
     };
   }
@@ -135,7 +165,7 @@ function getPeople(sess) {
         phone: p.phone, phoneAlt: p.phoneAlt, lineId: p.lineId,
         kids: kidsOf(children, p.id),
       })),
-      children: enrichChildren(children),
+      children: enrichChildren(children, { photos: photos }),
       bands: bands,
       canEdit: false,
       canManage: false,
@@ -149,8 +179,9 @@ function getPeople(sess) {
   const myChildren = children.filter(c => myIds.indexOf(String(c.parentId)) >= 0);
 
   return {
-    parents:  mine.map(p => Object.assign({}, p, { kids: kidsOf(myChildren, p.id) })),
-    children: enrichChildren(myChildren),
+    parents:  mine.map(p => Object.assign({}, p, {
+      kids: kidsOf(myChildren, p.id), photoId: pphoto(p.id) })),
+    children: enrichChildren(myChildren, { photos: photos, fees: true }),
     bands:    bands,
     canEdit:  true,
     canManage: false,
@@ -309,6 +340,7 @@ function removeParent(sess, p) {
   }
 
   deleteRow(SHEET.PARENTS, p.id);
+  dropPersonPhotos('parent', p.id);
   audit(sess.userId, 'DELETE', 'parent', p.id);
   return { success: true };
 }
@@ -326,6 +358,7 @@ function removeChild(sess, p) {
   }
 
   deleteRow(SHEET.CHILDREN, p.id);
+  dropPersonPhotos('child', p.id);
   audit(sess.userId, 'DELETE', 'child', p.id);
   return { success: true };
 }

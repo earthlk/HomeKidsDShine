@@ -75,6 +75,29 @@ const Photos = {
     return { full: full, thumb: thumb };
   },
 
+  // รูปประจำตัว ตัดเป็นจัตุรัสจากกลางภาพ แล้วย่อ (ใหญ่ 1024 / ย่อ 200) ให้เหมาะกับการ์ดและวงกลมหน้าโปรไฟล์
+  async shrinkSquare(file) {
+    if (!/^image\//.test(file.type || '')) throw new Error('เลือกได้เฉพาะไฟล์รูปภาพ');
+    if (file.size > 30 * 1024 * 1024) throw new Error('ไฟล์ใหญ่เกิน 30 MB');
+    const img = await this.decode(file);
+    const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight;
+    const side = Math.min(w, h), sx = (w - side) / 2, sy = (h - side) / 2;
+    const make = (px, q) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = Math.min(px, side);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', q);
+    };
+    let full = make(1024, 0.82);
+    if (this.bytesOf(full) > 1500000) full = make(800, 0.7);
+    const thumb = make(200, 0.72);
+    if (img.close) img.close();
+    if (this.bytesOf(full) > 1500000) throw new Error('รูปนี้ใหญ่เกินไปแม้ย่อแล้ว ลองรูปอื่น');
+    return { full: full, thumb: thumb };
+  },
+
   // ── รูปย่อ ────────────────────────────────────────────────
   async ensureThumbs(ids) {
     const need = ids.filter((id, i) => id && !this._thumb[id] && ids.indexOf(id) === i);

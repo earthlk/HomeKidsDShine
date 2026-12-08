@@ -13,6 +13,10 @@
 //   3. ไม่เก็บชื่อเด็กไว้ในชื่อไฟล์ และหน้าเว็บส่งรูปที่ผ่านการย่อมาแล้ว (ตัด EXIF/ตำแหน่ง
 //      ที่ติดมากับรูปถ่ายออกหมด) หลังบ้านตรวจซ้ำว่าเป็น JPEG จริงและขนาดไม่เกินที่กำหนด
 //
+// มีรูปสองชนิดในชีตเดียวกัน แยกด้วยคอลัมน์ category
+//   activity  รูปกิจกรรมของคาบ (ผูกกับนัด)
+//   child / parent  รูปประจำตัว หนึ่งคนหนึ่งรูป อัปใหม่แล้วรูปเก่าถูกทิ้งขยะ
+//
 // รูปหนึ่งใบผูกกับหลายนัดได้ (คาบเดียวกันที่มีเด็กหลายคน) อัปครั้งเดียวทุกคนในคาบเห็น
 // ผูกด้วยคอลัมน์ linkedId รูปแบบ ",id1,id2," เพื่อให้ค้นหา id ที่ตรงกันทั้งตัวได้
 // ============================================================
@@ -294,15 +298,15 @@ function photoBlobUrl(fileId) {
 }
 
 function photoForViewer(sess, id) {
-  const ph = photoRows().find(x => String(x.id) === String(id));
-  if (!ph || !photoViewer(sess)(ph)) return null;
+  const ph = readAll(SHEET.PHOTOS).find(x => String(x.id) === String(id));
+  if (!ph || !photoAccess(sess)(ph)) return null;
   return ph;
 }
 
 function getPhotoThumbs(sess, p) {
   const ids = [].concat(p.ids || []).map(String).slice(0, PHOTO_BATCH_MAX);
-  const can = photoViewer(sess);
-  const all = indexBy(photoRows(), 'id');
+  const can = photoAccess(sess);
+  const all = indexBy(readAll(SHEET.PHOTOS), 'id');
 
   const thumbs = {};
   ids.forEach(id => {
@@ -322,4 +326,163 @@ function getPhoto(sess, p) {
   try { dataUrl = photoBlobUrl(ph.fileId); }
   catch (e) { throw new Error('เปิดไฟล์รูปไม่ได้ อาจถูกลบออกจากไดรฟ์'); }
   return { id: ph.id, dataUrl: dataUrl, scope: ph.scope };
+}
+
+// ── รูปประจำตัวผู้ปกครองและเด็ก ─────────────────────────────
+// หนึ่งคนหนึ่งรูป ใช้ไฟล์ส่วนตัวในโฟลเดอร์เดียวกับรูปกิจกรรม
+var PERSON_TABLE = { child: SHEET.CHILDREN, parent: SHEET.PARENTS };
+
+function personRows() {
+  return readAll(SHEET.PHOTOS).filter(x => x.category === 'child' || x.category === 'parent');
+}
+
+// ใครเห็นรูปประจำตัวของใครได้
+//   ผู้ดูแล      ทุกคน
+//   ผู้ปกครอง    ของตัวเองและบุตรหลานตัวเอง ไม่เห็นครอบครัวอื่น
+//   ผู้ฝึกสอน    เฉพาะเด็กที่ตัวเองเคยได้รับมอบสอน ไว้จำหน้าเด็กตอนรับส่ง ไม่เห็นรูปผู้ปกครอง
+function personViewer(sess) {
+  if (sess.role === ROLE.ADMIN) return () => true;
+
+  if (sess.role === ROLE.PARENT) {
+    const mine     = parentEnrollOwners(sess);
+    const children = indexBy(readAll(SHEET.CHILDREN), 'id');
+    return ph => {
+      if (ph.category === 'parent') return mine.indexOf(String(ph.linkedId)) >= 0;
+      const c = children[String(ph.linkedId)];
+      return !!c && mine.indexOf(String(c.parentId)) >= 0;
+    };
+  }
+
+  if (sess.role === ROLE.TRAINER) {
+    const me = readAll(SHEET.TRAINERS).find(t => String(t.userId) === String(sess.userId));
+    if (!me) return () => false;
+
+    const enr = indexBy(readAll(SHEET.ENROLLMENTS), 'id');
+    const taught = {};
+    readAll(SHEET.SESSIONS).forEach(s => {
+      if (String(s.trainerId) !== String(me.id)) return;
+      const e = enr[String(s.enrollmentId)];
+      if (e) taught[String(e.childId)] = true;
+    });
+    return ph => ph.category === 'child' && !!taught[String(ph.linkedId)];
+  }
+
+  return () => false;
+}
+
+// รหัสผู้ปกครองที่บัญชีนี้เป็นเจ้าของ (ชื่อฟังก์ชัน myParentIds อยู่ใน People.gs)
+function parentEnrollOwners(sess) {
+  return myParentIds(sess);
+}
+
+// สิทธิ์ดูรวมทุกชนิดของรูป ใช้กับคำสั่งส่งรูปให้หน้าเว็บ
+function photoAccess(sess) {
+  const act = photoViewer(sess);
+  const per = personViewer(sess);
+  return ph => {
+    if (ph.category === 'activity') return act(ph);
+    if (ph.category === 'child' || ph.category === 'parent') return per(ph);
+    return false;
+  };
+}
+
+// แผนที่ "child:id" / "parent:id" → รหัสรูป เฉพาะที่คนนี้เห็นได้ ใช้แนบไปกับข้อมูลหน้าเด็กและผู้ปกครอง
+function personPhotoIds(sess) {
+  const can = personViewer(sess);
+  const out = {};
+  personRows().forEach(ph => {
+    if (can(ph)) out[ph.category + ':' + String(ph.linkedId)] = ph.id;
+  });
+  return out;
+}
+
+// แก้รูปได้เฉพาะผู้ดูแล และผู้ปกครองกับข้อมูลของตัวเอง/บุตรหลานตัวเอง
+function personOwned(sess, kind, id) {
+  if (!PERSON_TABLE[kind]) throw new Error('ชนิดข้อมูลไม่ถูกต้อง');
+  const row = readOne(PERSON_TABLE[kind], id);
+  if (!row) throw new Error(kind === 'child' ? 'ไม่พบข้อมูลเด็ก' : 'ไม่พบผู้ปกครอง');
+
+  if (sess.role === ROLE.ADMIN) return row;
+  if (sess.role === ROLE.PARENT) {
+    const owner = kind === 'parent' ? String(row.id) : String(row.parentId);
+    if (myParentIds(sess).indexOf(owner) >= 0) return row;
+  }
+  throw new Error('แก้รูปได้เฉพาะข้อมูลของตัวเองและบุตรหลาน');
+}
+
+function setPersonPhoto(sess, p) {
+  const kind = String(p.kind || '');
+  const id   = String(p.id || '');
+  personOwned(sess, kind, id);
+
+  const full  = photoDecode(p.full,  PHOTO_FULL_MAX,  'รูป');
+  const thumb = photoDecode(p.thumb, PHOTO_THUMB_MAX, 'รูปย่อ');
+
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); }
+  catch (e) { throw new Error('ระบบกำลังรับรูปอื่นอยู่ ลองใหม่อีกครั้ง'); }
+
+  let fileId = '', thumbId = '', inserted = false;
+  try {
+    const old    = personRows().filter(x => x.category === kind && String(x.linkedId) === id);
+    const photo  = newId();
+    const folder = photoRoot();
+    fileId  = folder.createFile(Utilities.newBlob(full,  'image/jpeg', photo + '.jpg')).getId();
+    thumbId = folder.createFile(Utilities.newBlob(thumb, 'image/jpeg', photo + '_thumb.jpg')).getId();
+
+    insertRow(SHEET.PHOTOS, {
+      id:          photo,
+      fileId:      fileId,
+      thumbFileId: thumbId,
+      fileName:    photo + '.jpg',
+      mimeType:    'image/jpeg',
+      category:    kind,
+      linkedId:    id,
+      scope:       'profile',
+      bytes:       full.length,
+      uploadedBy:  String(sess.userId),
+      uploadedAt:  nowTH(),
+    });
+    inserted = true;
+
+    // สร้างรูปใหม่สำเร็จแล้วค่อยทิ้งรูปเก่า ถ้าลำดับกลับกันแล้วอัปใหม่พลาด คนจะเหลือไม่มีรูปเลย
+    old.forEach(o => {
+      photoTrash(o.fileId, o.thumbFileId);
+      deleteRow(SHEET.PHOTOS, o.id);
+    });
+
+    audit(sess.userId, 'SET_PHOTO', kind, id);
+    return { photoId: photo };
+
+  } catch (e) {
+    if (!inserted) photoTrash(fileId, thumbId);
+    throw e;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function removePersonPhoto(sess, p) {
+  const kind = String(p.kind || '');
+  const id   = String(p.id || '');
+  personOwned(sess, kind, id);
+
+  const rows = personRows().filter(x => x.category === kind && String(x.linkedId) === id);
+  if (!rows.length) throw new Error('ยังไม่มีรูปประจำตัว');
+  rows.forEach(o => {
+    photoTrash(o.fileId, o.thumbFileId);
+    deleteRow(SHEET.PHOTOS, o.id);
+  });
+  audit(sess.userId, 'DELETE_PHOTO', kind, id);
+  return { success: true };
+}
+
+// ลบคนแล้วรูปของคนนั้นต้องไม่ค้างในไดรฟ์
+function dropPersonPhotos(kind, id) {
+  personRows()
+    .filter(x => x.category === kind && String(x.linkedId) === String(id))
+    .forEach(o => {
+      photoTrash(o.fileId, o.thumbFileId);
+      deleteRow(SHEET.PHOTOS, o.id);
+    });
 }

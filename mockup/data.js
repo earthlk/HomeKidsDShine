@@ -148,7 +148,7 @@ const ICO = {
 const NAV = {
   admin: [
     ['home', 'ภาพรวม', 'home'], ['cal', 'ตารางนัด', 'calendar'],
-    ['act', 'บันทึกกิจกรรม', 'note'], ['att', 'เช็กชื่อ', 'check', 3],
+    ['att', 'เช็กชื่อ', 'check', 3], ['act', 'บันทึกกิจกรรม', 'note'],
     ['kids', 'เด็กและผู้ปกครอง', 'people'], ['trainer', 'ผู้ฝึกสอน', 'whistle'],
     ['course', 'คอร์ส', 'book'], ['income', 'รับเงิน', 'wallet'],
     ['payout', 'จ่ายค่าสอน', 'payout'], ['expense', 'รายจ่าย', 'payout'],
@@ -157,7 +157,7 @@ const NAV = {
   ],
   trainer: [
     ['home', 'ภาพรวม', 'home'], ['cal', 'ตารางสอน', 'calendar'],
-    ['act', 'บันทึกกิจกรรม', 'note'], ['att', 'เช็กชื่อ', 'check', 1],
+    ['att', 'เช็กชื่อ', 'check', 1], ['act', 'บันทึกกิจกรรม', 'note'],
     ['course', 'คอร์ส', 'book'], ['payout', 'ค่าสอนของฉัน', 'wallet'],
   ],
   parent: [

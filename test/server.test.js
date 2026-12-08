@@ -1661,6 +1661,98 @@ test('รูปกิจกรรม: โค้ดหลังบ้านไม
   assert.ok(!/setSharing|addViewer|addEditor|setAnyone|Access\./.test(src), 'พบคำสั่งแชร์ไฟล์');
 });
 
+// ── รูปประจำตัว ─────────────────────────────────────────────
+
+function personUp(g, t, kind, id, n) {
+  return g.call('setPersonPhoto', { kind: kind, id: id, full: jpegUrl(n || 900), thumb: jpegUrl(300) }, t);
+}
+
+test('รูปประจำตัว: ผู้ดูแลอัปรูปเด็ก/ผู้ปกครองได้ อัปใหม่แล้วรูปเก่าถูกแทนที่ (หนึ่งคนหนึ่งรูป)', () => {
+  const g = boot(); const a = admin(g);
+  const r1 = personUp(g, a, 'child', 'C1');
+  assert.ok(r1.ok, r1.message);
+  assert.ok(personUp(g, a, 'parent', 'P1').ok);
+  const files1 = g.drive.files ? g.drive.files.length : null;
+  const r2 = personUp(g, a, 'child', 'C1', 1200);
+  assert.ok(r2.ok);
+  const rows = g.api.readAll('Photos').filter(x => x.category === 'child' && String(x.linkedId) === 'C1');
+  assert.strictEqual(rows.length, 1);
+  assert.strictEqual(rows[0].id, r2.data.photoId);
+  const ppl = g.call('getPeople', {}, a).data;
+  assert.strictEqual(ppl.children.find(c => c.id === 'C1').photoId, r2.data.photoId);
+  assert.ok(ppl.parents.find(p => p.id === 'P1').photoId);
+  assert.ok(g.call('removePersonPhoto', { kind: 'child', id: 'C1' }, a).ok);
+  assert.strictEqual(g.api.readAll('Photos').filter(x => x.category === 'child').length, 0);
+  assert.ok(!g.call('removePersonPhoto', { kind: 'child', id: 'C1' }, a).ok);
+});
+
+test('รูปประจำตัว: ผู้ปกครองแก้ได้เฉพาะของครอบครัวตัวเอง ผู้ฝึกสอนแก้ไม่ได้', () => {
+  const g = boot(); const p = parent(g);
+  assert.ok(personUp(g, p, 'child', 'C1').ok);
+  assert.ok(personUp(g, p, 'parent', 'P1').ok);
+  const other = g.api.readAll('Children').find(c => String(c.parentId) !== 'P1');
+  assert.ok(!personUp(g, p, 'child', other.id).ok, 'แก้รูปเด็กครอบครัวอื่นไม่ได้');
+  assert.ok(!personUp(g, p, 'parent', 'P2').ok);
+  assert.ok(!personUp(g, trainer(g), 'child', 'C1').ok);
+  assert.ok(!personUp(g, p, 'user', 'C1').ok, 'ชนิดข้อมูลแปลก');
+});
+
+test('รูปประจำตัว: ตรวจไฟล์ (ต้องเป็น JPEG ไม่ใหญ่เกิน)', () => {
+  const g = boot(); const a = admin(g);
+  const bad = g.call('setPersonPhoto', { kind: 'child', id: 'C1',
+    full: jpegUrl(900, [1, 2, 3, 4]), thumb: jpegUrl(300) }, a);
+  assert.ok(!bad.ok);
+  const big = g.call('setPersonPhoto', { kind: 'child', id: 'C1',
+    full: jpegUrl(1700000), thumb: jpegUrl(300) }, a);
+  assert.ok(!big.ok);
+  assert.strictEqual(g.api.readAll('Photos').length, 0);
+});
+
+test('รูปประจำตัว: การมองเห็น — ผู้ปกครองเห็นแค่ของตัวเอง ผู้ฝึกสอนเห็นเฉพาะเด็กที่เคยสอน ไม่เห็นรูปผู้ปกครอง', () => {
+  const g = boot(); const a = admin(g);
+  const kids = g.api.readAll('Children');
+  kids.forEach(c => assert.ok(personUp(g, a, 'child', c.id).ok));
+  g.api.readAll('Parents').forEach(x => assert.ok(personUp(g, a, 'parent', x.id).ok));
+
+  const pp = g.call('getPeople', {}, parent(g)).data;
+  assert.ok(pp.children.length > 0);
+  pp.children.forEach(c => assert.ok(c.photoId, 'ลูกตัวเองต้องเห็น'));
+  pp.parents.forEach(x => assert.ok(x.photoId));
+  const mine = pp.children.map(c => String(c.id));
+  const foreign = kids.find(c => mine.indexOf(String(c.id)) < 0);
+  const fid = g.api.readAll('Photos').find(x => x.category === 'child' && String(x.linkedId) === String(foreign.id)).id;
+  assert.ok(!g.call('getPhoto', { id: fid }, parent(g)).ok, 'ห้ามเปิดรูปเด็กครอบครัวอื่น');
+  assert.strictEqual(Object.keys(g.call('getPhotoThumbs', { ids: [fid] }, parent(g)).data.thumbs).length, 0);
+
+  const tp = g.call('getPeople', {}, trainer(g)).data;
+  assert.ok(tp.children.some(c => c.photoId), 'เด็กที่เคยสอนต้องมีรูป');
+  assert.ok(tp.children.some(c => !c.photoId), 'เด็กที่ไม่เคยสอนต้องไม่มีรูป');
+  tp.parents.forEach(x => assert.ok(!x.photoId, 'ผู้ฝึกสอนไม่เห็นรูปผู้ปกครอง'));
+});
+
+test('รูปประจำตัว: ลบเด็ก/ผู้ปกครองแล้วรูปถูกลบตาม และการ์ดเด็กมีสถานะค่าเรียนเฉพาะผู้ดูแล/ผู้ปกครอง', () => {
+  const g = boot(); const a = admin(g);
+  const c = g.call('getPeople', {}, a).data.children.find(x => x.courses.length);
+  assert.ok(c.courses[0].feeStatus, 'ผู้ดูแลต้องเห็นสถานะค่าเรียน');
+  assert.ok('due' in c.courses[0]);
+  const tc = g.call('getPeople', {}, trainer(g)).data.children.find(x => x.courses.length);
+  assert.ok(!('feeStatus' in tc.courses[0]), 'ผู้ฝึกสอนห้ามเห็นข้อมูลเงิน');
+  const pc = g.call('getPeople', {}, parent(g)).data.children.find(x => x.courses.length);
+  assert.ok(pc.courses[0].feeStatus);
+
+  const nf = g.call('createFamily', { parent: { name: 'ทดสอบ รูป', phone: '0800000000' },
+    child: { name: 'น้องรูป', nickname: 'รูป' } }, a);
+  assert.ok(nf.ok, nf.message);
+  const pid = g.api.readAll('Parents').find(x => x.name === 'ทดสอบ รูป').id;
+  const cid = g.api.readAll('Children').find(x => x.name === 'น้องรูป').id;
+  assert.ok(personUp(g, a, 'child', cid).ok);
+  assert.ok(personUp(g, a, 'parent', pid).ok);
+  assert.ok(g.call('removeChild', { id: cid }, a).ok);
+  assert.strictEqual(g.api.readAll('Photos').filter(x => x.category === 'child').length, 0);
+  assert.ok(g.call('removeParent', { id: pid }, a).ok);
+  assert.strictEqual(g.api.readAll('Photos').filter(x => x.category === 'parent').length, 0);
+});
+
 // ── สรุปผล ──────────────────────────────────────────────────
 
 if (fails.length) {

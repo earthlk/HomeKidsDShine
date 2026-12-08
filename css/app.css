@@ -4332,3 +4332,12 @@ button.qrow:hover { background: var(--cream); }
 /* รูปเต็มต้องอยู่ในกรอบของตัวเอง ไม่ล้นไปทับปุ่มด้านล่าง */
 .lbx__stage { display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .lbx__img { width: auto; height: auto; min-height: 0; }
+
+/* รูปประจำตัวเด็ก/ผู้ปกครอง: <img> ซ้อนทับตัวอักษรย่อ เติมแล้วโดย Photos.hydrate */
+.pcard__avatar { position: relative; overflow: hidden; }
+.pcard__avatar img { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pcard__avatar img[src] { display: block; }
+.phototools { display: flex; gap: var(--s-2, 8px); flex-wrap: wrap; margin-top: 8px; }
+.phototools .btn { cursor: pointer; }
+
+.prog__n.is-low { color: var(--coral); font-weight: 500; }

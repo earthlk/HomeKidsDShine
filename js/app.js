@@ -13,8 +13,9 @@ const NAV = {
   admin: [
     { id: 'home',     label: 'ภาพรวม',        icon: 'home' },
     { id: 'calendar', label: 'ตารางนัด',      icon: 'calendar' },
-    { id: 'activity', label: 'บันทึกกิจกรรม', icon: 'note',   short: 'บันทึก' },
+    // เช็กชื่ออยู่ก่อนบันทึกกิจกรรม เพราะเป็นลำดับงานจริง เช็กชื่อก่อนถึงจะบันทึกกิจกรรมได้
     { id: 'attendance', label: 'เช็กชื่อ',    icon: 'check' },
+    { id: 'activity', label: 'บันทึกกิจกรรม', icon: 'note',   short: 'บันทึก' },
     { id: 'people',   label: 'เด็กและผู้ปกครอง', icon: 'people', short: 'เด็ก' },
     { id: 'trainers', label: 'ผู้ฝึกสอน',      icon: 'whistle' },
     { id: 'courses',  label: 'คอร์ส',          icon: 'book' },
@@ -31,8 +32,8 @@ const NAV = {
   trainer: [
     { id: 'home',     label: 'ภาพรวม',        icon: 'home' },
     { id: 'calendar', label: 'ตารางสอน',      icon: 'calendar' },
-    { id: 'activity', label: 'บันทึกกิจกรรม', icon: 'note', short: 'บันทึก' },
     { id: 'attendance', label: 'เช็กชื่อ',    icon: 'check' },
+    { id: 'activity', label: 'บันทึกกิจกรรม', icon: 'note', short: 'บันทึก' },
     { id: 'courses',  label: 'คอร์ส',          icon: 'book' },
     { id: 'payouts',  label: 'ค่าสอนของฉัน',  icon: 'wallet', short: 'ค่าสอน' },
   ],

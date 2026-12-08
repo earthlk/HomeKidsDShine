@@ -135,6 +135,9 @@ const ROUTES = {
   uploadActivityPhoto:   { roles: [ROLE.ADMIN, ROLE.TRAINER], fn: (s, p) => uploadActivityPhoto(s, p) },
   deleteActivityPhoto:   { roles: [ROLE.ADMIN, ROLE.TRAINER], fn: (s, p) => deleteActivityPhoto(s, p) },
   setActivityPhotoScope: { roles: [ROLE.ADMIN, ROLE.TRAINER], fn: (s, p) => setActivityPhotoScope(s, p) },
+  // รูปประจำตัว — แก้ได้เฉพาะผู้ดูแลกับผู้ปกครอง (ตัวฟังก์ชันตรวจว่าเป็นของครอบครัวตัวเองจริง)
+  setPersonPhoto:        { roles: [ROLE.ADMIN, ROLE.PARENT], fn: (s, p) => setPersonPhoto(s, p) },
+  removePersonPhoto:     { roles: [ROLE.ADMIN, ROLE.PARENT], fn: (s, p) => removePersonPhoto(s, p) },
   getPhotoThumbs:        { fn: (s, p) => getPhotoThumbs(s, p) },
   getPhoto:              { fn: (s, p) => getPhoto(s, p) },
 

@@ -174,6 +174,7 @@ const People = {
         ? People.openChildDetail(c.dataset.open)
         : People.openParentDetail(c.dataset.open);
     });
+    if (typeof Photos !== 'undefined') Photos.hydrate(box);
   },
 
   // ค้นด้วยชื่อคอร์สและชื่อลูกได้ด้วย เพราะคนถามมักจำอย่างใดอย่างหนึ่ง
@@ -213,7 +214,7 @@ const People = {
         <div class="prog">
           <div class="prog__k">
             <span class="prog__name">${UI.esc(x.courseName)}</span>
-            <span class="prog__n">${x.taught}/${x.total}${
+            <span class="prog__n${x.total - x.taught <= 1 ? ' is-low' : ''}">เหลือ ${Math.max(0, x.total - x.taught)} คาบ · ${x.taught}/${x.total}${
               x.unbooked ? ` · ยังไม่นัด ${x.unbooked}` : ''}</span>
           </div>
           <div class="bar" role="img"
@@ -228,6 +229,64 @@ const People = {
     </div>`;
   },
 
+  // ป้ายสถานะค่าเรียนต่อคอร์ส (หลังบ้านส่งมาเฉพาะผู้ดูแลและผู้ปกครอง ผู้ฝึกสอนจะไม่เห็นเลย)
+  feeChips(c) {
+    const items = (c.courses || []).filter(x => x.feeStatus && x.feeStatus !== 'paid');
+    if (!items.length) return '';
+    const label = { unpaid: 'ยังไม่ได้ชำระ', partial: 'ชำระบางส่วน', noprice: 'ยังไม่ตั้งราคา' };
+    return `<div class="pcard__alerts">${items.map(x =>
+      `<span class="pchip ${x.feeStatus === 'noprice' ? 'pchip--muted' : 'pchip--warn'}">${
+        UI.esc(x.courseName)} · ${label[x.feeStatus]}${
+        x.due > 0 ? ' ' + Number(x.due).toLocaleString('th-TH') + ' บาท' : ''}</span>`).join('')}</div>`;
+  },
+
+  // แผ่นล่าสุดที่เปิดอยู่ (แผ่นเก่าที่กำลังปิดอาจยังค้างรหัสเดียวกันชั่วครู่)
+  topSheet() {
+    const all = document.querySelectorAll('#sheet');
+    return all[all.length - 1] || document;
+  },
+
+  // วงกลมอักษรย่อ ถ้ามีรูปประจำตัวจะมี <img> ซ้อนทับ และ Photos.hydrate เติมรูปย่อให้ทีหลัง
+  avatar(x, cls) {
+    return `<div class="pcard__avatar ${cls || ''}"${x.photoId ? ` data-pid="${UI.esc(x.photoId)}"` : ''}>${
+      UI.esc(this.initial(x))}${x.photoId ? '<img alt="">' : ''}</div>`;
+  },
+
+  // ปุ่มเปลี่ยน/ลบรูปในหน้ารายละเอียด (เฉพาะคนที่มีสิทธิ์แก้)
+  photoTools(kind, x) {
+    if (!this.data.canEdit) return '';
+    return `<div class="phototools">
+      <label class="btn btn--ghost btn--sm">${x.photoId ? 'เปลี่ยนรูป' : 'เพิ่มรูป'}
+        <input type="file" accept="image/*" hidden data-pick="${kind}:${UI.esc(x.id)}"></label>
+      ${x.photoId ? `<button class="btn btn--ghost btn--sm" data-unpic="${kind}:${UI.esc(x.id)}">ลบรูป</button>` : ''}
+    </div>`;
+  },
+
+  bindPhotoTools(kind, x, reopen) {
+    const root = this.topSheet() || document;
+    const inp = root.querySelector('[data-pick]');
+    const del = root.querySelector('[data-unpic]');
+    const after = async () => { await this.reload(); reopen(x.id); };
+    if (inp) inp.onchange = async () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      try {
+        UI.toast('กำลังอัปโหลดรูป…');
+        const pics = await Photos.shrinkSquare(f);
+        const res = await API.call('setPersonPhoto', { kind: kind, id: x.id, full: pics.full, thumb: pics.thumb });
+        if (!res.ok) return UI.toast(res.message || 'อัปโหลดไม่สำเร็จ');
+        Photos._thumb[res.data.photoId] = pics.thumb;
+        UI.toast('บันทึกรูปแล้ว');
+        await after();
+      } catch (e) { UI.toast(e.message || 'อัปโหลดไม่สำเร็จ'); }
+    };
+    if (del) del.onclick = async () => {
+      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'กดอีกครั้งเพื่อลบ'; return; }
+      const res = await API.call('removePersonPhoto', { kind: kind, id: x.id });
+      if (!res.ok) return UI.toast(res.message || 'ลบไม่สำเร็จ');
+      UI.toast('ลบรูปแล้ว'); await after();
+    };
+  },
+
   // ── การ์ดเด็ก ─────────────────────────────────────────────
   childCard(c) {
     const parent = this.parentOf(c);
@@ -236,7 +295,7 @@ const People = {
     return `
       <article class="pcard ${alerts.length ? 'pcard--alert' : ''}" data-open="${UI.esc(c.id)}">
         <div class="pcard__top">
-          <div class="pcard__avatar">${UI.esc(this.initial(c))}</div>
+          ${this.avatar(c)}
           <div class="pcard__id">
             <h3 class="pcard__name">${UI.esc(c.nickname || c.name)}</h3>
             <p class="pcard__sub">${UI.esc(c.nickname ? c.name : '')}</p>
@@ -252,6 +311,7 @@ const People = {
         <div class="pcard__body">
           ${(c.courses || []).length ? '' :
             '<p class="pcard__none">ยังไม่ได้ลงคอร์ส</p>'}
+          ${this.feeChips(c)}
           ${parent ? this.row('ผู้ปกครอง',
               parent.name + (c.parentRelation ? ' (' + c.parentRelation + ')' : '') +
               (parent.phone ? ' · ' + parent.phone : '')) : ''}
@@ -270,7 +330,7 @@ const People = {
     return `
       <article class="pcard" data-open="${UI.esc(p.id)}">
         <div class="pcard__top">
-          <div class="pcard__avatar pcard__avatar--parent">${UI.esc(this.initial(p))}</div>
+          ${this.avatar(p, 'pcard__avatar--parent')}
           <div class="pcard__id">
             <h3 class="pcard__name">${UI.esc(p.name)}</h3>
             <p class="pcard__sub">${UI.esc(p.nickname || '')}</p>
@@ -299,10 +359,11 @@ const People = {
 
     UI.openSheet(`
       <div class="dhead">
-        <div class="pcard__avatar pcard__avatar--lg">${UI.esc(this.initial(c))}</div>
+        ${this.avatar(c, 'pcard__avatar--lg')}
         <div>
           <h2 class="dhead__name">${UI.esc(c.name)}</h2>
           ${c.nickname ? `<p class="dhead__sub">${UI.esc(c.nickname)}</p>` : ''}
+          ${this.photoTools('child', c)}
         </div>
       </div>
 
@@ -353,6 +414,8 @@ const People = {
       edit:  () => { UI.closeSheet(); People.openChildForm(c); },
       del:   () => People.confirmRemove('child', c.id, c.nickname || c.name),
     });
+    this.bindPhotoTools('child', c, id => People.openChildDetail(id));
+    if (typeof Photos !== 'undefined') Photos.hydrate(this.topSheet());
   },
 
   // ── รายละเอียดผู้ปกครอง ───────────────────────────────────
@@ -365,10 +428,11 @@ const People = {
 
     UI.openSheet(`
       <div class="dhead">
-        <div class="pcard__avatar pcard__avatar--parent pcard__avatar--lg">${UI.esc(this.initial(p))}</div>
+        ${this.avatar(p, 'pcard__avatar--parent pcard__avatar--lg')}
         <div>
           <h2 class="dhead__name">${UI.esc(p.name)}</h2>
           ${p.nickname ? `<p class="dhead__sub">${UI.esc(p.nickname)}</p>` : ''}
+          ${this.photoTools('parent', p)}
         </div>
       </div>
 
@@ -388,7 +452,7 @@ const People = {
       ${kids.length ? `<div class="dsection">
         <h3 class="dsection__title">บุตรหลานในความดูแล</h3>
         ${kids.map(k => `<button class="drow" data-child="${UI.esc(k.id)}">
-          <span class="pcard__avatar pcard__avatar--sm">${UI.esc(this.initial(k))}</span>
+          ${this.avatar(k, 'pcard__avatar--sm').replace('<div','<span').replace('</div>','</span>')}
           <span>
             <span class="drow__name">${UI.esc(k.name)}</span>
             <span class="drow__sub">${UI.esc(k.nickname || '')}${k.dob ? ' · ' + this.age(k.dob) : ''}</span>
@@ -414,6 +478,8 @@ const People = {
       edit:  () => { UI.closeSheet(); People.openParentForm(p); },
       del:   () => People.confirmRemove('parent', p.id, p.name),
     });
+    this.bindPhotoTools('parent', p, id => People.openParentDetail(id));
+    if (typeof Photos !== 'undefined') Photos.hydrate(this.topSheet());
   },
 
   // ── ฟอร์มผู้ปกครอง ────────────────────────────────────────
