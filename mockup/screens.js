@@ -439,45 +439,84 @@ function calGrid(role) {
       </div>`);
     return;
   }
+  // หน้าตาเดียวกับเช็กชื่อ: แถบตัวเลข แท็บ แบ่งเป็นคลาส แผงขวา
+  // งานสองหน้านี้ผู้สอนทำต่อเนื่องกันหลังสอนเสร็จ จึงใช้ท่าเดียวกัน
   add(role, 'act', 'บันทึกกิจกรรม',
-    'คิวงาน จึงเป็นแถว ใส่รูปเล็กไว้ให้จำหน้าได้ เรียงตามจำนวนวันที่ค้าง',
-    () => `<div class="ftools">
-      <div class="chipbar chipbar--tabs">
-        <button class="chipbtn is-on">รอบันทึก <span class="chipbtn__n">${role === 'admin' ? 10 : 7}</span></button>
-        <button class="chipbtn">บันทึกแล้ว <span class="chipbtn__n">23</span></button>
+    'แบ่งเป็นคลาสเหมือนหน้าเช็กชื่อ กดบันทึกที่หัวคลาสครั้งเดียวทั้งห้อง แผงขวาบอกว่าใครค้างเท่าไร',
+    () => {
+      const adm = role === 'admin';
+      // [เวลา, คอร์ส, ผู้สอน, วันที่, ค้างกี่วัน, [[ชื่อ, ชื่อเต็ม, ข้อควรระวัง, ข้อมูลประกอบ, เช็กชื่อ]]]
+      const ALL = [
+        ['16:00–17:00', 'ว่ายน้ำเบื้องต้น', 'ครูมิ้นท์', '8 ส.ค. 69', 110, [
+          ['น้องพิม', 'พิมพ์ลดา แสงทอง', '', 'อายุ 10 ปี 0 เดือน · เรียนแล้ว 3/12 คาบ', 'present']]],
+        ['09:00–10:00', 'ว่ายน้ำเบื้องต้น', 'ครูแนน', '8 ต.ค. 69', 49, [
+          ['น้องปอ', 'ปวริศ ทองดี', 'แพ้เพนนิซิลลิน', 'อายุ 8 ปี 3 เดือน · เรียนแล้ว 8/12 คาบ', 'present']]],
+        ['09:00–10:00', 'ว่ายน้ำเบื้องต้น', 'ครูแนน', '29 ต.ค. 69', 28, [
+          ['น้องมะลิ', 'มะลิวัลย์ รุ่งเรือง', 'แพ้นมวัว', 'อายุ 7 ปี 7 เดือน · เรียนแล้ว 8/12 คาบ', 'present'],
+          ['น้องปอ', 'ปวริศ ทองดี', 'แพ้เพนนิซิลลิน', 'อายุ 8 ปี 3 เดือน · เรียนแล้ว 8/12 คาบ', 'absent']]],
+        ['10:30–12:00', 'เตรียมความพร้อม', 'ครูบอล', '14 พ.ย. 69', 12, [
+          ['น้องกันต์', 'กันต์ รุ่งเรือง', '', 'อายุ 5 ปี 8 เดือน · เรียนแล้ว 2/16 คาบ', 'present'],
+          ['น้องเดช', 'ธีรเดช ทองดี', '', 'อายุ 4 ปี 4 เดือน · เรียนแล้ว 2/16 คาบ', '']]],
+      ].filter(c => adm || c[2] === 'ครูแนน');
+      const T = { present: 'มา', late: 'สาย', absent: 'ขาด' };
+      const n = ALL.reduce((t, c) => t + c[5].length, 0);
+
+      const cls = ALL.map(c => `<section class="cls">
+        <header class="cls__h">
+          <div class="cls__t"><b>${c[0]} · ${esc(c[1])}</b>
+            <small>${adm ? c[2] + ' · ' : ''}${c[3]} · <span class="is-late">ค้าง ${c[4]} วัน</span> · ${c[5].length} คน</small></div>
+          <button class="btn btn--primary btn--sm">บันทึกกิจกรรม</button>
+        </header>
+        ${c[5].map(r => `<div class="crow crow--act">
+          ${face(r[0], 36)}
+          <span class="crow__who"><b>${esc(r[0])} <em>${esc(r[1])}</em></b>
+            <small>${esc(r[3])}</small>
+            ${r[2] ? '<small class="warn">' + esc(r[2]) + '</small>' : ''}</span>
+          <span class="crow__st">${r[4]
+            ? `<span class="atag atag--${r[4]}">${T[r[4]]}</span>`
+            : '<span class="atag atag--none">ยังไม่ได้เช็กชื่อ</span>'}</span>
+        </div>`).join('')}
+      </section>`).join('');
+
+      return `<div class="lstrip">
+        <div class="lstrip__i lstrip__i--alert"><span class="lstrip__k">ค้างบันทึก</span>
+          <span class="lstrip__v">${n}</span><span class="lstrip__n">นัดที่สอนแล้วยังไม่ได้บันทึก</span></div>
+        <div class="lstrip__i"><span class="lstrip__k">ค้างนานสุด</span>
+          <span class="lstrip__v lstrip__v--warn">${adm ? 110 : 49}</span><span class="lstrip__n">วัน</span></div>
+        <div class="lstrip__i"><span class="lstrip__k">บันทึกแล้ว</span>
+          <span class="lstrip__v">23</span><span class="lstrip__n">นัดที่เขียนบันทึกไว้แล้ว</span></div>
       </div>
-      ${role === 'admin' ? `<div class="ftools__right">
-        <label class="whosel"><span class="whosel__k">ผู้สอน</span>
-          <select class="field__input"><option>ทุกคน (10)</option></select></label></div>` : ''}
-    </div>
-    <div class="irows irows--wide">
-      ${qhead(role === 'admin' ? ['เด็ก', 'คอร์ส', 'ผู้สอน', 'วันที่สอน', 'ค้างมา']
-                               : ['เด็ก', 'คอร์ส', 'วันที่สอน', 'ค้างมา'], 'qln--act')}
-      ${(role === 'admin'
-        ? [['น้องพิม', 'ว่ายน้ำเบื้องต้น', 'ครูมิ้นท์', '8 ส.ค. 69', '16:00', 110, ''],
-           ['น้องปอ', 'ว่ายน้ำเบื้องต้น', 'ครูแนน', '8 ต.ค. 69', '09:00', 49, 'แพ้เพนนิซิลลิน'],
-           ['น้องฟาง', 'ยิมนาสติกพื้นฐาน', 'ครูแนน', '12 ต.ค. 69', '13:00', 45, ''],
-           ['น้องปอ', 'ว่ายน้ำเบื้องต้น', 'ครูแนน', '22 ต.ค. 69', '09:00', 35, 'แพ้เพนนิซิลลิน'],
-           ['น้องมะลิ', 'ว่ายน้ำเบื้องต้น', 'ครูแนน', '29 ต.ค. 69', '09:00', 28, 'แพ้นมวัว'],
-           ['น้องมะลิ', 'ว่ายน้ำเบื้องต้น', 'ครูแนน', '12 พ.ย. 69', '09:00', 14, 'แพ้นมวัว'],
-           ['น้องกันต์', 'เตรียมความพร้อม', 'ครูบอล', '14 พ.ย. 69', '10:30', 12, ''],
-           ['น้องพายุ', 'ศิลปะบำบัด', 'ครูบอล', '15 พ.ย. 69', '15:30', 11, 'หอบหืด']]
-        : [['น้องปอ', 'ว่ายน้ำเบื้องต้น', '', '8 ต.ค. 69', '09:00', 49, 'แพ้เพนนิซิลลิน'],
-           ['น้องฟาง', 'ยิมนาสติกพื้นฐาน', '', '12 ต.ค. 69', '13:00', 45, ''],
-           ['น้องปอ', 'ว่ายน้ำเบื้องต้น', '', '22 ต.ค. 69', '09:00', 35, 'แพ้เพนนิซิลลิน'],
-           ['น้องมะลิ', 'ว่ายน้ำเบื้องต้น', '', '29 ต.ค. 69', '09:00', 28, 'แพ้นมวัว'],
-           ['น้องมะลิ', 'ว่ายน้ำเบื้องต้น', '', '12 พ.ย. 69', '09:00', 14, 'แพ้นมวัว'],
-           ['น้องฟาง', 'ยิมนาสติกพื้นฐาน', '', '16 พ.ย. 69', '13:00', 10, '']])
-        .map(r => qline(r[0],
-          (role === 'admin'
-            ? [[0, esc(r[0]), r[6] ? '<span class="warn">' + esc(r[6]) + '</span>' : ''],
-               [0, esc(r[1]), ''], [0, esc(r[2]), ''], [0, r[3], r[4]]]
-            : [[0, esc(r[0]), r[6] ? '<span class="warn">' + esc(r[6]) + '</span>' : ''],
-               [0, esc(r[1]), ''], [0, r[3], r[4]]])
-            .concat([[0, (r[5] > 30 ? '<span class="is-low">' : '<span>') + r[5] + ' วัน</span>',
-                      '', 'qln__c--n']]),
-          '<button class="irow__act irow__act--go">บันทึก</button>', 'qln--act')).join('')}
-    </div>`);
+      <div class="ftools">
+        <div class="chipbar chipbar--tabs">
+          <button class="chipbtn is-on">รอบันทึก <span class="chipbtn__n">${n}</span></button>
+          <button class="chipbtn">บันทึกแล้ว <span class="chipbtn__n">23</span></button>
+        </div>
+        ${adm ? `<div class="ftools__right">
+          <label class="whosel"><span class="whosel__k">ผู้สอน</span>
+            <select class="field__input"><option>ทุกคน</option></select></label></div>` : ''}
+      </div>
+      <div class="attgrid">
+        <div class="attmain">${cls}</div>
+        <aside class="attside">
+          <div class="panel">
+            <div class="panel__h">ค้างบันทึก <span>${ALL.length} คาบ</span></div>
+            <div class="attside__big">${n}<small>นัดที่รอบันทึก</small></div>
+            ${adm ? `<div class="attside__t"><span>ครูแนน<small>ตั้งแต่ 8 ต.ค. 69</small></span><b>3</b></div>
+            <div class="attside__t"><span>ครูบอล<small>ตั้งแต่ 14 พ.ย. 69</small></span><b>2</b></div>
+            <div class="attside__t"><span>ครูมิ้นท์<small>ตั้งแต่ 8 ส.ค. 69</small></span><b>1</b></div>` : ''}
+          </div>
+          <div class="panel">
+            <div class="panel__h">ค้างนานสุด <span>กดเพื่อบันทึก</span></div>
+            ${ALL.slice(0, 3).map(c => `<button class="attside__care attside__go">
+              ${face(c[5][0][0], 28)}
+              <span class="qrow__b"><b>${esc(c[1])}</b>
+                <small>${c[3]} · ${c[0].slice(0, 5)} · ${c[5].length} คน</small>
+                <small class="${c[4] > 14 ? 'warn' : ''}">ค้าง ${c[4]} วัน</small></span>
+            </button>`).join('')}
+          </div>
+        </aside>
+      </div>`;
+    });
 });
 
 // ─────────────────────────────── เด็กและผู้ปกครอง

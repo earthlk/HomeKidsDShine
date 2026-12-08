@@ -7,6 +7,7 @@ const Activity = {
 
   data: { rows: [], byTrainer: [], isAdmin: false, isParent: false },
   tab:  'pending',
+  who:  '',            // ตัวกรองผู้สอนของผู้ดูแล (trainerId)
 
   // ทักษะที่ศูนย์ใช้ประเมินเป็นประจำ กดเลือกเร็วกว่าพิมพ์เอง
   SKILLS: ['การทรงตัว', 'กล้ามเนื้อมัดใหญ่', 'กล้ามเนื้อมัดเล็ก', 'การประสานงาน',
@@ -43,27 +44,69 @@ const Activity = {
       return;
     }
 
-    el.innerHTML = `
-      ${this.data.isAdmin ? this.trainerSummary(pending) : ''}
+    // หน้าตาเดียวกับหน้าเช็กชื่อ: แถบตัวเลข แท็บ แล้วแบ่งเป็นคลาสพร้อมแผงขวา
+    // งานทั้งสองหน้านี้ผู้สอนทำต่อเนื่องกันหลังสอนเสร็จ จึงควรใช้ท่าเดียวกัน
+    const mine  = this.visible();
+    const open  = mine.filter(r => !r.logged);
+    const done  = mine.filter(r => r.logged);
+    const old   = open.length ? Math.max.apply(null, open.map(r => this.lateDays(r.date))) : 0;
+    const names = {};
+    this.data.rows.forEach(r => { if (r.trainerId) names[r.trainerId] = r.trainerName || 'ไม่ระบุผู้สอน'; });
 
-      <div class="segbar" role="tablist">
-        <button class="segbar__btn${this.tab === 'pending' ? ' is-on' : ''}"
-          data-tab="pending" role="tab">
-          รอบันทึก <span class="segbar__count">${pending.length}</span>
-        </button>
-        <button class="segbar__btn${this.tab === 'logged' ? ' is-on' : ''}"
-          data-tab="logged" role="tab">
-          บันทึกแล้ว <span class="segbar__count">${logged.length}</span>
-        </button>
+    el.innerHTML = `
+      <div class="lstrip">
+        <div class="lstrip__i${open.length ? ' lstrip__i--alert' : ''}">
+          <span class="lstrip__k">ค้างบันทึก</span>
+          <span class="lstrip__v">${open.length}</span>
+          <span class="lstrip__n">นัดที่สอนแล้วยังไม่ได้บันทึก</span>
+        </div>
+        <div class="lstrip__i">
+          <span class="lstrip__k">ค้างนานสุด</span>
+          <span class="lstrip__v${old > 14 ? ' lstrip__v--warn' : ''}">${open.length ? old : 0}</span>
+          <span class="lstrip__n">วัน</span>
+        </div>
+        <div class="lstrip__i">
+          <span class="lstrip__k">บันทึกแล้ว</span>
+          <span class="lstrip__v">${done.length}</span>
+          <span class="lstrip__n">นัดที่เขียนบันทึกไว้แล้ว</span>
+        </div>
       </div>
 
-      <div id="actList"></div>`;
+      <div class="ftools">
+        <div class="chipbar chipbar--tabs">
+          <button class="chipbtn${this.tab === 'pending' ? ' is-on' : ''}" data-tab="pending">
+            รอบันทึก <span class="chipbtn__n">${open.length}</span></button>
+          <button class="chipbtn${this.tab === 'logged' ? ' is-on' : ''}" data-tab="logged">
+            บันทึกแล้ว <span class="chipbtn__n">${done.length}</span></button>
+        </div>
+        ${this.data.isAdmin && Object.keys(names).length > 1 ? `
+          <div class="ftools__right">
+            <label class="whosel"><span class="whosel__k">ผู้สอน</span>
+              <select class="field__input" id="actWho">
+                <option value="">ทุกคน</option>
+                ${Object.keys(names).map(id => `<option value="${UI.esc(id)}"${
+                  String(this.who) === String(id) ? ' selected' : ''}>${UI.esc(names[id])}</option>`).join('')}
+              </select></label>
+          </div>` : ''}
+      </div>
+
+      <div class="attgrid">
+        <div class="attmain"><div id="actList"></div></div>
+        <aside class="attside" id="actSide"></aside>
+      </div>`;
 
     el.querySelectorAll('[data-tab]').forEach(b => {
       b.onclick = () => { Activity.tab = b.dataset.tab; Activity.paint(el); };
     });
+    const sel = el.querySelector('#actWho');
+    if (sel) sel.onchange = () => { Activity.who = sel.value; Activity.paint(el); };
 
     this.paintList();
+  },
+
+  // ผู้ดูแลกรองตามผู้สอนได้ ผู้สอนเห็นของตัวเองอยู่แล้วจากหลังบ้าน
+  visible() {
+    return this.data.rows.filter(r => !this.who || String(r.trainerId) === String(this.who));
   },
 
   // สรุปว่าใครค้างบันทึกกี่รายการ เพื่อให้ตามงานถูกคน
@@ -88,7 +131,9 @@ const Activity = {
     if (!box) return;
 
     const pending = this.tab === 'pending';
-    const rows    = this.data.rows.filter(r => r.logged !== pending);
+    const rows    = (this.data.isParent ? this.data.rows : this.visible())
+      .filter(r => r.logged !== pending);
+    if (!this.data.isParent) this.paintSide();
 
     if (!rows.length) {
       box.innerHTML = this.data.isParent
@@ -103,6 +148,19 @@ const Activity = {
     // จัดกลุ่มคาบสอนที่มีเด็กหลายคน ครูจะได้บันทึกทีเดียวจบ
     const groups = this.groupRows(rows);
 
+    if (!this.data.isParent) {
+      // ค้างนานสุดขึ้นก่อน เพราะเป็นงานที่ต้องรีบตาม ส่วนที่บันทึกแล้วเอาใหม่สุดก่อน
+      groups.sort((x, y) => {
+        const k = (g) => String(g.lead.date) + String(g.lead.startTime);
+        return pending ? k(x).localeCompare(k(y)) : k(y).localeCompare(k(x));
+      });
+      box.innerHTML = groups.map(g => this.classBlock(g)).join('');
+      box.querySelectorAll('[data-open]').forEach(b => {
+        b.onclick = () => Activity.openForm(b.dataset.open);
+      });
+      return;
+    }
+
     box.innerHTML = `<div class="qlist">
       ${this.head()}
       ${groups.map(g => this.line(g)).join('')}
@@ -112,6 +170,105 @@ const Activity = {
       b.onclick = () => Activity.isParent()
         ? Activity.openDetail(b.dataset.open)
         : Activity.openForm(b.dataset.open);
+    });
+  },
+
+  // ── คลาส ──────────────────────────────────────────────────
+  classBlock(g) {
+    const r       = g.lead;
+    const pending = this.tab === 'pending';
+    const todayCls = String(r.date) === String(UI.today());
+    const admin   = !!this.data.isAdmin;
+
+    return `
+      <section class="cls">
+        <header class="cls__h">
+          <div class="cls__t">
+            <b>${UI.esc(r.startTime)}–${UI.esc(r.endTime)} · ${UI.esc(r.courseName || 'ไม่ระบุคอร์ส')}</b>
+            <small>${admin && r.trainerName ? UI.esc(r.trainerName) + ' · ' : ''}${
+              UI.esc(UI.thaiDate(r.date, 'short'))}${
+              todayCls ? ' · วันนี้'
+                : pending ? ' · <span class="is-late">ค้าง ' + this.lateDays(r.date) + ' วัน</span>' : ''} · ${
+              g.items.length} คน</small>
+          </div>
+          <button class="btn ${pending ? 'btn--primary' : 'btn--ghost'} btn--sm"
+            data-open="${UI.esc(g.key)}">${pending ? 'บันทึกกิจกรรม' : 'แก้ไข'}</button>
+        </header>
+        ${!pending && r.summary ? `<p class="cls__note">${UI.esc(r.summary)}</p>` : ''}
+        ${g.items.map(x => this.kidRow(x, g.key)).join('')}
+      </section>`;
+  },
+
+  kidRow(x, key) {
+    const dob = x.dob && typeof People !== 'undefined' ? People.age(x.dob) : '';
+    const facts = [
+      dob ? 'อายุ ' + dob : '',
+      x.total ? 'เรียนแล้ว ' + x.taught + '/' + x.total + ' คาบ' : '',
+    ].filter(Boolean).join(' · ');
+    const att = x.attendance ? Attend.MARK[x.attendance] : '';
+
+    return `
+      <div class="crow crow--act">
+        ${UI.face(x.childName, 36)}
+        <span class="crow__who"><b>${UI.esc(x.childName)}${
+          x.childFull && x.childFull !== x.childName ? ' <em>' + UI.esc(x.childFull) + '</em>' : ''}</b>
+          ${facts ? `<small>${UI.esc(facts)}</small>` : ''}
+          ${(x.alerts || []).length ? `<small class="warn">${UI.esc(x.alerts.join(' · '))}</small>` : ''}
+          ${x.logged && x.note ? `<small class="crow__note">${UI.esc(x.note)}</small>` : ''}</span>
+        <span class="crow__st">
+          ${x.logged && x.rating
+            ? `<span class="qln__stars">${'★'.repeat(Number(x.rating))}</span>` : ''}
+          ${att
+            ? `<span class="atag atag--${UI.esc(x.attendance)}">${UI.esc(att)}</span>`
+            : '<span class="atag atag--none">ยังไม่ได้เช็กชื่อ</span>'}
+        </span>
+      </div>`;
+  },
+
+  // ── แผงด้านขวา ────────────────────────────────────────────
+  paintSide() {
+    const el = document.getElementById('actSide');
+    if (!el) return;
+
+    const open   = this.visible().filter(r => !r.logged);
+    const groups = this.groupRows(open).sort((x, y) =>
+      (String(x.lead.date) + x.lead.startTime).localeCompare(String(y.lead.date) + y.lead.startTime));
+    const by = {};
+    open.forEach(r => {
+      const k = String(r.trainerId);
+      if (!by[k]) by[k] = { name: r.trainerName || 'ไม่ระบุผู้สอน', n: 0, oldest: r.date };
+      by[k].n++;
+      if (String(r.date) < String(by[k].oldest)) by[k].oldest = r.date;
+    });
+    const trainers = Object.keys(by).map(k => by[k]).sort((a, b) => b.n - a.n);
+
+    el.innerHTML = `
+      <div class="panel">
+        <div class="panel__h">ค้างบันทึก <span>${groups.length} คาบ</span></div>
+        ${open.length ? `
+          <div class="attside__big">${open.length}<small>นัดที่รอบันทึก</small></div>
+          ${this.data.isAdmin && trainers.length > 1 ? trainers.map(t => `
+            <div class="attside__t"><span>${UI.esc(t.name)}
+              <small>ตั้งแต่ ${UI.esc(UI.thaiDate(t.oldest, 'short'))}</small></span>
+              <b>${t.n}</b></div>`).join('') : ''}`
+          : '<p class="qrow__empty">บันทึกครบแล้ว ไม่มีนัดค้าง</p>'}
+      </div>
+      ${groups.length ? `
+      <div class="panel">
+        <div class="panel__h">ค้างนานสุด <span>กดเพื่อบันทึก</span></div>
+        ${groups.slice(0, 3).map(g => `
+          <button class="attside__care attside__go" data-open="${UI.esc(g.key)}">
+            ${UI.face(g.items[0].childName, 28)}
+            <span class="qrow__b"><b>${UI.esc(g.lead.courseName || 'ไม่ระบุคอร์ส')}</b>
+              <small>${UI.esc(UI.thaiDate(g.lead.date, 'short'))} · ${UI.esc(g.lead.startTime)} · ${
+                g.items.length} คน</small>
+              <small class="${this.lateDays(g.lead.date) > 14 ? 'warn' : ''}">ค้าง ${
+                this.lateDays(g.lead.date)} วัน</small></span>
+          </button>`).join('')}
+      </div>` : ''}`;
+
+    el.querySelectorAll('[data-open]').forEach(b => {
+      b.onclick = () => Activity.openForm(b.dataset.open);
     });
   },
 

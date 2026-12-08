@@ -50,6 +50,9 @@ function getActivityBoard(sess) {
   const trainerMap = indexBy(trainers, 'id');
   const actMap     = indexBy(readAll(SHEET.ACTIVITIES), 'sessionId');
 
+  // ข้อมูลประกอบรายคนที่ผู้สอนอยากเห็นตอนเขียนบันทึก เหมือนที่หน้าเช็กชื่อแสดง
+  const byEnroll = groupBy(sessions, 'enrollmentId');
+
   const rows = sessions
     .filter(s => {
       if (s.status === SESSION_STATUS.CANCELLED) return false;
@@ -79,6 +82,11 @@ function getActivityBoard(sess) {
         trainerId:   s.trainerId,
         trainerName: (trainerMap[String(s.trainerId)] || {}).name || '',
         childName:   child.nickname || child.name || '',
+        childFull:   child.name || '',
+        dob:         child.dob || '',
+        taught:      (byEnroll[String(s.enrollmentId)] || [])
+                       .filter(x => x.status === SESSION_STATUS.COMPLETED).length,
+        total:       Number(enr.totalSessions) || 0,
         courseName:  course.name || '',
         alerts:      childAlerts(child),
         // ฟอร์มบันทึกกิจกรรมเช็กชื่อได้ด้วย จึงต้องรู้ว่าคาบนี้เช็กไปแล้วหรือยัง

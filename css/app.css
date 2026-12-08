@@ -4244,3 +4244,25 @@ button.qrow:hover { background: var(--cream); }
   .crow { grid-template-columns: 36px minmax(0, 1fr); }
   .cls__h .cls__save, .cls__h .cls__all { flex: 1 1 0; }
 }
+
+/* ── หน้าบันทึกกิจกรรม: ใช้คลาสเดียวกับเช็กชื่อ ─────────────── */
+.cls__note { margin: 0; padding: var(--sp-2) var(--sp-4); font-size: var(--t-sm); color: var(--ink-soft);
+  border-bottom: 1px solid var(--line-soft); }
+.crow--act { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.crow__st { display: flex; align-items: center; gap: var(--sp-3); justify-content: flex-end; }
+.crow__note { color: var(--ink-soft); font-style: italic; }
+.atag { font-size: var(--t-xs); padding: 3px 10px; border-radius: var(--r-pill); white-space: nowrap;
+  background: var(--line-soft); color: var(--ink-soft); }
+.atag--present { background: var(--sage-tint); color: var(--sage); }
+.atag--late    { background: var(--honey-tint); color: var(--honey); }
+.atag--absent  { background: var(--coral-tint); color: var(--coral); }
+.atag--none    { background: transparent; border: 1px dashed var(--line); color: var(--mist); }
+.attside__go { width: 100%; background: none; border: none; border-top: 1px solid var(--line-soft);
+  text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.attside__go:hover { background: var(--cream); }
+@media (max-width: 860px) {
+  .crow--act { grid-template-columns: 36px minmax(0, 1fr); }
+  .crow--act .crow__st { grid-column: 2; justify-content: flex-start; }
+}
+.attside .panel > .attside__t:last-child { padding-bottom: var(--sp-3); }
+.attside__t small { font-size: var(--t-xs); color: var(--mist); margin-left: 6px; }
