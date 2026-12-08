@@ -90,10 +90,21 @@ const Activity = {
           </div>` : ''}
       </div>
 
+      ${this.data.waitingCheck ? `
+        <div class="notice notice--warn actwait">
+          <span>มี ${this.data.waitingCheck} คนที่สอนแล้วแต่ยังไม่ได้เช็กชื่อ
+            บันทึกกิจกรรมได้หลังเช็กชื่อว่ามาหรือสายแล้วเท่านั้น
+            ส่วนเด็กที่ขาดจะไม่มีบันทึกกิจกรรม</span>
+          <button class="btn btn--ghost btn--sm" data-gocheck>ไปหน้าเช็กชื่อ</button>
+        </div>` : ''}
+
       <div class="attgrid">
         <div class="attmain"><div id="actList"></div></div>
         <aside class="attside" id="actSide"></aside>
       </div>`;
+
+    const go = el.querySelector('[data-gocheck]');
+    if (go) go.onclick = () => App.go('attendance');
 
     el.querySelectorAll('[data-tab]').forEach(b => {
       b.onclick = () => { Activity.tab = b.dataset.tab; Activity.paint(el); };
@@ -487,16 +498,6 @@ const Activity = {
       };
     });
 
-    document.querySelectorAll('[data-att]').forEach(b => {
-      b.onclick = () => {
-        const i = b.dataset.attkid;
-        document.getElementById('a_att_' + i).value = b.dataset.att;
-        document.querySelectorAll(`[data-attkid="${i}"]`).forEach(x => {
-          x.classList.toggle('is-on', x === b);
-        });
-      };
-    });
-
     People.bindSheet({
       close: () => UI.closeSheet(),
       save:  () => Activity.submit(g),
@@ -504,17 +505,16 @@ const Activity = {
     });
   },
 
-  // คาบที่ยังไม่เคยเช็กชื่อ ตั้งต้นว่า "มา" เพราะคนกรอกฟอร์มนี้
-  // คือคนที่เพิ่งสอนเด็กคนนี้เสร็จ แต่ยังกดเปลี่ยนเป็นสายหรือขาดได้ในแตะเดียว
-  // ตั้งต้นแบบเห็นได้ ไม่ใช่บันทึกเงียบ ๆ ตอนกดบันทึก
+  // ผลเช็กชื่อแสดงให้ดูอย่างเดียว การเช็กชื่อทำที่หน้าเช็กชื่อ
+  // เด็กที่อยู่ในฟอร์มนี้ได้ต้องเช็กว่ามาหรือสายแล้วเท่านั้น (หลังบ้านบังคับด้วย)
   childBlock(x, i) {
-    const att = x.attendance || 'present';
-
     return `
       <div class="kidblock">
         <div class="kidblock__head">
-          <span class="pcard__avatar pcard__avatar--sm">${UI.esc(People.initial({ name: x.childName }))}</span>
-          <span class="kidblock__name">${UI.esc(x.childName)}</span>
+          ${UI.face(x.childName, 32)}
+          <span class="kidblock__name">${UI.esc(x.childName)}
+            <span class="atag atag--${UI.esc(x.attendance || 'none')}">${
+              UI.esc(x.attendance ? Attend.MARK[x.attendance] : 'ยังไม่ได้เช็กชื่อ')}</span></span>
           <div class="stars">
             ${[1, 2, 3, 4, 5].map(n => `
               <button type="button" class="star${Number(x.rating) >= n ? ' is-on' : ''}"
@@ -525,20 +525,10 @@ const Activity = {
         ${x.alerts && x.alerts.length
           ? `<p class="acard__alert">${UI.esc(x.alerts.join(' · '))}</p>` : ''}
 
-        <div class="kidblock__att">
-          <span class="kidblock__attk">${x.attendance ? 'เช็กชื่อไว้ว่า' : 'เช็กชื่อ'}</span>
-          <span class="markset markset--sm">
-            ${Object.keys(Attend.MARK).map(k => `
-              <button type="button" class="markbtn markbtn--${k}${att === k ? ' is-on' : ''}"
-                data-att="${k}" data-attkid="${i}">${Attend.MARK[k]}</button>`).join('')}
-          </span>
-        </div>
-
         <textarea class="field__input" id="a_note_${i}" rows="2"
           placeholder="พัฒนาการและสิ่งที่สังเกตเห็นของ${UI.esc(x.childName)}">${UI.esc(x.note)}</textarea>
 
         <input type="hidden" id="a_rating_${i}" value="${UI.esc(x.rating)}">
-        <input type="hidden" id="a_att_${i}" value="${UI.esc(att)}">
         <input type="hidden" id="a_session_${i}" value="${UI.esc(x.id)}">
       </div>`;
   },
@@ -556,7 +546,6 @@ const Activity = {
         sessionId:  People.val('a_session_' + i),
         rating:     People.val('a_rating_' + i),
         note:       People.val('a_note_' + i),
-        attendance: People.val('a_att_' + i),
       })),
     };
 
@@ -565,8 +554,7 @@ const Activity = {
     const res = await API.call('saveActivity', payload);
     if (!res.ok) { UI.toast(res.message, 'error'); return; }
 
-    UI.toast('บันทึกแล้ว ' + res.data.count + ' คน' +
-      (res.data.checked ? ' · เช็กชื่อให้ด้วยแล้ว' : ''));
+    UI.toast('บันทึกแล้ว ' + res.data.count + ' คน');
     UI.closeSheet();
     this.reload();
   },

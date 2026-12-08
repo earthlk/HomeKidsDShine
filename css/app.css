@@ -4266,3 +4266,9 @@ button.qrow:hover { background: var(--cream); }
 }
 .attside .panel > .attside__t:last-child { padding-bottom: var(--sp-3); }
 .attside__t small { font-size: var(--t-xs); color: var(--mist); margin-left: 6px; }
+
+.actwait { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  margin-bottom: var(--sp-4); }
+.actwait span { min-width: 0; }
+@media (max-width: 860px) { .actwait { flex-direction: column; align-items: stretch; } }
+.kidblock__name .atag { margin-left: var(--sp-2); }

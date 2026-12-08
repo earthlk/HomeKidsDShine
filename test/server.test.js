@@ -580,6 +580,77 @@ test('ผู้ปกครองเช็กชื่อพร้อมกั�
     g.call('markAttendanceBulk', { ids: [row.id], attendance: 'present' }, parent(g)).ok, false);
 });
 
+// ── บันทึกกิจกรรมต้องเช็กชื่อมาหรือสายก่อน ─────────────────────
+
+function actInput(sessionId, extra) {
+  return Object.assign({ summary: 'ฝึกทรงตัว', children: [{ sessionId: sessionId, rating: '4', note: '' }] }, extra);
+}
+function sessionRow(g, id) {
+  return g.api.readAll('Sessions').find(x => String(x.id) === String(id));
+}
+
+test('บันทึกกิจกรรมของเด็กที่ยังไม่เช็กชื่อไม่ได้', () => {
+  const g = boot();
+  const t = admin(g);
+  const row = g.api.readAll('Sessions').find(s =>
+    !s.attendance && s.status !== 'cancelled' && String(s.date) <= g.api.todayTH());
+  assert.ok(row, 'ข้อมูลทดสอบต้องมีนัดที่ยังไม่เช็กชื่อ');
+  const r = g.call('saveActivity', actInput(row.id), t);
+  assert.strictEqual(r.ok, false);
+  assert.ok(String(r.message).indexOf('เช็กชื่อ') >= 0, r.message);
+});
+
+test('บันทึกกิจกรรมของเด็กที่ขาดไม่ได้ และเด็กที่ขาดไม่ปนในรายการรอบันทึก', () => {
+  const g = boot();
+  const t = admin(g);
+  const row = g.api.readAll('Sessions').find(s =>
+    !s.attendance && s.status !== 'cancelled' && String(s.date) <= g.api.todayTH());
+  assert.ok(g.call('markAttendance', { id: row.id, attendance: 'absent' }, t).ok);
+
+  const r = g.call('saveActivity', actInput(row.id), t);
+  assert.strictEqual(r.ok, false);
+  assert.ok(String(r.message).indexOf('ขาด') >= 0, r.message);
+
+  const b = g.call('getActivityBoard', {}, t).data;
+  assert.ok(!b.rows.some(x => String(x.id) === String(row.id)), 'เด็กที่ขาดยังโผล่ในรายการบันทึกกิจกรรม');
+});
+
+test('เด็กที่เช็กว่ามาหรือสายบันทึกกิจกรรมได้ และฟอร์มไม่แก้ค่าเช็กชื่อ', () => {
+  const g = boot();
+  const t = admin(g);
+  const rows = g.api.readAll('Sessions').filter(s =>
+    !s.attendance && s.status !== 'cancelled' && String(s.date) <= g.api.todayTH());
+  assert.ok(g.call('markAttendance', { id: rows[0].id, attendance: 'late' }, t).ok);
+
+  // แม้ส่ง attendance มาในฟอร์มเก่า ก็ต้องไม่ถูกเขียนทับ
+  const input = actInput(rows[0].id);
+  input.children[0].attendance = 'absent';
+  const r = g.call('saveActivity', input, t);
+  assert.ok(r.ok, r.message);
+  assert.strictEqual(sessionRow(g, rows[0].id).attendance, 'late');
+});
+
+test('บันทึกกิจกรรมทั้งคลาส ถ้ามีเด็กคนเดียวไม่ผ่านจะไม่เขียนเลยสักคน', () => {
+  const g = boot();
+  const t = admin(g);
+  const rows = g.api.readAll('Sessions').filter(s =>
+    !s.attendance && s.status !== 'cancelled' && String(s.date) <= g.api.todayTH());
+  assert.ok(rows.length >= 2);
+  assert.ok(g.call('markAttendance', { id: rows[0].id, attendance: 'present' }, t).ok);
+
+  const r = g.call('saveActivity', { summary: 'ฝึกทรงตัว', children: [
+    { sessionId: rows[0].id }, { sessionId: rows[1].id } ] }, t);
+  assert.strictEqual(r.ok, false);
+  const acts = g.api.readAll('Activities');
+  assert.ok(!acts.some(a => String(a.sessionId) === String(rows[0].id)), 'คนแรกถูกบันทึกทั้งที่ทั้งชุดไม่ผ่าน');
+});
+
+test('กระดานบันทึกกิจกรรมบอกจำนวนเด็กที่ยังไม่ได้เช็กชื่อ', () => {
+  const g = boot();
+  const b = g.call('getActivityBoard', {}, admin(g)).data;
+  assert.ok(typeof b.waitingCheck === 'number' && b.waitingCheck >= 0);
+});
+
 // ── การเงิน ─────────────────────────────────────────────────
 
 test('รับเงินแล้วยอดค้างลดลงเท่ากับที่รับมา', () => {

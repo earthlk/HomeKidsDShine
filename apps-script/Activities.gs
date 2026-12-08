@@ -53,6 +53,14 @@ function getActivityBoard(sess) {
   // ข้อมูลประกอบรายคนที่ผู้สอนอยากเห็นตอนเขียนบันทึก เหมือนที่หน้าเช็กชื่อแสดง
   const byEnroll = groupBy(sessions, 'enrollmentId');
 
+  // กฎของบันทึกกิจกรรม: บันทึกได้เฉพาะเด็กที่เช็กชื่อว่า มา หรือ สาย แล้ว
+  //   - ขาด        ไม่มีอะไรให้บันทึก จึงไม่เป็นงานค้างของผู้สอน และไม่ปนในคาบกับเด็กคนอื่น
+  //   - ยังไม่เช็ก ยังบันทึกไม่ได้ ต้องไปเช็กชื่อก่อน นับแยกไว้ให้หน้าจอแจ้งเตือน
+  // รายการที่เคยบันทึกไว้แล้วยังแสดงในประวัติเสมอ ไม่ว่าการเช็กชื่อจะเปลี่ยนไปทีหลังอย่างไร
+  // ผู้ปกครองเห็นเฉพาะบันทึกที่เขียนแล้ว จึงไม่ใช้กฎนี้
+  const eligible = (s) => [ATTENDANCE.PRESENT, ATTENDANCE.LATE].indexOf(String(s.attendance)) >= 0;
+  let waiting = 0;
+
   const rows = sessions
     .filter(s => {
       if (s.status === SESSION_STATUS.CANCELLED) return false;
@@ -63,6 +71,9 @@ function getActivityBoard(sess) {
       if (myEnrollIds) {
         if (myEnrollIds.indexOf(String(s.enrollmentId)) < 0) return false;
         if (s.status !== SESSION_STATUS.COMPLETED) return false;
+      } else if (!actMap[String(s.id)] && !eligible(s)) {
+        if (!s.attendance) waiting++;
+        return false;
       }
 
       return true;
@@ -133,7 +144,8 @@ function getActivityBoard(sess) {
     canLog:    sess.role === ROLE.TRAINER || sess.role === ROLE.ADMIN,
     isAdmin:   sess.role === ROLE.ADMIN,
     isParent:  sess.role === ROLE.PARENT,
-    isParent:  sess.role === ROLE.PARENT,
+    // เด็กที่สอนแล้วแต่ยังไม่ได้เช็กชื่อ บันทึกกิจกรรมไม่ได้จนกว่าจะเช็กชื่อ
+    waitingCheck: waiting,
   };
 }
 
@@ -163,10 +175,11 @@ function saveActivity(sess, p) {
     if (!me) throw new Error('บัญชีนี้ยังไม่ได้ผูกกับข้อมูลผู้ฝึกสอน');
   }
 
-  let saved   = 0;
-  let checked = 0;
+  let saved = 0;
 
-  kids.forEach(kid => {
+  // ตรวจทุกคนก่อนเขียนคนแรก ถ้ามีคนเดียวไม่ผ่านจะไม่เขียนเลยสักคน
+  // ไม่งั้นครูกดบันทึกทั้งคลาสแล้วได้บันทึกแค่ครึ่งเดียวโดยไม่รู้ตัว
+  const ready = kids.map(kid => {
     const id  = String(kid.sessionId || '');
     const row = readOne(SHEET.SESSIONS, id);
     if (!row) throw new Error('ไม่พบนัดหมาย');
@@ -181,23 +194,29 @@ function saveActivity(sess, p) {
       throw new Error('บันทึกได้เฉพาะนัดที่ตัวเองเป็นผู้สอน');
     }
 
-    // เช็กชื่อมาพร้อมฟอร์มบันทึกกิจกรรม เพราะผู้สอนอยู่ตรงนั้นอยู่แล้ว
-    // ไม่ส่งมาก็ไม่เป็นไร ค่าเดิมคงอยู่ ยังไปเช็กทีหลังที่หน้าเช็กชื่อได้
-    // ตัวเรียกตรวจสิทธิ์และวันที่ไปแล้วข้างบน applyAttendance จึงไม่ตรวจซ้ำ
-    // หมายเหตุของการเช็กชื่อกับบันทึกพัฒนาการเป็นคนละเรื่องกัน
-    // จึงไม่ยัดบันทึกพัฒนาการลงช่องหมายเหตุการขาด
-    const absent = String(kid.attendance || '') === ATTENDANCE.ABSENT;
-    if (kid.attendance !== undefined && kid.attendance !== null
-        && String(kid.attendance) !== '') {
-      applyAttendance(row, kid.attendance, '', sess.userId);
-      checked++;
+    // บันทึกกิจกรรมได้เฉพาะเด็กที่เช็กชื่อว่า มา หรือ สาย แล้ว
+    // การเช็กชื่อเป็นเรื่องของหน้าเช็กชื่อ ฟอร์มนี้ไม่แก้ค่านั้นอีกต่อไป
+    // เด็กที่ขาดหรือยังไม่เช็กจึงต้องไม่อยู่ในคาบที่บันทึกรวมกับเด็กคนอื่น
+    const att = String(row.attendance || '');
+    if (att !== ATTENDANCE.PRESENT && att !== ATTENDANCE.LATE) {
+      const enr   = readOne(SHEET.ENROLLMENTS, row.enrollmentId) || {};
+      const child = readOne(SHEET.CHILDREN, enr.childId) || {};
+      const who   = child.nickname || child.name || 'เด็กคนนี้';
+      throw new Error(att === ATTENDANCE.ABSENT
+        ? who + ' ขาดเรียนในคาบนี้ จึงไม่มีบันทึกกิจกรรม'
+        : who + ' ยังไม่ได้เช็กชื่อ ต้องเช็กชื่อว่ามาหรือสายก่อนจึงบันทึกกิจกรรมได้');
     }
 
-    // เด็กที่ไม่ได้มา ให้คะแนนไม่ได้ เพราะไม่มีอะไรให้ประเมิน
-    const rating = absent ? '' : String(kid.rating || '').trim();
+    const rating = String(kid.rating || '').trim();
     if (rating && (Number(rating) < 1 || Number(rating) > 5)) {
       throw new Error('คะแนนต้องอยู่ระหว่าง 1 ถึง 5');
     }
+
+    return { kid: kid, id: id, row: row, rating: rating };
+  });
+
+  ready.forEach(x => {
+    const kid = x.kid, id = x.id, row = x.row, rating = x.rating;
 
     const fields = Object.assign({
       sessionId: id,
@@ -211,9 +230,8 @@ function saveActivity(sess, p) {
     else     insertRow(SHEET.ACTIVITIES, fields);
 
     // บันทึกแล้วนัดจึงนับเป็นสอนแล้ว ยอดในหน้าคอร์สและค่าสอนอ้างอิงจากตรงนี้
-    // ยกเว้นเด็กที่ขาด คาบนั้นยังไม่ใช่คาบที่สอนแล้ว ต้องรอผู้ดูแลระบบตัดสินก่อน
-    // ว่าจะคืนคาบ นัดชดเชย หรือตัดคาบ ให้เหมือนกับการเช็กขาดที่หน้าเช็กชื่อ
-    if (!absent && row.status !== SESSION_STATUS.COMPLETED) {
+    // เด็กที่ขาดบันทึกกิจกรรมไม่ได้อยู่แล้ว (ตรวจข้างบน) จึงไม่มีเรื่องคืนคาบมาเกี่ยวตรงนี้
+    if (row.status !== SESSION_STATUS.COMPLETED) {
       updateRow(SHEET.SESSIONS, { id: id, status: SESSION_STATUS.COMPLETED });
     }
 
@@ -221,7 +239,7 @@ function saveActivity(sess, p) {
   });
 
   audit(sess.userId, 'LOG_ACTIVITY', 'session', kids.map(k => k.sessionId).join(','));
-  return { count: saved, checked: checked };
+  return { count: saved };
 }
 
 // ── ลบบันทึก ────────────────────────────────────────────────
