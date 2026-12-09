@@ -27,6 +27,7 @@ function getTrainerBoard(sess) {
   const userMap = indexBy(users, 'id');
   const byTrainer = groupBy(sessions, 'trainerId');
   const month = today.slice(0, 7);
+  const photos = personPhotoIds(sess);
 
   // ค่าสอนที่ยังไม่ได้จ่ายต่อคน (คิดจากบอร์ดการเงินชุดเดียวกับหน้าจ่ายค่าสอน ตัวเลขจะได้ตรงกัน)
   const owed = {};
@@ -64,6 +65,15 @@ function getTrainerBoard(sess) {
       pending:  mine.filter(s => s.status === SESSION_STATUS.SCHEDULED &&
                                  String(s.date) < today).length,
       total:    mine.length,
+      today:    mine.filter(s => s.status === SESSION_STATUS.SCHEDULED &&
+                                 String(s.date) === today).length,
+      kids:     (function () {
+        const set = {};
+        mine.filter(s => s.status === SESSION_STATUS.SCHEDULED && String(s.date) >= today)
+            .forEach(s => { set[String(s.enrollmentId)] = true; });
+        return Object.keys(set).length;
+      })(),
+      photoId:  photos['trainer:' + String(t.id)] || '',
       // คาบที่สอนเสร็จในเดือนนี้ และค่าสอนที่ค้างจ่าย สำหรับตัวเลขบนการ์ด
       month:    mine.filter(s => s.status === SESSION_STATUS.COMPLETED &&
                                  String(s.date).slice(0, 7) === month).length,
@@ -195,6 +205,7 @@ function removeTrainer(sess, p) {
   }
 
   deleteRow(SHEET.TRAINERS, p.id);
+  dropPersonPhotos('trainer', p.id);
   audit(sess.userId, 'DELETE', 'trainer', p.id);
   return { success: true };
 }

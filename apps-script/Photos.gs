@@ -330,10 +330,10 @@ function getPhoto(sess, p) {
 
 // ── รูปประจำตัวผู้ปกครองและเด็ก ─────────────────────────────
 // หนึ่งคนหนึ่งรูป ใช้ไฟล์ส่วนตัวในโฟลเดอร์เดียวกับรูปกิจกรรม
-var PERSON_TABLE = { child: SHEET.CHILDREN, parent: SHEET.PARENTS };
+var PERSON_TABLE = { child: SHEET.CHILDREN, parent: SHEET.PARENTS, trainer: SHEET.TRAINERS };
 
 function personRows() {
-  return readAll(SHEET.PHOTOS).filter(x => x.category === 'child' || x.category === 'parent');
+  return readAll(SHEET.PHOTOS).filter(x => !!PERSON_TABLE[x.category]);
 }
 
 // ใครเห็นรูปประจำตัวของใครได้
@@ -381,7 +381,7 @@ function photoAccess(sess) {
   const per = personViewer(sess);
   return ph => {
     if (ph.category === 'activity') return act(ph);
-    if (ph.category === 'child' || ph.category === 'parent') return per(ph);
+    if (PERSON_TABLE[ph.category]) return per(ph);
     return false;
   };
 }

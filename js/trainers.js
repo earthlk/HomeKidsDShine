@@ -71,6 +71,7 @@ const Trainers = {
     box.querySelectorAll('[data-open]').forEach(b => {
       b.onclick = () => Trainers.openDetail(b.dataset.open);
     });
+    if (typeof Photos !== 'undefined') Photos.hydrate(box);
   },
 
   card(t) {
@@ -87,7 +88,7 @@ const Trainers = {
     return `
       <article class="pcard ${t.active ? '' : 'pcard--off'}" data-open="${UI.esc(t.id)}">
         <div class="pcard__top">
-          <div class="pcard__avatar pcard__avatar--trainer">${UI.esc(People.initial(t))}</div>
+          ${Trainers.avatar(t, '')}
           <div class="pcard__id">
             <h3 class="pcard__name">${UI.esc(t.name)}</h3>
             <p class="pcard__sub">${UI.esc(t.specialization || '')}</p>
@@ -101,12 +102,18 @@ const Trainers = {
         </div>
 
         <div class="tstats">
-          <span><b class="${t.pending ? 'is-low' : ''}">${t.pending}</b>ค้างบันทึก</span>
-          <span><b class="${t.owed ? 'is-warn' : ''}">${Number(t.owed || 0).toLocaleString('th-TH')}</b>ค้างจ่าย (บาท)</span>
-          <span><b>${t.month || 0}</b>คาบเดือนนี้</span>
+          <span class="tstats__g tstats__g--due"><em>ต้องจัดการ</em>
+            <span class="tstats__r">
+              <span><b class="${t.pending ? 'is-low' : ''}">${t.pending}</b>ค้างบันทึก</span>
+              <span><b class="${t.owed ? 'is-warn' : ''}">${Number(t.owed || 0).toLocaleString('th-TH')}</b>ค้างจ่าย (บาท)</span>
+            </span></span>
+          <span class="tstats__g"><em>งานข้างหน้า</em>
+            <span class="tstats__r">
+              <span><b class="${t.upcoming || t.today ? '' : 'is-none'}">${t.today}</b>วันนี้</span>
+              <span><b class="${t.upcoming ? '' : 'is-none'}">${t.upcoming}</b>นัดข้างหน้า</span>
+              <span><b>${t.kids}</b>เด็กที่ดูแล</span>
+            </span></span>
         </div>
-        <p class="tmeta">สอนแล้ว ${t.done} · นัดข้างหน้า ${t.upcoming} · ทั้งหมด ${t.total}</p>
-
         ${courses.length ? `<div class="pcard__alerts">
           ${courses.map(n => `<span class="pchip">${UI.esc(n)}</span>`).join('')}
         </div>` : ''}
@@ -117,6 +124,25 @@ const Trainers = {
   },
 
   // แปลงรายการ id คอร์สเป็นชื่อ ตัดตัวที่หาไม่เจอออก เช่นคอร์สที่ถูกลบไปแล้ว
+  avatar(t, cls) {
+    return `<div class="pcard__avatar pcard__avatar--trainer ${cls}"${t.photoId ? ` data-pid="${UI.esc(t.photoId)}"` : ''}>${
+      UI.esc(People.initial(t))}${t.photoId ? '<img alt="">' : ''}</div>`;
+  },
+
+  // ผู้ดูแลเท่านั้นที่เห็นหน้านี้ จึงแก้รูปได้เสมอ
+  photoTools(t) {
+    return `<div class="phototools">
+      <label class="btn btn--ghost btn--sm">${t.photoId ? 'เปลี่ยนรูป' : 'เพิ่มรูป'}
+        <input type="file" accept="image/*" hidden data-pick="trainer:${UI.esc(t.id)}"></label>
+      ${t.photoId ? `<button class="btn btn--ghost btn--sm" data-unpic="trainer:${UI.esc(t.id)}">ลบรูป</button>` : ''}
+    </div>`;
+  },
+
+  async refresh() {
+    App.invalidate();
+    await this.render(document.getElementById('page'));
+  },
+
   courseNames(ids) {
     const map = {};
     (this.data.courses || []).forEach(c => { map[String(c.id)] = c.name; });
@@ -130,10 +156,11 @@ const Trainers = {
 
     UI.openSheet(`
       <div class="dhead">
-        <div class="pcard__avatar pcard__avatar--trainer pcard__avatar--lg">${UI.esc(People.initial(t))}</div>
+        ${Trainers.avatar(t, 'pcard__avatar--lg')}
         <div>
           <h2 class="dhead__name">${UI.esc(t.name)}</h2>
           <p class="dhead__sub">${UI.esc(t.specialization || 'ไม่ระบุความถนัด')}</p>
+          ${Trainers.photoTools(t)}
         </div>
       </div>
 
@@ -199,6 +226,8 @@ const Trainers = {
       toggle: () => Trainers.toggle(t.id),
       del:    () => Trainers.confirmRemove(t),
     });
+    People.bindPhotoTools('trainer', t, id => Trainers.openDetail(id), () => Trainers.refresh());
+    if (typeof Photos !== 'undefined') Photos.hydrate(People.topSheet());
   },
 
   // ── ฟอร์ม ─────────────────────────────────────────────────

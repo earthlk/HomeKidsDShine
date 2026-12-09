@@ -4350,3 +4350,14 @@ button.qrow:hover { background: var(--cream); }
 .tstats b.is-warn { color: var(--honey); }
 .tmeta { margin: 0 0 var(--sp-2); font-size: 12px; color: var(--mist); }
 #trTabs { margin-bottom: var(--sp-4); }
+
+.tstats { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); }
+.tstats__g { display: flex; flex-direction: column; gap: 2px; }
+.tstats__g em { font-style: normal; font-size: 11px; color: var(--mist); letter-spacing: .02em; }
+.tstats__g--due { padding-right: var(--sp-5); border-right: 1px solid var(--line, #eadfce); }
+.tstats__r { display: flex; gap: var(--sp-4); }
+.tstats b.is-none { color: var(--mist); }
+@media (max-width: 520px) { .tstats__g--due { border-right: 0; padding-right: 0; } }
+.tstats span.tstats__r { flex-direction: row; }
+.tstats { flex-direction: column; gap: 10px; }
+.tstats__g--due { border-right: 0; padding-right: 0; }

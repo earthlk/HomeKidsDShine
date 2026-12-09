@@ -1753,6 +1753,21 @@ test('รูปประจำตัว: ลบเด็ก/ผู้ปกค�
   assert.strictEqual(g.api.readAll('Photos').filter(x => x.category === 'parent').length, 0);
 });
 
+test('รูปประจำตัวผู้ฝึกสอน: ผู้ดูแลอัปได้ ผู้ปกครอง/ผู้ฝึกสอนแก้ไม่ได้ และตัวเลขบนการ์ดมาครบ', () => {
+  const g = boot(); const a = admin(g);
+  assert.ok(personUp(g, a, 'trainer', 'T1').ok);
+  assert.ok(!personUp(g, parent(g), 'trainer', 'T1').ok);
+  assert.ok(!personUp(g, trainer(g), 'trainer', 'T1').ok);
+  const b = g.call('getTrainerBoard', {}, a).data.trainers;
+  const t1 = b.find(x => x.id === 'T1');
+  assert.ok(t1.photoId);
+  ['today', 'kids', 'month', 'owed', 'upcoming', 'pending', 'done', 'total'].forEach(k =>
+    assert.strictEqual(typeof t1[k], 'number', k));
+  const row = g.api.readAll('Photos').find(x => x.category === 'trainer');
+  assert.ok(!g.call('getPhoto', { id: row.id }, parent(g)).ok);
+  assert.ok(g.call('getPhoto', { id: row.id }, a).ok);
+});
+
 // ── สรุปผล ──────────────────────────────────────────────────
 
 if (fails.length) {

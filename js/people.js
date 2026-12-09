@@ -262,11 +262,11 @@ const People = {
     </div>`;
   },
 
-  bindPhotoTools(kind, x, reopen) {
+  bindPhotoTools(kind, x, reopen, refresh) {
     const root = this.topSheet() || document;
     const inp = root.querySelector('[data-pick]');
     const del = root.querySelector('[data-unpic]');
-    const after = async () => { await this.reload(); reopen(x.id); };
+    const after = async () => { await (refresh ? refresh() : this.reload()); reopen(x.id); };
     if (inp) inp.onchange = async () => {
       const f = inp.files && inp.files[0]; if (!f) return;
       try {

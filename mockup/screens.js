@@ -146,12 +146,20 @@ function trainerCard(t) {
       ${t.acct === 'ใช้งานได้' ? '<span class="pchip pchip--ok">เข้าระบบได้</span>'
         : '<span class="pchip pchip--warn">ยังไม่มีบัญชี</span>'}
     </div>
-    <div class="kcard__stats">
-      <span><b>${t.month}</b>คาบเดือนนี้</span>
-      <span><b class="${t.late ? 'is-low' : ''}">${t.late}</b>ค้างบันทึก</span>
-      <span><b>${t.owed}</b>ค้างจ่าย</span>
+    <div class="tstats">
+      <span class="tstats__g tstats__g--due"><em>ต้องจัดการ</em>
+        <span class="tstats__r">
+          <span><b class="${t.late ? 'is-low' : ''}">${t.late}</b>ค้างบันทึก</span>
+          <span><b class="${t.owed !== '0' ? 'is-warn' : ''}">${t.owed}</b>ค้างจ่าย (บาท)</span>
+        </span></span>
+      <span class="tstats__g"><em>งานข้างหน้า</em>
+        <span class="tstats__r">
+          <span><b class="${t.today ? '' : 'is-none'}">${t.today}</b>วันนี้</span>
+          <span><b class="${t.up ? '' : 'is-none'}">${t.up}</b>นัดข้างหน้า</span>
+          <span><b>${t.kids}</b>เด็กที่ดูแล</span>
+        </span></span>
     </div>
-    <p class="kcard__meta">สอนแล้ว ${t.done} · นัดข้างหน้า ${t.up} · ทั้งหมด ${t.all}</p>
+    <p class="kcard__meta">สอนแล้วทั้งหมด ${t.done} · เดือนนี้ ${t.month} · นัดทั้งหมด ${t.all}</p>
     <div class="kcard__foot">
       <span>${t.teaches.map(esc).join(' · ')}</span>
       ${t.bank ? `<span class="pchip">${esc(t.bank)}</span>`
@@ -623,7 +631,7 @@ add('admin', 'course3', 'คอร์ส — ตามผู้สอน',
 
 // ─────────────────────────────── ผู้ฝึกสอน
 add('admin', 'trainer', 'ผู้ฝึกสอน',
-  'การ์ดยกงานค้างขึ้นก่อน (ค้างบันทึก ค้างจ่าย คาบเดือนนี้) ส่วนสถิติสะสมเป็นบรรทัดรองใต้ตัวเลข',
+  'แยกเป็นสองกลุ่ม: ต้องจัดการ (ค้างบันทึก ค้างจ่าย) กับงานข้างหน้า (วันนี้ นัดข้างหน้า เด็กที่ดูแล) สถิติสะสมเป็นบรรทัดรอง รูปผู้ฝึกสอนเพิ่ม/เปลี่ยนได้ในหน้ารายละเอียด',
   () => `<div class="ftools">
     <div class="chipbar chipbar--tabs">
       <button class="chipbtn is-on">ทำงานอยู่ <span class="chipbtn__n">3</span></button>
