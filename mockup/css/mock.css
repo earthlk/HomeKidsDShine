@@ -543,3 +543,5 @@
 .ev--t8 { background: #FBE0DE; border-color: #D0432F; color: #3A3A3A; }
 .ev--t9 { background: #EEF3C9; border-color: #8DA11E; color: #3A3A3A; }
 .ev--t10 { background: #FDE6CF; border-color: #E8761A; color: #3A3A3A; }
+
+.kcard__meta { margin: 0; font-size: 11px; color: var(--mist); }

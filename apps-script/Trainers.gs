@@ -26,6 +26,13 @@ function getTrainerBoard(sess) {
 
   const userMap = indexBy(users, 'id');
   const byTrainer = groupBy(sessions, 'trainerId');
+  const month = today.slice(0, 7);
+
+  // ค่าสอนที่ยังไม่ได้จ่ายต่อคน (คิดจากบอร์ดการเงินชุดเดียวกับหน้าจ่ายค่าสอน ตัวเลขจะได้ตรงกัน)
+  const owed = {};
+  (getFinanceBoard(sess, {}).classes || []).forEach(c => {
+    owed[String(c.trainerId)] = (owed[String(c.trainerId)] || 0) + (Number(c.fee) || 0);
+  });
 
   const rows = trainers.map(t => {
     const mine    = byTrainer[String(t.id)] || [];
@@ -57,6 +64,10 @@ function getTrainerBoard(sess) {
       pending:  mine.filter(s => s.status === SESSION_STATUS.SCHEDULED &&
                                  String(s.date) < today).length,
       total:    mine.length,
+      // คาบที่สอนเสร็จในเดือนนี้ และค่าสอนที่ค้างจ่าย สำหรับตัวเลขบนการ์ด
+      month:    mine.filter(s => s.status === SESSION_STATUS.COMPLETED &&
+                                 String(s.date).slice(0, 7) === month).length,
+      owed:     Math.round(owed[String(t.id)] || 0),
     };
   });
 

@@ -7,6 +7,7 @@ const Trainers = {
 
   data:  { trainers: [], linkable: [] },
   query: '',
+  tab:   'on',   // on = ทำงานอยู่ · off = พักงาน
 
   async render(el) {
     const res = await API.cached('getTrainerBoard');
@@ -27,7 +28,17 @@ const Trainers = {
           <button class="btn btn--primary" data-act="new">เพิ่มผู้ฝึกสอน</button>
         </div>
       </div>
+      <div class="chipbar chipbar--tabs" id="trTabs">
+        <button class="chipbtn${this.tab === 'on' ? ' is-on' : ''}" data-tab="on">
+          ทำงานอยู่ <span class="chipbtn__n">${this.data.trainers.filter(t => t.active).length}</span></button>
+        <button class="chipbtn${this.tab === 'off' ? ' is-on' : ''}" data-tab="off">
+          พักงาน <span class="chipbtn__n">${this.data.trainers.filter(t => !t.active).length}</span></button>
+      </div>
       <div id="trList"></div>`;
+
+    el.querySelectorAll('#trTabs [data-tab]').forEach(b => {
+      b.onclick = () => { Trainers.tab = b.dataset.tab; Trainers.paint(el); };
+    });
 
     el.querySelector('#trSearch').addEventListener('input', e => {
       Trainers.query = e.target.value;
@@ -43,7 +54,7 @@ const Trainers = {
     if (!box) return;
 
     const q = this.query.trim().toLowerCase();
-    const rows = this.data.trainers.filter(t => !q ||
+    const rows = this.data.trainers.filter(t => (this.tab === 'on') === !!t.active).filter(t => !q ||
       [t.name, t.phone, t.specialization, t.email]
         .some(v => String(v || '').toLowerCase().indexOf(q) >= 0));
 
@@ -89,26 +100,19 @@ const Trainers = {
           ${t.email ? People.row('อีเมล', t.email) : ''}
         </div>
 
-        <div class="tally">
-          <div class="tally__item">
-            <span class="tally__num tally__num--done">${t.done}</span>
-            <span class="tally__label">สอนแล้ว</span>
-          </div>
-          <div class="tally__item">
-            <span class="tally__num tally__num--booked">${t.upcoming}</span>
-            <span class="tally__label">นัดข้างหน้า</span>
-          </div>
-          <div class="tally__item">
-            <span class="tally__num${t.pending ? ' tally__num--low' : ' tally__num--muted'}">${t.pending}</span>
-            <span class="tally__label">รอบันทึก</span>
-          </div>
+        <div class="tstats">
+          <span><b class="${t.pending ? 'is-low' : ''}">${t.pending}</b>ค้างบันทึก</span>
+          <span><b class="${t.owed ? 'is-warn' : ''}">${Number(t.owed || 0).toLocaleString('th-TH')}</b>ค้างจ่าย (บาท)</span>
+          <span><b>${t.month || 0}</b>คาบเดือนนี้</span>
         </div>
+        <p class="tmeta">สอนแล้ว ${t.done} · นัดข้างหน้า ${t.upcoming} · ทั้งหมด ${t.total}</p>
 
         ${courses.length ? `<div class="pcard__alerts">
           ${courses.map(n => `<span class="pchip">${UI.esc(n)}</span>`).join('')}
         </div>` : ''}
 
-        ${warn ? `<div class="pcard__alerts">${warn}</div>` : ''}
+        ${warn || !(t.bankAccountNo) ? `<div class="pcard__alerts">${warn}${
+          t.bankAccountNo ? '' : '<span class="pchip pchip--danger">ยังไม่กรอกบัญชีรับค่าสอน</span>'}</div>` : ''}
       </article>`;
   },
 

@@ -151,6 +151,7 @@ function trainerCard(t) {
       <span><b class="${t.late ? 'is-low' : ''}">${t.late}</b>ค้างบันทึก</span>
       <span><b>${t.owed}</b>ค้างจ่าย</span>
     </div>
+    <p class="kcard__meta">สอนแล้ว ${t.done} · นัดข้างหน้า ${t.up} · ทั้งหมด ${t.all}</p>
     <div class="kcard__foot">
       <span>${t.teaches.map(esc).join(' · ')}</span>
       ${t.bank ? `<span class="pchip">${esc(t.bank)}</span>`
@@ -622,7 +623,7 @@ add('admin', 'course3', 'คอร์ส — ตามผู้สอน',
 
 // ─────────────────────────────── ผู้ฝึกสอน
 add('admin', 'trainer', 'ผู้ฝึกสอน',
-  'การ์ดมีรูปเหมือนกัน และยกตัวเลขที่ต้องตัดสินใจขึ้นมาไว้บนการ์ด',
+  'การ์ดยกงานค้างขึ้นก่อน (ค้างบันทึก ค้างจ่าย คาบเดือนนี้) ส่วนสถิติสะสมเป็นบรรทัดรองใต้ตัวเลข',
   () => `<div class="ftools">
     <div class="chipbar chipbar--tabs">
       <button class="chipbtn is-on">ทำงานอยู่ <span class="chipbtn__n">3</span></button>
