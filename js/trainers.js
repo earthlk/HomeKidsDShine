@@ -114,6 +114,8 @@ const Trainers = {
               <span><b>${t.kids}</b>เด็กที่ดูแล</span>
             </span></span>
         </div>
+        <p class="tmeta">สอนแล้วทั้งหมด ${t.done} · เดือนนี้ ${t.month || 0} · นัดทั้งหมด ${t.total}</p>
+
         ${courses.length ? `<div class="pcard__alerts">
           ${courses.map(n => `<span class="pchip">${UI.esc(n)}</span>`).join('')}
         </div>` : ''}
