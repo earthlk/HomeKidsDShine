@@ -368,44 +368,77 @@ const Cal = {
       if (alerts.indexOf(a) < 0) alerts.push(a);
     }));
 
+    const cd = this.countdown(s, iso);
+
     return `
-      <button class="acard acard--${UI.esc(s.status)}"
+      <button class="lrow lrow--${UI.esc(s.status)}"
         data-group="${UI.esc(g.key)}" data-date="${UI.esc(iso)}">
 
-        <span class="acard__time">
-          <span class="acard__from">${UI.esc(s.startTime)}</span>
-          <span class="acard__to">${UI.esc(s.endTime)}</span>
+        <span class="lrow__time">
+          <span class="lrow__from">${UI.esc(s.startTime)}</span>
+          <span class="lrow__to">ถึง ${UI.esc(s.endTime)}</span>
         </span>
 
-        <span class="acard__col">
-          <span class="acard__name">${UI.esc(s.courseName || 'ไม่ระบุคอร์ส')}</span>
-          <span class="acard__k">ผู้ฝึกสอน</span>
-          <span class="acard__v">${UI.esc(s.trainerName || '—')}</span>
-          ${s.location ? `<span class="acard__meta">${UI.esc(s.location)}</span>` : ''}
+        <span class="lrow__main">
+          <span class="lrow__name">${UI.esc(s.courseName || 'ไม่ระบุคอร์ส')}
+            ${many ? `<span class="pchip pchip--slot">กลุ่ม ${g.items.length} คน</span>` : ''}</span>
+          <span class="lrow__sub">
+            ${this.tcls(s) ? `<span class="tdot${this.tcls(s)}"></span>` : ''}${UI.esc(s.trainerName || 'ยังไม่ระบุผู้ฝึกสอน')}${
+              s.location ? ` <i>·</i> ${UI.esc(s.location)}` : ''}</span>
         </span>
 
-        <span class="acard__col">
-          <span class="acard__k">${many ? 'เด็ก ' + g.items.length + ' คน' : 'เด็ก'}</span>
-          <span class="acard__v">${UI.esc(kids)}</span>
+        <span class="lrow__kids">
+          <span class="lrow__kidnames">${UI.esc(kids)}</span>
+          <span class="lrow__sub">${many
+            ? 'ผู้ปกครอง ' + g.items.length + ' ครอบครัว · กดเพื่อดูรายชื่อ'
+            : 'ผู้ปกครอง ' + UI.esc(s.parentName || '—') + (s.parentPhone ? ' <i>·</i> ' + UI.esc(s.parentPhone) : '')}</span>
         </span>
 
-        <span class="acard__col">
-          <span class="acard__k">ผู้ปกครอง</span>
-          <span class="acard__v">${many ? 'กดเพื่อดูรายชื่อ'
-            : UI.esc(s.parentName || '—')}</span>
-          ${!many && s.parentPhone ? `<span class="acard__meta">${UI.esc(s.parentPhone)}</span>` : ''}
+        <span class="lrow__end">
+          ${this.statusChip(s)}
+          ${cd.text ? `<span class="lrow__cd lrow__cd--${cd.tone}">${UI.esc(cd.text)}</span>` : ''}
         </span>
-
-        ${this.statusChip(s)}
 
         ${alerts.length || note || s.cancelReason ? `
-          <span class="acard__foot">
+          <span class="lrow__foot">
             ${alerts.length
-              ? `<span class="acard__alert">${UI.esc(alerts.join(' · '))}</span>` : ''}
-            ${note ? `<span class="acard__meta">หมายเหตุ ${UI.esc(note)}</span>` : ''}
-            ${s.cancelReason ? `<span class="acard__meta">ยกเลิก: ${UI.esc(s.cancelReason)}</span>` : ''}
+              ? `<span class="lrow__alert">${UI.esc(alerts.join(' · '))}</span>` : ''}
+            ${note ? `<span class="lrow__note">หมายเหตุ ${UI.esc(note)}</span>` : ''}
+            ${s.cancelReason ? `<span class="lrow__note">ยกเลิก: ${UI.esc(s.cancelReason)}</span>` : ''}
           </span>` : ''}
       </button>`;
+  },
+
+  // นับถอยหลังท้ายแถว: ยังไม่ถึง = อีกกี่วัน/ชั่วโมง  เลยแล้วยังไม่บันทึก = เลยมากี่วัน
+  // สอนเสร็จแล้วบอกว่าผ่านมากี่วัน ยกเลิกไม่ต้องนับ
+  countdown(s, iso) {
+    if (s.status === 'cancelled') return { text: '', tone: 'muted' };
+
+    const today = UI.today();
+    const dayMs = 86400000;
+    const days  = Math.round((new Date(iso + 'T00:00:00') - new Date(today + 'T00:00:00')) / dayMs);
+
+    if (s.status === 'completed') {
+      if (days === 0) return { text: 'วันนี้', tone: 'muted' };
+      return { text: 'เมื่อ ' + Math.abs(days) + ' วันก่อน', tone: 'muted' };
+    }
+
+    if (days > 1)  return { text: 'อีก ' + days + ' วัน', tone: days <= 3 ? 'soon' : 'far' };
+    if (days === 1) return { text: 'พรุ่งนี้', tone: 'soon' };
+    if (days < 0)  return { text: 'เลยมา ' + (-days) + ' วัน', tone: 'late' };
+
+    // วันนี้ เทียบเวลาปัจจุบันกับเวลาเริ่ม/จบของคาบ
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    const toMin = (t) => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
+    const st = toMin(s.startTime), en = toMin(s.endTime);
+    if (mins < st) {
+      const left = st - mins;
+      const h = Math.floor(left / 60), m = left % 60;
+      return { text: 'วันนี้ อีก ' + (h ? h + ' ชม. ' : '') + (m ? m + ' นาที' : '').trim(), tone: 'now' };
+    }
+    if (mins < en) return { text: 'กำลังสอน', tone: 'now' };
+    return { text: 'จบแล้ว รอบันทึก', tone: 'late' };
   },
 
   // หมายเหตุของคาบ รวมของทุกคนแล้วตัดที่ซ้ำออก

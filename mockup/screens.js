@@ -306,6 +306,30 @@ function calGrid(role) {
   return `<div class="cal">${h}</div>`;
 }
 
+// มุมมองรายการของตารางนัด: แถวใหญ่ ข้อมูลเต็มแถว และนับถอยหลังท้ายแถว
+(function () {
+  const row = (time, to, name, grp, who, tc, loc, kids, par, chip, cd, tone, alert) => `
+    <button class="lrow">
+      <span class="lrow__time"><span class="lrow__from">${time}</span><span class="lrow__to">ถึง ${to}</span></span>
+      <span class="lrow__main"><span class="lrow__name">${name}${grp ? `<span class="pchip pchip--slot">${grp}</span>` : ''}</span>
+        <span class="lrow__sub"><span class="tdot tcol--${tc}"></span>${who} <i>·</i> ${loc}</span></span>
+      <span class="lrow__kids"><span class="lrow__kidnames">${kids}</span><span class="lrow__sub">${par}</span></span>
+      <span class="lrow__end">${chip}<span class="lrow__cd lrow__cd--${tone}">${cd}</span></span>
+      ${alert ? `<span class="lrow__foot"><span class="lrow__alert">${alert}</span></span>` : ''}
+    </button>`;
+  const head = (n, d, extra) => `<div class="agroup__head"><span class="agroup__num">${n}</span>
+    <span class="agroup__day">${d}</span><span class="agroup__mon">ธันวาคม</span>${extra || ''}
+    <span class="agroup__n">1 คาบ</span></div>`;
+  add('admin', 'callist', 'ตารางนัด · มุมมองรายการ',
+    'แถวใหญ่ขึ้น ชื่อคอร์สเด่น ข้อมูลเด็กกับผู้ปกครองเต็มแถว และมีนับถอยหลังท้ายแถว (อีก n วัน / พรุ่งนี้ / เลยมา n วัน)',
+    () => `<div class="agroup">${head(10, 'พ.', '<span class="pchip pchip--ok">วันนี้</span>')}
+      ${row('13:00', '14:00', 'ยิมนาสติกพื้นฐาน', '', 'ครูแนน', 1, 'ห้องยิม', 'น้องฟาง', 'ผู้ปกครอง ณิชา แสงทอง <i>·</i> 086-789-0123', '<span class="pchip">นัดแล้ว</span>', 'วันนี้ อีก 2 ชม. 10 นาที', 'now')}</div>
+      <div class="agroup">${head(11, 'พฤ.')}
+      ${row('09:00', '10:00', 'ว่ายน้ำเบื้องต้น', 'กลุ่ม 2 คน', 'ครูแนน', 1, 'สระว่ายน้ำ', 'น้องมะลิ, น้องปอ', 'ผู้ปกครอง 2 ครอบครัว · กดเพื่อดูรายชื่อ', '<span class="pchip">นัดแล้ว</span>', 'พรุ่งนี้', 'soon', 'แพ้อาหาร แพ้นมวัว · แพ้ยา แพ้ยาเพนนิซิลิน')}</div>
+      <div class="agroup">${head(7, 'จ.')}
+      ${row('10:30', '12:00', 'เตรียมความพร้อม', '', 'ครูบอล', 2, 'ห้องกิจกรรม', 'น้องกันต์', 'ผู้ปกครอง สุดา รุ่งเรือง <i>·</i> 084-567-8901', '<span class="pchip pchip--warn">รอบันทึก</span>', 'เลยมา 3 วัน', 'late')}</div>`);
+})();
+
 ['admin', 'trainer', 'parent'].forEach(role => {
   add(role, 'cal', role === 'admin' ? 'ตารางนัด' : role === 'trainer' ? 'ตารางสอน' : 'ตารางเรียน',
     role === 'admin' ? 'เพิ่มสีประจำผู้สอนสิบสีและตัวกรอง ของเดิมอ่านไม่ออกว่าใครสอน'
