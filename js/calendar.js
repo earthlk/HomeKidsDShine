@@ -337,10 +337,11 @@ const Cal = {
     }
 
     const today = UI.today();
+    const part  = this.splitDone(byDate, dates);
 
-    box.innerHTML = dates.map(iso => {
+    const block = (iso, list) => {
       const d      = new Date(iso + 'T00:00:00');
-      const groups = this.groupSessions(byDate[iso]);
+      const groups = this.groupSessions(list);
 
       return `
         <div class="agroup">
@@ -349,11 +350,53 @@ const Cal = {
             <span class="agroup__day">${this.DAYS[d.getDay()]}</span>
             <span class="agroup__mon">${this.MONTHS[d.getMonth()]}</span>
             ${iso === today ? '<span class="pchip pchip--ok">วันนี้</span>' : ''}
-            <span class="agroup__n">${groups.length} คาบ · ${byDate[iso].length} คน</span>
+            <span class="agroup__n">${groups.length} คาบ · ${list.length} คน</span>
           </div>
           ${groups.map(g => this.card(g, iso)).join('')}
         </div>`;
-    }).join('');
+    };
+
+    box.innerHTML =
+      (part.open.length ? part.open.map(x => block(x.iso, x.list)).join('')
+        : '<p class="doneempty">ไม่มีคาบที่รอสอนในเดือนนี้</p>') +
+      this.doneSection(part.done, x => block(x.iso, x.list));
+    this.bindDoneToggle(box);
+  },
+
+  // แยกคาบที่สอนเสร็จแล้วออกจากคาบที่ยังรออยู่ (นัดแล้ว รอบันทึก ยกเลิก)
+  // คาบที่รออยู่เรียงจากใกล้ไปไกล ส่วนที่เสร็จแล้วเรียงจากล่าสุดย้อนหลัง
+  splitDone(byDate, dates) {
+    const open = [], done = [];
+    dates.forEach(iso => {
+      const o = byDate[iso].filter(x => x.status !== 'completed');
+      const c = byDate[iso].filter(x => x.status === 'completed');
+      if (o.length) open.push({ iso: iso, list: o });
+      if (c.length) done.push({ iso: iso, list: c });
+    });
+    done.reverse();
+    return { open: open, done: done };
+  },
+
+  doneOpen: true,
+
+  doneSection(done, render, cards) {
+    if (!done.length) return '';
+    const n = done.reduce((t, x) => t + this.groupSessions(x.list).length, 0);
+    return `
+      <section class="donesec${this.doneOpen ? ' is-open' : ''}">
+        <button class="donesec__head" data-done-toggle>
+          <span class="donesec__t">เสร็จสิ้นแล้ว</span>
+          <span class="donesec__n">${n} คาบ</span>
+          <span class="donesec__chev">${this.doneOpen ? 'ซ่อน' : 'แสดง'}</span>
+        </button>
+        ${this.doneOpen ? `<div class="donesec__body">${cards
+          ? '<div class="pgrid">' + cards.join('') + '</div>' : done.map(render).join('')}</div>` : ''}
+      </section>`;
+  },
+
+  bindDoneToggle(box) {
+    const t = box.querySelector('[data-done-toggle]');
+    if (t) t.onclick = (ev) => { ev.stopPropagation(); Cal.doneOpen = !Cal.doneOpen; Cal.paint(document.getElementById('page')); };
   },
 
   card(g, iso) {
@@ -470,12 +513,16 @@ const Cal = {
       return;
     }
 
-    const cards = [];
-    dates.forEach(iso => {
-      this.groupSessions(byDate[iso]).forEach(g => cards.push(this.bigCard(g, iso)));
-    });
+    const part  = this.splitDone(byDate, dates);
+    const open  = [];
+    part.open.forEach(x => this.groupSessions(x.list).forEach(g => open.push(this.bigCard(g, x.iso))));
 
-    box.innerHTML = '<div class="pgrid">' + cards.join('') + '</div>';
+    box.innerHTML =
+      (open.length ? '<div class="pgrid">' + open.join('') + '</div>'
+        : '<p class="doneempty">ไม่มีคาบที่รอสอนในเดือนนี้</p>') +
+      this.doneSection(part.done, null, part.done.reduce((a, x) =>
+        a.concat(this.groupSessions(x.list).map(g => this.bigCard(g, x.iso))), []));
+    this.bindDoneToggle(box);
   },
 
   bigCard(g, iso) {

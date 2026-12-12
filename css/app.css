@@ -4419,3 +4419,25 @@ button.qrow:hover { background: var(--cream); }
   .lrow__end { grid-column: 3; grid-row: 1; min-width: 0; }
   .lrow__time { grid-row: 1 / span 2; }
 }
+
+/* ── คาบที่เสร็จสิ้นแล้ว: แยกเป็นส่วนท้ายและเป็นสีเทา ── */
+.donesec { margin-top: var(--sp-6, 32px); }
+.donesec__head {
+  display: flex; align-items: baseline; gap: var(--sp-3); width: 100%;
+  padding: var(--sp-3) 0; margin-bottom: var(--sp-3);
+  background: none; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  color: var(--mist); cursor: pointer; text-align: left;
+}
+.donesec__t { font-family: var(--font-head); font-size: var(--t-md); font-weight: 600; }
+.donesec__n { font-size: var(--t-sm); }
+.donesec__chev { margin-left: auto; font-size: var(--t-sm); text-decoration: underline; }
+.doneempty { color: var(--mist); text-align: center; padding: var(--sp-5) 0; }
+
+.donesec .agroup__num, .donesec .agroup__day, .donesec .agroup__mon, .donesec .agroup__n { color: var(--mist); }
+.donesec .lrow, .donesec .scard {
+  background: #f1eeea; border-color: #e4dfd8; box-shadow: none; opacity: 1;
+}
+.donesec .lrow *, .donesec .scard * { color: #8c867e; }
+.donesec .lrow .pchip, .donesec .scard .pchip { background: #e6e1da; border-color: transparent; }
+.donesec .lrow__from, .donesec .lrow__name, .donesec .scard__name { color: #6f6a63; }
+.donesec .lrow:hover { border-color: #cfc8be; box-shadow: none; }
