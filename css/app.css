@@ -4441,3 +4441,4 @@ button.qrow:hover { background: var(--cream); }
 .donesec .lrow .pchip, .donesec .scard .pchip { background: #e6e1da; border-color: transparent; }
 .donesec .lrow__from, .donesec .lrow__name, .donesec .scard__name { color: #6f6a63; }
 .donesec .lrow:hover { border-color: #cfc8be; box-shadow: none; }
+.donesec__body { display: block; }
