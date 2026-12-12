@@ -611,7 +611,7 @@ add('admin', 'course', 'คอร์ส',
   'สองมุมมอง ตามเด็กกับตามคอร์ส ทั้งคู่มีแถบความคืบหน้า ตัวกรองกับปุ่มสร้างรายการอยู่แถวเดียวกัน แท็บชิดซ้าย ที่เหลือชิดขวา การ์ดคอร์สมีค่าสอนและปุ่มแก้ไข/ปิดการขายท้ายการ์ด',
   () => `<div class="ftools">
     <div class="segbar"><button class="segbar__btn is-on">ตามคอร์ส</button>
-      <button class="segbar__btn">ตามเด็ก</button></div>
+      <button class="segbar__btn">ตามเด็ก</button><button class="segbar__btn">ตามผู้สอน</button></div>
     <div class="ftools__right">
       <input class="field__input ftools__q" type="search" placeholder="ค้นหาเด็กหรือคอร์ส">
       <label class="whosel"><span class="whosel__k">หมวด</span>
@@ -624,7 +624,7 @@ add('admin', 'course', 'คอร์ส',
   <div class="kgrid">${COURSES.map(courseCard).join('')}</div>`);
 
 add('admin', 'course2', 'คอร์ส — ตามเด็ก',
-  'มุมมองเดียวกันแต่มองจากฝั่งเด็ก หนึ่งเด็กเห็นทุกคอร์สที่เรียนอยู่ หนึ่งคอร์สหนึ่งแถบ',
+  'มุมมองเดียวกันแต่มองจากฝั่งเด็ก หนึ่งเด็กเห็นทุกคอร์สที่เรียนอยู่ หนึ่งคอร์สหนึ่งแถบ ในแอปมีลิงก์ เปลี่ยนผู้สอน/ลงนัด ต่อท้ายทุกคอร์ส และคอร์สเป็นค่าเริ่มต้นของหน้านี้',
   () => `<div class="ftools">
     <div class="segbar"><button class="segbar__btn">ตามคอร์ส</button>
       <button class="segbar__btn is-on">ตามเด็ก</button></div>
@@ -663,15 +663,57 @@ add('admin', 'course3', 'คอร์ส — ตามผู้สอน',
     <div class="kgrid">${TRAINERS.map(loadCard).join('')}</div>`;
   });
 
-['trainer', 'parent'].forEach(role => {
-  add(role, 'course', role === 'trainer' ? 'คอร์ส' : 'คอร์สของเรา',
-    role === 'trainer' ? 'ผู้สอนเห็นคอร์สที่ตัวเองสอนและเด็กในคอร์สนั้น'
-      : 'ผู้ปกครองเห็นความคืบหน้าของบุตรหลานแต่ละคอร์ส',
-    () => role === 'trainer'
-      ? `<div class="kgrid">${COURSES.slice(0, 2).map(courseCard).join('')}</div>`
-      : `<div class="kgrid">${KIDS.filter(k => k.par === 'สุดา รุ่งเรือง')
-          .map(k => kidCard(k)).join('')}</div>`);
-});
+// การ์ดของผู้ฝึกสอนกับผู้ปกครองแยกจากของผู้ดูแล เพราะเห็นแค่ส่วนของตัวเอง ที่ว่างเหลือจึงใส่รายละเอียดเต็ม
+function trainerCourseCard(co, kids, mine) {
+  return `<article class="kcard">
+    <div class="kcard__top kcard__top--course"><div class="kcard__id"><b>${esc(co.c)}</b>
+      <small>${esc(co.cat)} · ${co.total} ครั้ง · ครั้งละ 60 นาที</small></div>
+      <span class="pchip pchip--ok">สอนอยู่</span></div>
+    <p class="ccard__desc">คอร์สสำหรับเด็กเล็ก เน้นพื้นฐานและความปลอดภัย</p>
+    <div class="tstats"><span class="tstats__g"><em>งานของฉัน</em><span class="tstats__r">
+      <span><b>${mine.done}</b>สอนแล้ว</span><span><b>${mine.up}</b>นัดข้างหน้า</span>
+      <span><b class="${mine.pend ? 'is-low' : 'is-none'}">${mine.pend}</b>รอบันทึก</span>
+      <span><b>${kids.length}</b>เด็กทั้งคอร์ส</span></span></span></div>
+    <div class="kcard__mini kcard__mini--roomy">
+      <p class="tkid__h">เด็กที่ฉันสอนในคอร์สนี้ ${kids.length} คน</p>
+      ${kids.map(k => `<div class="tkid"><div class="mini">${face(k.n, 22)}<span class="mini__n">${esc(k.n)}</span>
+        ${bar(k.d, k.d + k.b, k.t)}<span class="mini__r${k.t - k.d - k.b <= 1 ? ' is-low' : ''}">${k.t - k.d - k.b}</span></div>
+        <p class="tkid__m">เรียนไป ${k.d} จาก ${k.t} · ฉันสอน ${k.d}${k.pend ? ` · <span class="is-low">รอบันทึก ${k.pend}</span>` : ''} · นัดถัดไป ${k.next}</p>
+        ${k.warn ? `<p class="acard__alert">${esc(k.warn)}</p>` : ''}</div>`).join('')}
+    </div></article>`;
+}
+
+function familyCard(k) {
+  return `<article class="kcard kcard--family">
+    <div class="kcard__top">${face(k.n, 52)}<div class="kcard__id"><b>${esc(k.n)}</b>
+      <small>${esc(k.full)}</small><small>เรียนอยู่ ${k.courses.length} คอร์ส</small></div>
+      <span class="pchip pchip--warn">ค้าง 2,400</span></div>
+    ${k.courses.map(c => `<section class="fcourse">
+      <div class="prog__h"><span><b>${esc(c.c)}</b></span><b class="${c.total - c.done - c.booked <= 1 ? 'is-low' : ''}">เหลือ ${c.total - c.done - c.booked} คาบ</b></div>
+      ${bar(c.done, c.done + c.booked, c.total)}
+      <div class="prog__f">สอนแล้ว ${c.done} · นัดไว้ ${c.booked} · ทั้งหมด ${c.total}</div>
+      <dl class="fcourse__facts"><div><dt>ผู้สอนประจำ</dt><dd>ครูแนน</dd></div>
+        <div><dt>นัดถัดไป</dt><dd>14 ธ.ค. 69 09:00</dd></div>
+        <div><dt>เริ่มเรียน</dt><dd>7 ก.ย. 69</dd></div></dl>
+      <p class="fcourse__last"><b>คาบล่าสุด 19 พ.ย. 69</b> <span class="hrow__stars">★★★★</span><br>ฝึกท่าพื้นฐานและทบทวนของสัปดาห์ก่อน เด็กให้ความร่วมมือดี</p>
+      <button class="linkbtn">ดูประวัติทั้งหมด</button></section>`).join('')}
+  </article>`;
+}
+
+add('trainer', 'course', 'คอร์ส',
+  'การ์ดของผู้ฝึกสอนแยกจากของผู้ดูแล เห็นรายชื่อเด็กทุกคนที่ตัวเองสอนในคอร์ส ความคืบหน้า นัดถัดไป และข้อควรระวังของเด็ก',
+  () => `<div class="kgrid">${[
+    trainerCourseCard(COURSES[0], [
+      { n: 'น้องมะลิ', d: 8, b: 3, t: 12, pend: 2, next: '14 ธ.ค. 69 09:00', warn: 'แพ้อาหาร แพ้นมวัว' },
+      { n: 'น้องปอ', d: 8, b: 3, t: 12, pend: 2, next: '14 ธ.ค. 69 09:00', warn: 'แพ้ยา แพ้ยาเพนนิซิลิน' }],
+      { done: 16, up: 6, pend: 4 }),
+    trainerCourseCard(COURSES[1], [
+      { n: 'น้องฟาง', d: 5, b: 2, t: 8, pend: 2, next: 'ยังไม่มีนัดถัดไป' }],
+      { done: 5, up: 2, pend: 2 })].join('')}</div>`);
+
+add('parent', 'course', 'คอร์สของเรา',
+  'การ์ดของผู้ปกครองแยกต่างหาก เห็นเฉพาะลูกตัวเอง จึงใส่ผู้สอน นัดถัดไป วันเริ่มเรียน และบันทึกคาบล่าสุดได้เต็ม กดเพื่อดูประวัติทั้งหมด',
+  () => `<div class="kgrid">${KIDS.filter(k => k.par === 'สุดา รุ่งเรือง').map(familyCard).join('')}</div>`);
 
 // ─────────────────────────────── ผู้ฝึกสอน
 add('admin', 'trainer', 'ผู้ฝึกสอน',

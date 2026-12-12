@@ -81,6 +81,9 @@ function getCourseBoard(sess) {
   const courseMap  = indexBy(courses, 'id');
   const trainerMap = indexBy(trainers, 'id');
   const actMap     = indexBy(activities, 'sessionId');
+  const parentMap  = indexBy(readAll(SHEET.PARENTS), 'id');
+  // สถานะค่าเรียน ส่งให้เฉพาะผู้ดูแลกับผู้ปกครอง ผู้ฝึกสอนไม่ได้ใช้แถวพวกนี้
+  const fees       = sess.role === ROLE.TRAINER ? {} : feesByEnrollment();
 
   // นับจำนวนครั้งแยกตามการลงทะเบียน ไม่ใช่ตามคอร์ส
   // ระบบเดิมนับรวมทุกคนที่ลงคอร์สเดียวกันแล้วเอามาแสดงในแถวของเด็กแต่ละคน
@@ -161,6 +164,10 @@ function getCourseBoard(sess) {
       trainerSet:    !!e.trainerId,
       subCount:      subs,
       history:       history,
+      due:           (fees[String(e.id)] || {}).due || 0,
+      feeStatus:     (fees[String(e.id)] || {}).feeStatus || '',
+      parentName:    (parentMap[String(child.parentId)] || {}).name || '',
+      parentPhone:   (parentMap[String(child.parentId)] || {}).phone || '',
     };
   });
 
@@ -194,37 +201,25 @@ function getCourseBoard(sess) {
     const enrollCourse = {};
     enrollments.forEach(e => { enrollCourse[String(e.id)] = String(e.courseId); });
 
-    const enrollChild = {};
-    enrollments.forEach(e => { enrollChild[String(e.id)] = String(e.childId); });
     const childMap2 = indexBy(children, 'id');
 
     const myByCourse = {};
+    const today2 = todayTH();
     mine.forEach(x => {
       const k = enrollCourse[String(x.enrollmentId)] || '';
-      if (!myByCourse[k]) myByCourse[k] = { done: 0, upcoming: 0, kids: {} };
+      if (!myByCourse[k]) myByCourse[k] = { done: 0, upcoming: 0, mine: [] };
       if (x.status === SESSION_STATUS.COMPLETED) myByCourse[k].done++;
       if (x.status === SESSION_STATUS.SCHEDULED) myByCourse[k].upcoming++;
-
-      // เก็บรายชื่อเด็กที่ตัวเองสอนในคอร์สนี้ ไว้ให้กดดูรายละเอียดได้
-      const cid = enrollChild[String(x.enrollmentId)];
-      if (!cid) return;
-
-      if (!myByCourse[k].kids[cid]) {
-        const c = childMap2[cid] || {};
-        myByCourse[k].kids[cid] = {
-          name: c.nickname || c.name || '', done: 0, upcoming: 0,
-        };
-      }
-      if (x.status === SESSION_STATUS.COMPLETED) myByCourse[k].kids[cid].done++;
-      if (x.status === SESSION_STATUS.SCHEDULED) myByCourse[k].kids[cid].upcoming++;
+      myByCourse[k].mine.push(x);
     });
+    const enrollMap2 = indexBy(enrollments, 'id');
 
     const list = courses
       .filter(c => isTrue(c.active) || myByCourse[String(c.id)])
       .map(c => {
         const k  = String(c.id);
         const st = byCourse[k]   || { enrolled: 0, active: 0 };
-        const my = myByCourse[k] || { done: 0, upcoming: 0, kids: {} };
+        const my = myByCourse[k] || { done: 0, upcoming: 0, mine: [] };
         return {
           id:            c.id,
           name:          c.name,
@@ -237,8 +232,8 @@ function getCourseBoard(sess) {
           myDone:        my.done,
           myUpcoming:    my.upcoming,
           teaching:      (my.done + my.upcoming) > 0,
-          students:      Object.keys(my.kids).map(id => my.kids[id])
-                           .sort((a, b) => String(a.name).localeCompare(String(b.name), 'th')),
+          // เด็กที่ตัวเองสอนในคอร์สนี้ พร้อมความคืบหน้า ผู้ฝึกสอนมีสิทธิ์รู้อยู่แล้ว
+          kids:          myCourseKids(my.mine, sessions, enrollMap2, childMap2, today2),
         };
       });
 
@@ -375,25 +370,10 @@ function getCourseBoard(sess) {
 
 // ── รายละเอียดคอร์สสำหรับผู้ฝึกสอน ──────────────────────────
 // เห็นเฉพาะเด็กที่ตัวเองสอนในคอร์สนั้น ไม่ใช่ทุกคนที่ลงทะเบียน
-function getMyCourseDetail(sess, p) {
-  const me = readAll(SHEET.TRAINERS)
-    .find(t => String(t.userId) === String(sess.userId));
-  if (!me) throw new Error('บัญชีนี้ยังไม่ได้ผูกกับข้อมูลผู้ฝึกสอน');
-
-  const course = readOne(SHEET.COURSES, p.id);
-  if (!course) throw new Error('ไม่พบคอร์ส');
-
-  const sessions   = readAll(SHEET.SESSIONS);
-  const enrollMap  = indexBy(readAll(SHEET.ENROLLMENTS), 'id');
-  const childMap   = indexBy(readAll(SHEET.CHILDREN), 'id');
-  const today      = todayTH();
-
-  const mine = sessions.filter(x => {
-    if (String(x.trainerId) !== String(me.id)) return false;
-    const e = enrollMap[String(x.enrollmentId)] || {};
-    return String(e.courseId) === String(p.id);
-  });
-
+// เด็กที่ผู้ฝึกสอนคนหนึ่งสอนในคอร์สหนึ่ง พร้อมความคืบหน้าของการลงทะเบียนทั้งใบ
+// ใช้ทั้งในกล่องรายละเอียดและบนการ์ดคอร์สของผู้ฝึกสอน ตัวเลขจะได้ตรงกันเสมอ
+// mine คือคาบของผู้ฝึกสอนคนนั้นเฉพาะคอร์สนี้
+function myCourseKids(mine, sessions, enrollMap, childMap, today) {
   const byEnroll = groupBy(mine, 'enrollmentId');
 
   const kids = Object.keys(byEnroll).map(eid => {
@@ -413,17 +393,43 @@ function getMyCourseDetail(sess, p) {
       childName: child.nickname || child.name || '',
       alerts:    childAlerts(child),
       myDone:    list.filter(x => x.status === SESSION_STATUS.COMPLETED).length,
+      myBooked:  list.filter(x => x.status === SESSION_STATUS.SCHEDULED).length,
       pending:   list.filter(x => x.status === SESSION_STATUS.SCHEDULED &&
                                   String(x.date) < today).length,
       done:      done,
+      booked:    all.filter(x => x.status === SESSION_STATUS.SCHEDULED).length,
       total:     total,
       remaining: Math.max(0, total - all.filter(x => x.status !== SESSION_STATUS.CANCELLED).length),
       nextDate:  next ? next.date : '',
       nextTime:  next ? next.startTime : '',
+      closed:    String(enr.status) === 'closed',
     };
   });
 
   kids.sort((a, b) => String(a.childName).localeCompare(String(b.childName), 'th'));
+  return kids;
+}
+
+function getMyCourseDetail(sess, p) {
+  const me = readAll(SHEET.TRAINERS)
+    .find(t => String(t.userId) === String(sess.userId));
+  if (!me) throw new Error('บัญชีนี้ยังไม่ได้ผูกกับข้อมูลผู้ฝึกสอน');
+
+  const course = readOne(SHEET.COURSES, p.id);
+  if (!course) throw new Error('ไม่พบคอร์ส');
+
+  const sessions   = readAll(SHEET.SESSIONS);
+  const enrollMap  = indexBy(readAll(SHEET.ENROLLMENTS), 'id');
+  const childMap   = indexBy(readAll(SHEET.CHILDREN), 'id');
+  const today      = todayTH();
+
+  const mine = sessions.filter(x => {
+    if (String(x.trainerId) !== String(me.id)) return false;
+    const e = enrollMap[String(x.enrollmentId)] || {};
+    return String(e.courseId) === String(p.id);
+  });
+
+  const kids = myCourseKids(mine, sessions, enrollMap, childMap, today);
 
   return {
     name:          course.name,

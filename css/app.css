@@ -4547,3 +4547,28 @@ button.qrow:hover { background: var(--cream); }
   .ftools__right .ftools__q { flex: 1 1 100%; }
   .ftools__right .whosel { flex: 1 1 100%; }
 }
+
+/* หน้าคอร์ส: ปุ่มข้อความในการ์ดเด็ก การ์ดครอบครัว และรายชื่อเด็กบนการ์ดผู้ฝึกสอน */
+.kcard .prog { cursor: pointer; }
+.kcard .prog__f--act { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
+.kcard .prog__btns { display: inline-flex; gap: var(--sp-3); }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; font-size: 11px; color: var(--clay); cursor: pointer; text-decoration: underline; }
+.prog__f em { font-style: normal; }
+.kcard .bar--off .bar__done { background: var(--mist); opacity: .6; }
+
+.kcard--family { gap: var(--sp-3); }
+.fcourse { display: flex; flex-direction: column; gap: 4px; padding-top: var(--sp-3); border-top: 1px solid var(--line-soft); cursor: pointer; }
+.fcourse.is-closed { opacity: .6; }
+.fcourse__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--sp-2) var(--sp-3); margin: var(--sp-2) 0 0; }
+.fcourse__facts dt { font-size: 11px; color: var(--mist); }
+.fcourse__facts dd { margin: 0; font-size: var(--t-sm); color: var(--ink); }
+.fcourse__last { margin: var(--sp-2) 0 0; padding: var(--sp-2) var(--sp-3); background: var(--card-soft, #fbf6ee); border-radius: var(--r-md); font-size: var(--t-sm); color: var(--ink-soft); }
+.fcourse .linkbtn { align-self: flex-start; margin-top: var(--sp-1); }
+
+.kcard__mini--roomy { gap: var(--sp-3); }
+.tkid__h { margin: 0; font-size: var(--t-xs); color: var(--mist); }
+.tkid { display: flex; flex-direction: column; gap: 2px; padding-bottom: var(--sp-2); border-bottom: 1px dashed var(--line-soft); }
+.tkid:last-child { border-bottom: 0; padding-bottom: 0; }
+.tkid__m { margin: 0 0 0 30px; font-size: 11px; color: var(--mist); }
+.tkid .acard__alert { margin-left: 30px; }
+.tkid .is-low, .kcard .is-low { color: var(--coral); }

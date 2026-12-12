@@ -6,7 +6,7 @@
 const Courses = {
 
   data:   { courses: [], enrollments: [], children: [], canEdit: false },
-  tab:    'enrollments',  // ผู้ใช้เข้ามาดูความคืบหน้าของเด็กบ่อยกว่าดูรายการคอร์ส
+  tab:    'catalog',      // หน้านี้คือหน้าคอร์ส จึงเริ่มที่มุมมองตามคอร์ส
   query:  '',
   state:  'all',          // ตัวกรองตามสถานะของรายการลงทะเบียน
   cat:    'all',          // ตัวกรองตามหมวดของคอร์ส
@@ -29,16 +29,18 @@ const Courses = {
     // ผู้ฝึกสอนเห็นแค่ภาพรวมคอร์ส หลังบ้านไม่ส่งรายการลงทะเบียนรายคนมา
     // จึงไม่ต้องมีแท็บให้สลับ เพราะอีกแท็บจะว่างเปล่าเสมอ
     if (d.mode === 'trainer') this.tab = 'catalog';
+    if (d.mode === 'parent')  this.tab = 'enrollments';
 
+    const nKids = Object.keys(d.enrollments.reduce((m, e) => { m[e.childId] = 1; return m; }, {})).length;
     const tabs = d.canEdit ? `
       <div class="segbar" role="tablist">
-        <button class="segbar__btn${this.tab === 'enrollments' ? ' is-on' : ''}"
-          data-tab="enrollments" role="tab">
-          กำลังเรียน <span class="segbar__count">${d.enrollments.length}</span>
-        </button>
         <button class="segbar__btn${this.tab === 'catalog' ? ' is-on' : ''}"
           data-tab="catalog" role="tab">
-          รายการคอร์ส <span class="segbar__count">${d.courses.length}</span>
+          ตามคอร์ส <span class="segbar__count">${d.courses.length}</span>
+        </button>
+        <button class="segbar__btn${this.tab === 'enrollments' ? ' is-on' : ''}"
+          data-tab="enrollments" role="tab">
+          ตามเด็ก <span class="segbar__count">${nKids}</span>
         </button>
         <button class="segbar__btn${this.tab === 'byTrainer' ? ' is-on' : ''}"
           data-tab="byTrainer" role="tab">
@@ -153,8 +155,16 @@ const Courses = {
       return;
     }
 
-    box.innerHTML = '<div class="pgrid">' +
-      rows.map(e => this.enrollCard(e)).join('') + '</div>';
+    // จัดกลุ่มตามเด็ก หนึ่งการ์ดคือหนึ่งคน เห็นทุกคอร์สที่เรียนอยู่ในที่เดียว
+    const byKid = {}, order = [];
+    rows.forEach(e => {
+      const k = String(e.childId);
+      if (!byKid[k]) { byKid[k] = []; order.push(k); }
+      byKid[k].push(e);
+    });
+
+    box.innerHTML = '<div class="kgrid">' + order.map(k => this.data.canEdit
+      ? this.kidCardAdmin(byKid[k]) : this.kidCardParent(byKid[k])).join('') + '</div>';
 
     box.querySelectorAll('[data-history]').forEach(c => {
       c.onclick = () => Courses.openHistory(c.dataset.history);
@@ -183,6 +193,168 @@ const Courses = {
   },
 
   // ── การ์ดการลงทะเบียน ─────────────────────────────────────
+  // เหลือกี่คาบ ข้อความเดียวกันทุกการ์ด
+  leftText(e) {
+    return e.state === 'closed' ? 'ปิดรายการ' : e.remaining <= 0 ? 'ครบแล้ว' : 'เหลือ ' + e.remaining + ' คาบ';
+  },
+
+  // ป้ายค่าเรียนรวมของเด็กคนหนึ่ง คิดเฉพาะรายการที่ยังเปิดอยู่
+  feeChip(list) {
+    const live = list.filter(e => e.state !== 'closed');
+    if (live.some(e => e.feeStatus === 'noprice')) return '<span class="pchip pchip--alert">ยังไม่ตั้งราคา</span>';
+    const due = live.reduce((n, e) => n + (e.due || 0), 0);
+    return due ? `<span class="pchip pchip--warn">ค้าง ${due.toLocaleString('th-TH')}</span>`
+               : '<span class="pchip pchip--ok">ชำระครบ</span>';
+  },
+
+  bar2(done, booked, total, off) {
+    const t = total || 1;
+    return `<div class="bar${off ? ' bar--off' : ''}" role="img" aria-label="สอนแล้ว ${done} จาก ${total} ครั้ง">
+      <span class="bar__done" style="width:${done / t * 100}%"></span>
+      <span class="bar__booked" style="width:${booked / t * 100}%"></span></div>`;
+  },
+
+  // การ์ดเด็กของผู้ดูแล ตาม Mockup แต่ยังมีปุ่มเปลี่ยนผู้สอนและลงนัดรายคอร์สอยู่
+  kidCardAdmin(list) {
+    const k    = list[0];
+    const low  = list.some(e => e.state === 'active' && e.remaining > 0 && e.remaining <= 1);
+    const live = list.filter(e => e.state === 'active').length;
+
+    return `
+      <article class="kcard${list.every(e => e.state === 'closed') ? ' is-closed' : ''}">
+        <div class="kcard__top">
+          ${UI.face(k.childName, 44)}
+          <div class="kcard__id">
+            <b>${UI.esc(k.childName)}</b>
+            <small>${UI.esc(k.childFullName)}</small>
+            <small>${list.length} คอร์ส${live ? ' · กำลังเรียน ' + live : ''}</small>
+          </div>
+          ${low ? '<span class="kcard__warn" title="มีคอร์สที่เหลือไม่เกิน 1 คาบ">!</span>' : ''}
+        </div>
+
+        <div class="kcard__courses">
+          ${list.map(e => `
+            <div class="prog" data-history="${UI.esc(e.id)}">
+              <div class="prog__h"><span>${UI.esc(e.courseName)}</span>
+                <b class="${e.state === 'active' && e.remaining <= 1 && e.remaining > 0 ? 'is-low' : ''}">${this.leftText(e)}</b></div>
+              ${this.bar2(e.done, e.booked, e.totalSessions, e.state === 'closed')}
+              <div class="prog__f prog__f--act">
+                <span>สอนแล้ว ${e.done} · นัดไว้ ${e.booked} · ทั้งหมด ${e.totalSessions}
+                  · ${e.trainerId ? UI.esc(e.trainerName) + (e.subCount ? ` (สอนแทน ${e.subCount})` : '')
+                                  : '<em class="is-low">ยังไม่มีผู้สอน</em>'}</span>
+                <span class="prog__btns">
+                  ${e.state !== 'closed' ? `<button class="linkbtn" data-trainer="${UI.esc(e.id)}">${
+                    e.trainerId ? 'เปลี่ยนผู้สอน' : 'กำหนดผู้สอน'}</button>` : ''}
+                  ${this.canBook(e) ? `<button class="linkbtn" data-book="${UI.esc(e.id)}">ลงนัด</button>` : ''}
+                </span>
+              </div>
+            </div>`).join('')}
+        </div>
+
+        <div class="kcard__foot">
+          <span>${UI.esc(k.parentName || 'ยังไม่ระบุผู้ปกครอง')}${k.parentPhone ? ' · ' + UI.esc(k.parentPhone) : ''}</span>
+          ${this.feeChip(list)}
+        </div>
+      </article>`;
+  },
+
+  // การ์ดของผู้ปกครอง มีที่ว่างมากเพราะเห็นแค่ลูกตัวเอง จึงใส่รายละเอียดเต็ม:
+  // ผู้สอน นัดถัดไป และบันทึกคาบล่าสุด กดที่คอร์สเพื่อเปิดประวัติทั้งหมด
+  kidCardParent(list) {
+    const k     = list[0];
+    const today = UI.today();
+
+    return `
+      <article class="kcard kcard--family">
+        <div class="kcard__top">
+          ${UI.face(k.childName, 52)}
+          <div class="kcard__id">
+            <b>${UI.esc(k.childName)}</b>
+            <small>${UI.esc(k.childFullName)}</small>
+            <small>เรียนอยู่ ${list.filter(e => e.state === 'active').length} คอร์ส</small>
+          </div>
+          ${this.feeChip(list)}
+        </div>
+
+        ${list.map(e => {
+          const hist = e.history || [];
+          const next = hist.filter(h => h.status === 'scheduled' && String(h.date) >= today)[0];
+          const last = hist.filter(h => h.status === 'completed' && (h.summary || h.note)).pop();
+
+          return `
+            <section class="fcourse${e.state === 'closed' ? ' is-closed' : ''}" data-history="${UI.esc(e.id)}">
+              <div class="prog__h"><span><b>${UI.esc(e.courseName)}</b></span>
+                <b class="${e.state === 'active' && e.remaining > 0 && e.remaining <= 1 ? 'is-low' : ''}">${this.leftText(e)}</b></div>
+              ${this.bar2(e.done, e.booked, e.totalSessions, e.state === 'closed')}
+              <div class="prog__f">สอนแล้ว ${e.done} · นัดไว้ ${e.booked} · ทั้งหมด ${e.totalSessions}${
+                e.price ? ' · ' + e.price.toLocaleString('th-TH') + ' บาท' : ''}</div>
+
+              <dl class="fcourse__facts">
+                <div><dt>ผู้สอนประจำ</dt><dd>${UI.esc(e.trainerName || 'ยังไม่กำหนด')}</dd></div>
+                <div><dt>นัดถัดไป</dt><dd>${next
+                  ? UI.thaiDate(next.date, 'short') + ' ' + UI.esc(next.startTime || '') : 'ยังไม่มีนัด'}</dd></div>
+                ${e.startDate ? `<div><dt>เริ่มเรียน</dt><dd>${UI.thaiDate(e.startDate, 'short')}</dd></div>` : ''}
+                ${e.expireDate ? `<div><dt>ใช้ได้ถึง</dt><dd>${UI.thaiDate(e.expireDate, 'short')}</dd></div>` : ''}
+              </dl>
+
+              ${last ? `<p class="fcourse__last"><b>คาบล่าสุด ${UI.thaiDate(last.date, 'short')}</b>${
+                last.rating ? ' <span class="hrow__stars">' + '★'.repeat(Number(last.rating)) + '</span>' : ''}<br>${
+                UI.esc(last.summary || last.note)}</p>` : ''}
+              <button class="linkbtn">ดูประวัติทั้งหมด</button>
+            </section>`;
+        }).join('')}
+      </article>`;
+  },
+
+  // การ์ดคอร์สของผู้ฝึกสอน เห็นรายชื่อเด็กทุกคนที่ตัวเองสอนอยู่ในคอร์สพร้อมความคืบหน้า
+  courseCardTrainer(c) {
+    const kids = c.kids || [];
+    const pend = kids.reduce((n, x) => n + (x.pending || 0), 0);
+
+    return `
+      <article class="kcard${c.active ? '' : ' is-closed'}">
+        <div class="kcard__top kcard__top--course">
+          <div class="kcard__id">
+            <b>${UI.esc(c.name)}</b>
+            <small>${UI.esc(c.category || 'ไม่ระบุหมวด')} · ${c.totalSessions} ครั้ง · ครั้งละ ${c.durationMin} นาที</small>
+          </div>
+          ${c.teaching ? '<span class="pchip pchip--ok">สอนอยู่</span>'
+            : c.active ? '' : '<span class="pchip pchip--muted">ปิดการขาย</span>'}
+        </div>
+
+        ${c.description ? `<p class="ccard__desc">${UI.esc(c.description)}</p>` : ''}
+
+        <div class="tstats">
+          <span class="tstats__g"><em>งานของฉัน</em><span class="tstats__r">
+            <span><b>${c.myDone || 0}</b>สอนแล้ว</span>
+            <span><b class="${c.myUpcoming ? '' : 'is-none'}">${c.myUpcoming || 0}</b>นัดข้างหน้า</span>
+            <span><b class="${pend ? 'is-low' : 'is-none'}">${pend}</b>รอบันทึก</span>
+            <span><b>${c.enrolled || 0}</b>เด็กทั้งคอร์ส</span>
+          </span></span>
+        </div>
+
+        ${kids.length ? `
+          <div class="kcard__mini kcard__mini--roomy">
+            <p class="tkid__h">เด็กที่ฉันสอนในคอร์สนี้ ${kids.length} คน</p>
+            ${kids.map(x => `
+              <div class="tkid">
+                <div class="mini">
+                  ${UI.face(x.childName, 22)}<span class="mini__n">${UI.esc(x.childName)}</span>
+                  ${this.bar2(x.done, x.booked, x.total, x.closed)}
+                  <span class="mini__r${x.remaining <= 1 && !x.closed ? ' is-low' : ''}">${
+                    x.closed ? 'ปิด' : x.remaining <= 0 ? 'ครบ' : x.remaining}</span>
+                </div>
+                <p class="tkid__m">
+                  เรียนไป ${x.done} จาก ${x.total} · ฉันสอน ${x.myDone}
+                  ${x.pending ? ` · <span class="is-low">รอบันทึก ${x.pending}</span>` : ''}
+                  · ${x.nextDate ? 'นัดถัดไป ' + UI.thaiDate(x.nextDate, 'short') + ' ' + UI.esc(x.nextTime || '')
+                                 : 'ยังไม่มีนัดถัดไป'}</p>
+                ${x.alerts && x.alerts.length ? `<p class="acard__alert">${UI.esc(x.alerts.join(' · '))}</p>` : ''}
+              </div>`).join('')}
+          </div>` : '<p class="kcard__more">ยังไม่มีเด็กในคอร์สนี้ที่ฉันได้รับมอบหมาย</p>'}
+      </article>`;
+  },
+
   enrollCard(e) {
     const total = e.totalSessions || 1;
 
@@ -544,25 +716,8 @@ const Courses = {
     // แต่ต้องเห็นว่าคอร์สนี้ตัวเองสอนเด็กอยู่กี่คน
     const money = this.data.canEdit;
 
-    box.innerHTML = '<div class="kgrid">' + rows.map(c => money ? this.courseCardAdmin(c) : `
-      <article class="ccard ${c.active ? '' : 'ccard--off'} ccard--tap" data-detail="${UI.esc(c.id)}">
-        <div class="ecard__head">
-          <div>
-            <h3 class="ecard__child">${UI.esc(c.name)}</h3>
-            <p class="ecard__course">${UI.esc(c.category || 'ไม่ระบุหมวด')}</p>
-          </div>
-          ${c.active ? '' : '<span class="pchip pchip--muted">ปิดการขาย</span>'}
-          ${c.teaching ? '<span class="pchip pchip--ok">สอนอยู่</span>' : ''}
-        </div>
-        ${c.description ? `<p class="ccard__desc">${UI.esc(c.description)}</p>` : ''}
-        <div class="tally">
-          <div class="tally__item"><span class="tally__num">${c.totalSessions}</span><span class="tally__label">ครั้ง</span></div>
-          <div class="tally__item"><span class="tally__num">${c.durationMin}</span><span class="tally__label">นาที/ครั้ง</span></div>
-          <div class="tally__item"><span class="tally__num tally__num--done">${c.myDone || 0}</span><span class="tally__label">สอนแล้ว</span></div>
-          <div class="tally__item"><span class="tally__num tally__num--booked">${c.myUpcoming || 0}</span><span class="tally__label">นัดหน้า</span></div>
-          <div class="tally__item"><span class="tally__num tally__num--muted">${c.enrolled || 0}</span><span class="tally__label">เด็ก</span></div>
-        </div>
-      </article>`).join('') + '</div>';
+    box.innerHTML = '<div class="kgrid">' + rows.map(c => money
+      ? this.courseCardAdmin(c) : this.courseCardTrainer(c)).join('') + '</div>';
 
     box.querySelectorAll('[data-detail]').forEach(b => {
       b.onclick = () => Courses.openCourseDetail(b.dataset.detail);
