@@ -95,6 +95,14 @@ function courseCard(co) {
         </div>`;
       }).join('')}
     </div>
+
+    <div class="kcard__foot">
+      <span>${co.price === 'ยังไม่ตั้งราคา' ? 'ยังไม่ตั้งราคา' :
+        'เหลือให้ศูนย์ ' + (Number(co.price.replace(/,/g, '')) - co.fee * co.total).toLocaleString('th-TH') +
+        ' บาท/คอร์ส'} · ค่าสอน ${co.fee}/ครั้ง</span>
+      <span><button class="btn btn--ghost btn--sm">ปิดการขาย</button>
+        <button class="btn btn--ghost btn--sm">แก้ไข</button></span>
+    </div>
   </article>`;
 }
 
@@ -600,15 +608,17 @@ function calGrid(role) {
 
 // ─────────────────────────────── คอร์ส
 add('admin', 'course', 'คอร์ส',
-  'สองมุมมอง ตามเด็กกับตามคอร์ส ทั้งคู่มีแถบความคืบหน้า ไม่ต้องเอาตัวเลขมาลบกันเอง',
+  'สองมุมมอง ตามเด็กกับตามคอร์ส ทั้งคู่มีแถบความคืบหน้า ตัวกรองกับปุ่มสร้างรายการอยู่แถวเดียวกัน แท็บชิดซ้าย ที่เหลือชิดขวา การ์ดคอร์สมีค่าสอนและปุ่มแก้ไข/ปิดการขายท้ายการ์ด',
   () => `<div class="ftools">
     <div class="segbar"><button class="segbar__btn is-on">ตามคอร์ส</button>
       <button class="segbar__btn">ตามเด็ก</button></div>
     <div class="ftools__right">
-      <label class="whosel"><span class="whosel__k">สถานะ</span>
-        <select class="field__input"><option>กำลังเรียน</option>
-        <option>ใกล้หมดคาบ (3)</option></select></label>
-      <button class="btn btn--ghost btn--sm">ลงทะเบียนใหม่</button>
+      <input class="field__input ftools__q" type="search" placeholder="ค้นหาเด็กหรือคอร์ส">
+      <label class="whosel"><span class="whosel__k">หมวด</span>
+        <select class="field__input"><option>ทั้งหมด (4)</option>
+        <option>กีฬา (2)</option></select></label>
+      <button class="btn btn--ghost btn--sm">เพิ่มคอร์ส</button>
+      <button class="btn btn--primary btn--sm">ลงทะเบียน</button>
     </div>
   </div>
   <div class="kgrid">${COURSES.map(courseCard).join('')}</div>`);

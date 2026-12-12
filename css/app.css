@@ -4442,3 +4442,108 @@ button.qrow:hover { background: var(--cream); }
 .donesec .lrow__from, .donesec .lrow__name, .donesec .scard__name { color: #6f6a63; }
 .donesec .lrow:hover { border-color: #cfc8be; box-shadow: none; }
 .donesec__body { display: block; }
+
+/* การ์ดแบบ Mockup (คอร์ส/เด็ก/ผู้สอน) */
+/* ── การ์ดคน ────────────────────────────────────────────────
+   ของเดิมสูง 215px เพราะเขียน "โรงเรียน/เป้าหมาย/ผู้ปกครอง" บรรทัดละอัน
+   ตัวนี้สูงราว 150px และได้แถบความคืบหน้าเพิ่มมาด้วย */
+.kgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+.kcard {
+  display: flex; flex-direction: column; gap: var(--sp-2);
+  padding: var(--sp-3);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  min-width: 0;
+}
+.kcard:hover { border-color: var(--clay); }
+.kcard.is-closed { opacity: 0.62; }
+
+.kcard__top { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.kcard__top--course { align-items: flex-start; }
+.kcard__id { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.kcard__id b {
+  font-family: var(--font-head); font-size: var(--t-base); font-weight: 500;
+  color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kcard__id small {
+  font-size: var(--t-xs); color: var(--mist);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kcard__warn {
+  width: 20px; height: 20px; flex-shrink: 0;
+  border-radius: 99px; background: var(--coral); color: #FFFFFF;
+  display: grid; place-items: center;
+  font-family: var(--font-head); font-size: var(--t-xs); font-weight: 600;
+}
+.kcard__faces { display: flex; gap: 4px; }
+
+.kcard__courses { display: flex; flex-direction: column; gap: var(--sp-2); }
+.kcard .prog { display: flex; flex-direction: column; gap: 3px; }
+.kcard .prog--sum { padding-top: var(--sp-1); }
+.kcard .prog__h {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--sp-2); font-size: var(--t-xs); color: var(--ink-soft); min-width: 0;
+}
+.kcard .prog__h span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcard .prog__h b {
+  font-family: var(--font-head); font-weight: 500; color: var(--ink);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.kcard .prog__h b.is-low, .is-low { color: var(--coral); }
+.kcard .prog__f { font-size: 11px; color: var(--mist); font-variant-numeric: tabular-nums; }
+
+.kcard__mini { display: flex; flex-direction: column; gap: 5px;
+               border-top: 1px solid var(--line-soft); padding-top: var(--sp-2); }
+.kcard .mini { display: grid; grid-template-columns: 22px minmax(54px, 1fr) 2fr 26px;
+        align-items: center; gap: var(--sp-2); font-size: var(--t-xs); }
+.kcard .mini__n { color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcard .mini__r { text-align: right; color: var(--mist); font-variant-numeric: tabular-nums; }
+
+.kcard__stats { display: flex; gap: var(--sp-4); padding: var(--sp-1) 0; }
+.kcard__stats span { display: flex; flex-direction: column; font-size: 11px; color: var(--mist); }
+.kcard__stats b {
+  font-family: var(--font-head); font-size: var(--t-md); font-weight: 600;
+  color: var(--ink); line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+
+.kcard__foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--sp-2); min-width: 0;
+  border-top: 1px solid var(--line-soft); padding-top: var(--sp-2);
+  font-size: var(--t-xs); color: var(--mist);
+}
+.kcard__foot > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
+/* ── ผู้สอนประจำบนการ์ดคอร์ส ───────────────────────────── */
+.kcard__who {
+  display: flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-2) 0; border-top: 1px solid var(--line-soft);
+  font-size: var(--t-xs); min-width: 0; flex-wrap: wrap;
+}
+.kcard__wk { color: var(--mist); }
+.kcard__who b { font-weight: 500; color: var(--ink); white-space: nowrap; }
+.kcard__sub { display: flex; align-items: center; gap: 3px; color: var(--mist); }
+
+.kcard__more { margin: 0; font-size: 11px; color: var(--mist); }
+.kcard .ccard__desc { margin: 0; font-size: var(--t-sm); color: var(--ink-soft); }
+.kcard .kcard__foot { flex-wrap: wrap; }
+.kcard .kcard__foot > span:first-child { white-space: normal; }
+.kcard .ccard__actions { display: flex; gap: var(--sp-1); margin: 0; padding: 0; border: 0; }
+.ftools__q { width: 200px; min-width: 0; }
+@media (max-width: 720px) { .ftools__q { width: 100%; } .ftools__right { flex-wrap: wrap; width: 100%; } }
+.ftools__right .btn { white-space: nowrap; flex-shrink: 0; }
+.ftools__right .ftools__q { flex: 0 1 180px; }
+.kcard .ccard__actions { margin-left: auto; }
+@media (max-width: 720px) {
+  .ftools > .segbar { width: 100%; }
+  .ftools > .segbar .segbar__btn { flex: 1; white-space: nowrap; padding-left: var(--sp-2); padding-right: var(--sp-2); }
+  .ftools__right .ftools__q { flex: 1 1 100%; }
+  .ftools__right .whosel { flex: 1 1 100%; }
+}
