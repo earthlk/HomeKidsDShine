@@ -5,6 +5,79 @@
 
 const UI = {
 
+  // ── ช่องค้นหาที่มีรายการแนะนำ ─────────────────────────────
+  // พิมพ์บางส่วนแล้วขึ้นรายการที่ตรง เลือกแล้วใส่ค่าลงช่องและยิง input ให้หน้าเดิมกรองต่อเอง
+  // list คือฟังก์ชันที่คืนข้อความทั้งหมดที่ใช้แนะนำได้ ณ ตอนนั้น (เรียกทุกครั้งที่พิมพ์ จึงตรงกับแท็บปัจจุบัน)
+  suggest(input, list) {
+    if (!input || input._sug) return;
+    input._sug = true;
+    input.setAttribute('autocomplete', 'off');
+
+    let box = null, items = [], at = -1;
+
+    const close = () => { if (box) { box.remove(); box = null; } items = []; at = -1; };
+    const mark  = () => box && box.querySelectorAll('.sug__i').forEach((b, i) =>
+      b.classList.toggle('is-on', i === at));
+    const pick  = (v) => {
+      input.value = v;
+      close();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    const open = () => {
+      const q = input.value.trim().toLowerCase();
+      if (!q) { close(); return; }
+
+      const seen = {};
+      items = [];
+      (list() || []).forEach(v => {
+        const t = String(v || '').trim();
+        const k = t.toLowerCase();
+        if (!t || seen[k] || k.indexOf(q) < 0) return;
+        seen[k] = 1;
+        items.push(t);
+      });
+      // ขึ้นต้นด้วยคำที่พิมพ์ก่อน แล้วค่อยตามด้วยที่มีคำอยู่กลางข้อความ
+      items.sort((a, b) => (b.toLowerCase().indexOf(q) === 0) - (a.toLowerCase().indexOf(q) === 0) ||
+        a.localeCompare(b, 'th'));
+      items = items.filter(t => t.toLowerCase() !== q).slice(0, 8);
+      if (!items.length) { close(); return; }
+
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'sug';
+        box.setAttribute('role', 'listbox');
+        document.body.appendChild(box);
+      }
+      const r = input.getBoundingClientRect();
+      box.style.left  = r.left + 'px';
+      box.style.top   = (r.bottom + 4) + 'px';
+      box.style.width = Math.max(r.width, 200) + 'px';
+      box.innerHTML = items.map(t => {
+        const i = t.toLowerCase().indexOf(q);
+        return `<button type="button" class="sug__i" role="option">${UI.esc(t.slice(0, i))}<b>${
+          UI.esc(t.slice(i, i + q.length))}</b>${UI.esc(t.slice(i + q.length))}</button>`;
+      }).join('');
+      at = -1;
+      box.querySelectorAll('.sug__i').forEach((b, i) => {
+        // mousedown เพื่อให้ทำงานก่อนช่องค้นหาเสียโฟกัส
+        b.onmousedown = (ev) => { ev.preventDefault(); pick(items[i]); };
+      });
+    };
+
+    input.addEventListener('input', open);
+    input.addEventListener('focus', open);
+    input.addEventListener('blur', () => setTimeout(close, 120));
+    input.addEventListener('keydown', (ev) => {
+      if (!box) return;
+      if (ev.key === 'ArrowDown') { at = (at + 1) % items.length; mark(); ev.preventDefault(); }
+      else if (ev.key === 'ArrowUp') { at = (at - 1 + items.length) % items.length; mark(); ev.preventDefault(); }
+      else if (ev.key === 'Enter' && at >= 0) { pick(items[at]); ev.preventDefault(); }
+      else if (ev.key === 'Escape') close();
+    });
+    window.addEventListener('scroll', close, true);
+  },
+
   // ── ข้อความแจ้งผล ─────────────────────────────────────────
   _toastTimer: null,
 

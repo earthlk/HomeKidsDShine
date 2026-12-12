@@ -40,6 +40,8 @@ const Trainers = {
       b.onclick = () => { Trainers.tab = b.dataset.tab; Trainers.paint(el); };
     });
 
+    UI.suggest(el.querySelector('#trSearch'), () =>
+      Trainers.data.trainers.reduce((a, t) => a.concat([t.name, t.nickname, t.phone]), []));
     el.querySelector('#trSearch').addEventListener('input', e => {
       Trainers.query = e.target.value;
       Trainers.paintList();

@@ -104,6 +104,12 @@ const Attend = {
       </div>`;
 
     if (!b.isTrainer) {
+      UI.suggest(box.querySelector('#at_q'), () => {
+        const b = Attend.board || {};
+        return ['todayRows', 'todayDone', 'unchecked', 'pending', 'decided']
+          .reduce((a, k) => a.concat(b[k] || []), [])
+          .reduce((a, r) => a.concat([r.childName, r.childFull, r.courseName, r.trainerName]), []);
+      });
       box.querySelector('#at_q').addEventListener('input', e => {
         Attend.query = e.target.value;
         Attend.paintList();

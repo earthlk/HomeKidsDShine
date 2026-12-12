@@ -103,6 +103,11 @@ function courseCard(co) {
       <span><button class="btn btn--ghost btn--sm">ปิดการขาย</button>
         <button class="btn btn--ghost btn--sm">แก้ไข</button></span>
     </div>
+    <div class="kcard__acts">
+      ${kids.length > 5 ? '<button class="linkbtn xbtn"><span>ดูเด็กทั้งหมด ' + kids.length + ' คน</span><i></i></button>' : ''}
+      <button class="linkbtn">รายละเอียดคอร์ส</button>
+      <button class="linkbtn">ลงทะเบียนเด็ก</button>
+    </div>
   </article>`;
 }
 
@@ -141,6 +146,10 @@ function loadCard(t) {
       <span>ถือ ${mine.length} คอร์ส · เด็ก ${totalKids} คน</span>
       ${t.late ? `<span class="pchip pchip--warn">ค้างบันทึก ${t.late}</span>`
         : '<span class="pchip pchip--ok">ไม่มีงานค้าง</span>'}
+    </div>
+    <div class="kcard__acts">
+      <button class="linkbtn xbtn"><span>ดูเด็กในความดูแล ${totalKids} คน</span><i></i></button>
+      <button class="linkbtn">รายละเอียดผู้สอน</button>
     </div>
   </article>`;
 }
@@ -664,8 +673,8 @@ add('admin', 'course3', 'คอร์ส — ตามผู้สอน',
   });
 
 // การ์ดของผู้ฝึกสอนกับผู้ปกครองแยกจากของผู้ดูแล เพราะเห็นแค่ส่วนของตัวเอง ที่ว่างเหลือจึงใส่รายละเอียดเต็ม
-function trainerCourseCard(co, kids, mine) {
-  return `<article class="kcard">
+function trainerCourseCard(co, kids, mine, open) {
+  return `<article class="kcard${open ? ' is-open' : ''}">
     <div class="kcard__top kcard__top--course"><div class="kcard__id"><b>${esc(co.c)}</b>
       <small>${esc(co.cat)} · ${co.total} ครั้ง · ครั้งละ 60 นาที</small></div>
       <span class="pchip pchip--ok">สอนอยู่</span></div>
@@ -679,8 +688,52 @@ function trainerCourseCard(co, kids, mine) {
       ${kids.map(k => `<div class="tkid"><div class="mini">${face(k.n, 22)}<span class="mini__n">${esc(k.n)}</span>
         ${bar(k.d, k.d + k.b, k.t)}<span class="mini__r${k.t - k.d - k.b <= 1 ? ' is-low' : ''}">${k.t - k.d - k.b}</span></div>
         <p class="tkid__m">เรียนไป ${k.d} จาก ${k.t} · ฉันสอน ${k.d}${k.pend ? ` · <span class="is-low">รอบันทึก ${k.pend}</span>` : ''} · นัดถัดไป ${k.next}</p>
-        ${k.warn ? `<p class="acard__alert">${esc(k.warn)}</p>` : ''}</div>`).join('')}
+        ${k.warn ? `<p class="acard__alert">${esc(k.warn)}</p>` : ''}
+        <div class="xmore tkid__d"><dl class="fcourse__facts"><div><dt>ชื่อเต็ม</dt><dd>${esc(k.n.replace('น้อง', ''))} รุ่งเรือง</dd></div>
+          <div><dt>อายุ</dt><dd>7 ปี</dd></div><div><dt>เริ่มเรียน</dt><dd>7 ก.ย. 69</dd></div>
+          <div><dt>คอร์สเหลือ</dt><dd>${k.t - k.d - k.b} คาบ</dd></div></dl>
+          <p class="tkid__h">คาบข้างหน้าของฉัน</p>
+          <ul class="xlist"><li><span>14 ธ.ค. 69 09:00</span><span>สระว่ายน้ำ</span></li></ul>
+          <p class="fcourse__last"><b>บันทึกล่าสุด 19 พ.ย. 69</b><br>ฝึกท่าพื้นฐานและทบทวนของสัปดาห์ก่อน เด็กให้ความร่วมมือดี<br><small>ทักษะ: การทรงตัว, ความมั่นใจ</small><br><small>เป้าหมายคาบหน้า: เพิ่มระยะเวลาการฝึกต่อเนื่องเป็น 10 นาที</small></p></div></div>`).join('')}
+    </div>
+    <div class="kcard__acts">
+      <button class="linkbtn xbtn"><span>ดูรายละเอียดเด็ก</span><i></i></button>
+      <button class="linkbtn">รายละเอียดเต็ม</button>
     </div></article>`;
+}
+
+// ผู้ปกครอง: หนึ่งคอร์สต่อหนึ่งการ์ด ปิดไว้เห็นสรุป กดขยายเห็นวันเริ่ม ราคา บันทึกล่าสุด และรายการคาบ
+function familyCourseCard(k, c, open) {
+  const left = c.total - c.done - c.booked;
+  return `<article class="kcard kcard--family${open ? ' is-open' : ''}">
+    <div class="kcard__top kcard__top--course"><div class="kcard__id"><b>${esc(c.c)}</b>
+      <small>${esc(k.n)} · ผู้สอน ครูแนน</small></div>
+      <b class="${left <= 1 ? 'is-low' : ''}">เหลือ ${left} คาบ</b></div>
+    ${bar(c.done, c.done + c.booked, c.total)}
+    <div class="prog__f">สอนแล้ว ${c.done} · นัดไว้ ${c.booked} · ทั้งหมด ${c.total}</div>
+    <div class="fnext"><span>นัดถัดไป</span><b>14 ธ.ค. 69 09:00</b></div>
+    <div class="xmore">
+      <dl class="fcourse__facts"><div><dt>เริ่มเรียน</dt><dd>7 ก.ย. 69</dd></div>
+        <div><dt>ราคา</dt><dd>7,200 บาท</dd></div><div><dt>สถานะ</dt><dd>กำลังเรียน</dd></div></dl>
+      <p class="fcourse__last"><b>คาบล่าสุด 19 พ.ย. 69</b> <span class="hrow__stars">★★★★</span><br>ฝึกท่าพื้นฐานและทบทวนของสัปดาห์ก่อน เด็กให้ความร่วมมือดี</p>
+      <ul class="xlist"><li><span>14 ธ.ค. 69 09:00</span><span class="pchip pchip--warn">นัดแล้ว</span></li>
+        <li><span>19 พ.ย. 69 09:00</span><span class="pchip pchip--ok">สอนแล้ว</span></li></ul>
+    </div>
+    <div class="kcard__acts"><button class="linkbtn xbtn"><span>${open ? 'ย่อ' : 'ดูรายละเอียด'}</span><i></i></button>
+      <button class="linkbtn">ประวัติทั้งหมด</button></div>
+  </article>`;
+}
+
+// คอร์สที่ศูนย์เปิดสอนแต่ลูกยังไม่ได้ลงทะเบียน ให้ผู้ปกครองเห็นว่ามีอะไรให้เรียนบ้าง
+function openCourseCard(co) {
+  return `<article class="kcard kcard--family kcard--open">
+    <div class="kcard__top kcard__top--course"><div class="kcard__id"><b>${esc(co.c)}</b>
+      <small>${esc(co.cat)} · ${co.total} ครั้ง · ครั้งละ 60 นาที</small></div>
+      <span class="pchip">ยังไม่ได้ลงทะเบียน</span></div>
+    <p class="ccard__desc ccard__desc--clip">คอร์สสำหรับเด็กเล็ก เน้นพื้นฐานและความปลอดภัย</p>
+    <div class="fnext"><span>ผู้สอน</span><b>${esc(co.trainer)}</b></div>
+    <div class="kcard__acts"><button class="linkbtn xbtn"><span>ดูรายละเอียด</span><i></i></button></div>
+  </article>`;
 }
 
 function familyCard(k) {
@@ -706,14 +759,21 @@ add('trainer', 'course', 'คอร์ส',
     trainerCourseCard(COURSES[0], [
       { n: 'น้องมะลิ', d: 8, b: 3, t: 12, pend: 2, next: '14 ธ.ค. 69 09:00', warn: 'แพ้อาหาร แพ้นมวัว' },
       { n: 'น้องปอ', d: 8, b: 3, t: 12, pend: 2, next: '14 ธ.ค. 69 09:00', warn: 'แพ้ยา แพ้ยาเพนนิซิลิน' }],
-      { done: 16, up: 6, pend: 4 }),
+      { done: 16, up: 6, pend: 4 }, true),
     trainerCourseCard(COURSES[1], [
       { n: 'น้องฟาง', d: 5, b: 2, t: 8, pend: 2, next: 'ยังไม่มีนัดถัดไป' }],
       { done: 5, up: 2, pend: 2 })].join('')}</div>`);
 
 add('parent', 'course', 'คอร์สของเรา',
-  'การ์ดของผู้ปกครองแยกต่างหาก เห็นเฉพาะลูกตัวเอง จึงใส่ผู้สอน นัดถัดไป วันเริ่มเรียน และบันทึกคาบล่าสุดได้เต็ม กดเพื่อดูประวัติทั้งหมด',
-  () => `<div class="kgrid">${KIDS.filter(k => k.par === 'สุดา รุ่งเรือง').map(familyCard).join('')}</div>`);
+  'หนึ่งคอร์สหนึ่งการ์ด เรียงคอร์สที่เรียนมากสุดขึ้นก่อน ปิดไว้เห็นสรุป กด ดูรายละเอียด เพื่อขยาย (การ์ดแรกแสดงตอนขยาย) ท้ายหน้ามีคอร์สอื่นที่เปิดสอนแต่ยังไม่ได้ลงทะเบียน พร้อมผู้สอน',
+  () => `${KIDS.filter(k => k.par === 'สุดา รุ่งเรือง').map((k, i) => `
+    <section class="xgroup"><div class="xhead">${face(k.n, 36)}<div><b>${esc(k.n)}</b>
+      <small>${esc(k.full)} · เรียนอยู่ ${k.courses.length} คอร์ส</small></div></div>
+      <div class="kgrid">${k.courses.slice().sort((a, b) => b.done - a.done)
+        .map((c, j) => familyCourseCard(k, c, i === 0 && j === 0)).join('')}</div></section>`).join('')}
+    <section class="xgroup"><div class="xhead xhead--plain"><div><b>คอร์สอื่นที่เปิดสอน</b>
+      <small>1 คอร์ส · ยังไม่ได้ลงทะเบียน สนใจแจ้งศูนย์ได้เลย</small></div></div>
+      <div class="kgrid">${openCourseCard(COURSES[2])}</div></section>`);
 
 // ─────────────────────────────── ผู้ฝึกสอน
 add('admin', 'trainer', 'ผู้ฝึกสอน',

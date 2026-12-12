@@ -454,6 +454,25 @@ const App = {
     try { put(''); } catch (e) { /* หน้ายังไม่โหลด ปล่อยว่างไว้ */ }
   },
 
+  // ตัวกรองอื่นนอกจากช่องค้นหา (เมนูเลือก ช่วงวันที่ ช่วงอายุ ผู้สอน) กลับเป็นค่าตั้งต้นเมื่อเข้าหน้าใหม่
+  // แท็บไม่ถูกล้าง เพราะเป็นมุมมองของหน้า ไม่ใช่ตัวกรอง ยกเว้นหน้าคอร์สที่ล้างตัวกรองสถานะ/หมวด
+  FILTERS: {
+    courses:  () => { Courses.state = 'all'; Courses.cat = 'all'; },
+    people:   () => { People.band = 'all'; },
+    users:    () => { Users.role = 'all'; },
+    income:   () => { Income.who = 'all'; },
+    payouts:  () => { Payouts.who = 'all'; Payouts.from = ''; Payouts.to = ''; },
+    calendar: () => { Cal.who = ''; },
+    activity: () => { Activity.who = ''; },
+    ledger:   () => { Ledger.from = ''; Ledger.to = ''; },
+  },
+
+  clearFilters(pageId) {
+    const f = this.FILTERS[pageId];
+    if (!f) return;
+    try { f(); } catch (e) { /* หน้ายังไม่โหลด ปล่อยใช้ค่าตั้งต้น */ }
+  },
+
   // หน้าที่เข้าถึงได้แต่ไม่มีปุ่มในเมนู เพราะเป็นงานที่ทำครั้งเดียว
   // ใส่ลงเมนูถาวรก็เปลืองที่ไปตลอดอายุการใช้งานเพื่องานที่ทำวันเดียว
   // ค่าที่เก็บคือเมนูที่ควรไฮไลต์ไว้ คนจะได้ไม่งงว่าตัวเองหลุดออกจากเมนูไปแล้ว
@@ -468,10 +487,13 @@ const App = {
                    (parent && nav.find(i => i.id === parent));
     if (!item) return;
 
+    // โหลดหน้าเดิมซ้ำ (รีเฟรช ซิงก์) ไม่นับเป็นการเปลี่ยนหน้า จึงไม่ล้างตัวกรองที่ตั้งไว้
+    const moved = pageId !== this.current;
     this.current = pageId;
     this.paintTabs(nav, parent || pageId);
     // ล้างก่อน แล้วค่อยใส่ของที่ส่งมา ไม่งั้นการล้างจะลบคำค้นที่เพิ่งใส่ไป
     this.clearQuery(pageId);
+    if (moved) this.clearFilters(pageId);
     this.applyPending(pageId);
 
     // อัปเดตสถานะเมนูให้ตรงกับหน้าปัจจุบัน

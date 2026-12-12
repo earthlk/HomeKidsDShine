@@ -409,6 +409,7 @@ function getCourseBoard(sess) {
 // mine คือคาบของผู้ฝึกสอนคนนั้นเฉพาะคอร์สนี้
 function myCourseKids(mine, sessions, enrollMap, childMap, today) {
   const byEnroll = groupBy(mine, 'enrollmentId');
+  const actBySession = indexBy(readAll(SHEET.ACTIVITIES), 'sessionId');
 
   const kids = Object.keys(byEnroll).map(eid => {
     const list  = byEnroll[eid];
@@ -423,7 +424,31 @@ function myCourseKids(mine, sessions, enrollMap, childMap, today) {
       .filter(x => x.status === SESSION_STATUS.SCHEDULED && String(x.date) >= today)
       .sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
 
+    // คาบข้างหน้าที่เรารับผิดชอบ (สูงสุด 4) และบันทึกคาบล่าสุดที่เราเขียนไว้
+    // ผู้ฝึกสอนมีสิทธิ์เห็นอยู่แล้ว เพราะเป็นคาบและบันทึกของตัวเอง
+    const ahead = list
+      .filter(x => x.status === SESSION_STATUS.SCHEDULED && String(x.date) >= today)
+      .sort((a, b) => String(a.date + a.startTime).localeCompare(String(b.date + b.startTime)))
+      .slice(0, 4)
+      .map(x => ({ date: x.date, time: x.startTime, location: x.location || '' }));
+
+    const logged = list
+      .filter(x => x.status === SESSION_STATUS.COMPLETED && actBySession[String(x.id)])
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+    const act = logged ? actBySession[String(logged.id)] : null;
+
+    const age = ageOf(child.dob);
+
     return {
+      enrollmentId: eid,
+      childFull: child.name || '',
+      age:       age === null ? '' : age,
+      gender:    child.gender || '',
+      startDate: enr.startDate || '',
+      expireDate: enr.expireDate || '',
+      ahead:     ahead,
+      lastLog:   act ? { date: logged.date, summary: act.summary || '',
+                         skills: act.skills || '', nextGoal: act.nextGoal || '' } : null,
       childName: child.nickname || child.name || '',
       alerts:    childAlerts(child),
       myDone:    list.filter(x => x.status === SESSION_STATUS.COMPLETED).length,

@@ -59,6 +59,10 @@ const People = {
       <div id="peopleList"></div>`;
 
     const box = el.querySelector('#peopleSearch');
+    if (box) UI.suggest(box, () => {
+      const rows = People.tab === 'children' ? People.data.children : People.data.parents;
+      return rows.reduce((a, r) => a.concat([r.name, r.nickname, r.phone]), []);
+    });
     if (box) box.addEventListener('input', e => {
       People.query = e.target.value;
       People.paintList();

@@ -89,6 +89,8 @@ const Income = {
       <div id="inBar"></div>`;
 
     if (!parent) {
+      UI.suggest(box.querySelector('#in_q'), () =>
+        Income.rowsOf(Income.tab).reduce((a, r) => a.concat([r.childName, r.childFull, r.parentName, r.courseName]), []));
       box.querySelector('#in_q').addEventListener('input', e => {
         Income.query = e.target.value;
         Income.paintList();

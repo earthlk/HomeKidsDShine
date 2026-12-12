@@ -97,6 +97,8 @@ const Payouts = {
       <div id="poBar"></div>`;
 
     if (admin) {
+      UI.suggest(box.querySelector('#po_q'), () =>
+        Payouts.classes().reduce((a, c) => a.concat([c.trainerName, c.courseName], c.children || []), []));
       box.querySelector('#po_q').addEventListener('input', e => {
         Payouts.query = e.target.value;
         Payouts.paintList();

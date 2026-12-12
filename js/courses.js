@@ -69,6 +69,14 @@ const Courses = {
       <div id="courseList"></div>`;
 
     const box = el.querySelector('#courseSearch');
+    if (box) UI.suggest(box, () => {
+      const d = Courses.data, out = [];
+      if (Courses.tab === 'catalog')   d.courses.forEach(c => out.push(c.name, c.category));
+      if (Courses.tab === 'byTrainer') (d.byTrainer || []).forEach(t => out.push(t.name, ...t.courses.map(c => c.name)));
+      if (Courses.tab === 'enrollments') d.enrollments.forEach(e =>
+        out.push(e.childName, e.childFullName, e.courseName, e.trainerName));
+      return out;
+    });
     if (box) box.addEventListener('input', e => {
       Courses.query = e.target.value;
       Courses.paintList();
@@ -457,6 +465,29 @@ const Courses = {
   },
 
   // การ์ดคอร์สของผู้ฝึกสอน เห็นรายชื่อเด็กทุกคนที่ตัวเองสอนอยู่ในคอร์สพร้อมความคืบหน้า
+  // รายละเอียดเด็กหนึ่งคนสำหรับผู้ฝึกสอน ใช้ทั้งในการ์ดที่ขยายและในหน้าต่างรายละเอียดเต็ม
+  tkidDetail(x) {
+    const ahead = x.ahead || [];
+    const log   = x.lastLog;
+    return `
+      <dl class="fcourse__facts">
+        <div><dt>ชื่อเต็ม</dt><dd>${UI.esc(x.childFull || x.childName)}</dd></div>
+        <div><dt>อายุ</dt><dd>${x.age === '' || x.age === undefined ? '—' : x.age + ' ปี'}${
+          x.gender ? ' · ' + (x.gender === 'F' || x.gender === 'ญ' ? 'หญิง' : x.gender === 'M' || x.gender === 'ช' ? 'ชาย' : UI.esc(x.gender)) : ''}</dd></div>
+        ${x.startDate ? `<div><dt>เริ่มเรียน</dt><dd>${UI.thaiDate(x.startDate, 'short')}</dd></div>` : ''}
+        ${x.expireDate ? `<div><dt>ใช้ได้ถึง</dt><dd>${UI.thaiDate(x.expireDate, 'short')}</dd></div>` : ''}
+        <div><dt>คอร์สเหลือ</dt><dd>${x.closed ? 'ปิดรายการ' : x.remaining <= 0 ? 'ครบแล้ว' : x.remaining + ' คาบ'}</dd></div>
+        <div><dt>นัดไว้ทั้งหมด</dt><dd>${x.booked} คาบ</dd></div>
+      </dl>
+      ${ahead.length ? `<p class="tkid__h">คาบข้างหน้าของฉัน</p>
+        <ul class="xlist">${ahead.map(a => `<li><span>${UI.thaiDate(a.date, 'short')} ${UI.esc(a.time || '')}</span><span>${
+          UI.esc(a.location || '')}</span></li>`).join('')}</ul>` : ''}
+      ${log ? `<p class="fcourse__last"><b>บันทึกล่าสุด ${UI.thaiDate(log.date, 'short')}</b><br>${
+        UI.esc(log.summary || '—')}${log.skills ? '<br><small>ทักษะ: ' + UI.esc(log.skills) + '</small>' : ''}${
+        log.nextGoal ? '<br><small>เป้าหมายคาบหน้า: ' + UI.esc(log.nextGoal) + '</small>' : ''}</p>`
+        : '<p class="kcard__more">ยังไม่มีบันทึกคาบของฉัน</p>'}`;
+  },
+
   courseCardTrainer(c) {
     const kids = c.kids || [];
     const SHOW = 3;
@@ -501,11 +532,12 @@ const Courses = {
                   · ${x.nextDate ? 'นัดถัดไป ' + UI.thaiDate(x.nextDate, 'short') + ' ' + UI.esc(x.nextTime || '')
                                  : 'ยังไม่มีนัดถัดไป'}</p>
                 ${x.alerts && x.alerts.length ? `<p class="acard__alert">${UI.esc(x.alerts.join(' · '))}</p>` : ''}
+                <div class="xmore tkid__d">${this.tkidDetail(x)}</div>
               </div>`).join('')}
           </div>` : '<p class="kcard__more">ยังไม่มีเด็กในคอร์สนี้ที่ฉันได้รับมอบหมาย</p>'}
 
         <div class="kcard__acts">
-          ${kids.length > SHOW ? this.xbtn('ดูเด็กทั้งหมด ' + kids.length + ' คน', 'ย่อรายชื่อ') : ''}
+          ${kids.length ? this.xbtn(kids.length > SHOW ? 'ดูเด็กทั้งหมดพร้อมรายละเอียด' : 'ดูรายละเอียดเด็ก', 'ย่อ') : ''}
           <button type="button" class="linkbtn" data-detail="${UI.esc(c.id)}">รายละเอียดเต็ม</button>
         </div>
       </article>`;
@@ -685,7 +717,7 @@ const Courses = {
         <div class="kcard__acts">
           ${mine.length ? this.xbtn('ดูเด็กในความดูแล ' + mine.length + ' คน', 'ย่อรายชื่อ') : ''}
           ${t.assigned ? `<button type="button" class="linkbtn" data-tdetail="${UI.esc(t.id)}">รายละเอียดผู้สอน</button>
-            <button type="button" class="linkbtn" data-tkids="${UI.esc(t.name)}">ดูในตามเด็ก</button>` : ''}
+` : ''}
           ${!t.assigned ? `<button class="btn btn--ghost btn--sm" data-unassigned="1">ดูรายการที่ยังไม่มีผู้สอน</button>` : ''}
         </div>
       </article>`;
@@ -882,7 +914,6 @@ const Courses = {
           ${kids.length > MAX ? this.xbtn('ดูเด็กทั้งหมด ' + kids.length + ' คน', 'ย่อรายชื่อ') : ''}
           <button type="button" class="linkbtn" data-adetail="${UI.esc(c.id)}">รายละเอียดคอร์ส</button>
           ${c.active ? `<button type="button" class="linkbtn" data-enroll="${UI.esc(c.id)}">ลงทะเบียนเด็ก</button>` : ''}
-          <button type="button" class="linkbtn" data-kids="${UI.esc(c.name)}">ดูในตามเด็ก</button>
         </div>
       </article>`;
   },
@@ -1146,6 +1177,7 @@ const Courses = {
             : '<p class="hrow__meta">ยังไม่มีนัดถัดไป</p>'}
           ${k.alerts && k.alerts.length
             ? `<p class="acard__alert">${UI.esc(k.alerts.join(' · '))}</p>` : ''}
+          <div class="tkid__d tkid__d--sheet">${this.tkidDetail(k)}</div>
         </div>
       </div>`).join('')
       : UI.empty('ยังไม่มีเด็กในคอร์สนี้', 'เมื่อได้รับมอบหมายให้สอนคอร์สนี้ รายชื่อจะขึ้นที่นี่');

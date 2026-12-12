@@ -4611,3 +4611,16 @@ button.qrow:hover { background: var(--cream); }
 .xhead--plain { margin-top: var(--sp-2); }
 .kcard--open { border-style: dashed; }
 .kgrid { align-items: start; }
+
+/* รายการแนะนำใต้ช่องค้นหา */
+.sug { position: fixed; z-index: 1000; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-md, 10px); box-shadow: 0 8px 24px rgba(60, 40, 20, .14); padding: 4px;
+  display: flex; flex-direction: column; max-height: 280px; overflow-y: auto; }
+.sug__i { text-align: left; background: none; border: 0; font: inherit; font-size: var(--t-sm);
+  color: var(--ink-soft); padding: 8px 10px; border-radius: 8px; cursor: pointer; min-height: 36px; }
+.sug__i b { color: var(--clay); font-weight: 600; }
+.sug__i:hover, .sug__i.is-on { background: var(--line-soft); color: var(--ink); }
+.tkid__d { margin-top: var(--sp-2); padding: var(--sp-2) 0 0; border-top: 1px dashed var(--line); }
+.tkid__d .fcourse__facts { margin-top: 0; }
+.tkid__d .tkid__h { margin: var(--sp-2) 0 4px; }
+.tkid__d--sheet { display: block; }

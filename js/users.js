@@ -47,6 +47,8 @@ const Users = {
 
       <div id="uList"></div>`;
 
+    UI.suggest(el.querySelector('#uSearch'), () =>
+      Users.rows.reduce((a, u) => a.concat([u.name, u.email]), []));
     el.querySelector('#uSearch').addEventListener('input', e => {
       Users.query = e.target.value;
       Users.paintList();
