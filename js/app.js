@@ -463,7 +463,7 @@ const App = {
     income:   () => { Income.who = 'all'; },
     payouts:  () => { Payouts.who = 'all'; Payouts.from = ''; Payouts.to = ''; },
     calendar: () => { Cal.who = ''; },
-    activity: () => { Activity.who = ''; },
+    activity: () => { Activity.who = ''; Activity.pCourse = 'all'; Activity.pChild = 'all'; },
     ledger:   () => { Ledger.from = ''; Ledger.to = ''; },
   },
 

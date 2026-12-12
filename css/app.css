@@ -4624,3 +4624,15 @@ button.qrow:hover { background: var(--cream); }
 .tkid__d .fcourse__facts { margin-top: 0; }
 .tkid__d .tkid__h { margin: var(--sp-2) 0 4px; }
 .tkid__d--sheet { display: block; }
+
+/* บันทึกกิจกรรมของผู้ปกครอง: การ์ดอ่านได้ในหน้าเดียว แยกหมวดตามคอร์ส */
+.actsec { margin-bottom: var(--sp-5); }
+.actsec__h { display: flex; align-items: baseline; gap: var(--sp-3); margin: var(--sp-4) 0 var(--sp-3); }
+.actsec__h h3 { margin: 0; font-family: var(--font-head); font-size: var(--t-md); font-weight: 600; }
+.actsec__h span { color: var(--mist); font-size: var(--t-xs); }
+.actcard { gap: var(--sp-3); }
+.actcard__k { margin: 0 0 2px; font-size: 11px; color: var(--mist); }
+.actcard__t { margin: 0; font-size: var(--t-sm); color: var(--ink); line-height: 1.55; }
+.actcard__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.actcard__kid { background: var(--line-soft); border-radius: var(--r-sm, 10px); padding: var(--sp-2) var(--sp-3); }
+.lstrip__v--sm { font-size: var(--t-md); }

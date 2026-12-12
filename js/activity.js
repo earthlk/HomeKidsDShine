@@ -8,6 +8,8 @@ const Activity = {
   data: { rows: [], byTrainer: [], isAdmin: false, isParent: false },
   tab:  'pending',
   who:  '',            // ตัวกรองผู้สอนของผู้ดูแล (trainerId)
+  pCourse: 'all',      // ตัวกรองของผู้ปกครอง: คอร์ส
+  pChild:  'all',      // ตัวกรองของผู้ปกครอง: เด็ก
 
   // ทักษะที่ศูนย์ใช้ประเมินเป็นประจำ กดเลือกเร็วกว่าพิมพ์เอง
   SKILLS: ['การทรงตัว', 'กล้ามเนื้อมัดใหญ่', 'กล้ามเนื้อมัดเล็ก', 'การประสานงาน',
@@ -39,8 +41,7 @@ const Activity = {
     // ผู้ปกครองเห็นเฉพาะบันทึกที่ครูเขียนแล้ว จึงไม่มีอะไรให้สลับ
     if (this.data.isParent) {
       this.tab = 'logged';
-      el.innerHTML = '<div id="actList"></div>';
-      this.paintList();
+      this.paintParent(el);
       return;
     }
 
@@ -113,6 +114,143 @@ const Activity = {
     if (sel) sel.onchange = () => { Activity.who = sel.value; Activity.paint(el); };
 
     this.paintList();
+  },
+
+  // ── หน้าของผู้ปกครอง ──────────────────────────────────────
+  // เห็นเฉพาะบันทึกของลูกตัวเอง จึงแสดงรายละเอียดบนการ์ดเลย ไม่ต้องเปิดหน้าต่างซ้อน
+  // แยกหมวดตามคอร์ส คอร์สที่มีบันทึกมากสุดขึ้นก่อน ในคอร์สเรียงล่าสุดก่อน
+  paintParent(el) {
+    const all   = this.data.rows.filter(r => r.logged);
+    const kids  = [];
+    all.forEach(r => { if (kids.indexOf(r.childName) < 0) kids.push(r.childName); });
+    const courses = {};
+    all.forEach(r => { courses[r.courseName] = (courses[r.courseName] || 0) + 1; });
+    const names = Object.keys(courses).sort((a, b) => courses[b] - courses[a] || a.localeCompare(b, 'th'));
+
+    if (this.pCourse !== 'all' && !courses[this.pCourse]) this.pCourse = 'all';
+    if (this.pChild !== 'all' && kids.indexOf(this.pChild) < 0) this.pChild = 'all';
+
+    if (!all.length) {
+      el.innerHTML = UI.empty('ยังไม่มีบันทึกการเรียน',
+        'เมื่อผู้ฝึกสอนบันทึกกิจกรรมหลังเรียนเสร็จ รายละเอียดจะขึ้นที่นี่');
+      return;
+    }
+
+    const rated = all.filter(r => Number(r.rating) > 0);
+    const avg   = rated.length ? rated.reduce((n, r) => n + Number(r.rating), 0) / rated.length : 0;
+    const last  = all[0];
+    const photos = all.reduce((n, r) => n + (r.photos || []).length, 0);
+
+    el.innerHTML = `
+      <div class="lstrip">
+        <div class="lstrip__i"><span class="lstrip__k">บันทึกทั้งหมด</span>
+          <span class="lstrip__v">${this.groupRows(all).length}</span>
+          <span class="lstrip__n">คาบที่ผู้สอนเขียนไว้</span></div>
+        <div class="lstrip__i"><span class="lstrip__k">คะแนนเฉลี่ย</span>
+          <span class="lstrip__v">${avg ? avg.toFixed(1) : '—'}</span>
+          <span class="lstrip__n">${avg ? 'จาก 5 ดาว' : 'ยังไม่มีคะแนน'}</span></div>
+        <div class="lstrip__i"><span class="lstrip__k">ล่าสุด</span>
+          <span class="lstrip__v lstrip__v--sm">${UI.thaiDate(last.date, 'short')}</span>
+          <span class="lstrip__n">${UI.esc(last.courseName)}</span></div>
+        <div class="lstrip__i"><span class="lstrip__k">รูปกิจกรรม</span>
+          <span class="lstrip__v">${photos}</span><span class="lstrip__n">รูป</span></div>
+      </div>
+
+      <div class="ftools">
+        <div class="chipbar chipbar--tabs">
+          <button class="chipbtn${this.pCourse === 'all' ? ' is-on' : ''}" data-pc="all">
+            ทุกคอร์ส <span class="chipbtn__n">${this.groupRows(all).length}</span></button>
+          ${names.map(n => `<button class="chipbtn${this.pCourse === n ? ' is-on' : ''}" data-pc="${UI.esc(n)}">
+            ${UI.esc(n)} <span class="chipbtn__n">${this.groupRows(all.filter(r => r.courseName === n)).length}</span></button>`).join('')}
+        </div>
+        ${kids.length > 1 ? `<div class="ftools__right">
+          <label class="whosel"><span class="whosel__k">เด็ก</span>
+            <select class="field__input" id="actKid">
+              <option value="all">ทุกคน</option>
+              ${kids.map(k => `<option value="${UI.esc(k)}"${this.pChild === k ? ' selected' : ''}>${UI.esc(k)}</option>`).join('')}
+            </select></label></div>` : ''}
+      </div>
+      <div id="actList"></div>`;
+
+    el.querySelectorAll('[data-pc]').forEach(b => {
+      b.onclick = () => { Activity.pCourse = b.dataset.pc; Activity.paintParent(el); };
+    });
+    const sel = el.querySelector('#actKid');
+    if (sel) sel.onchange = () => { Activity.pChild = sel.value; Activity.paintParent(el); };
+
+    this.paintParentList(kids.length > 1);
+  },
+
+  paintParentList(manyKids) {
+    const box = document.getElementById('actList');
+    if (!box) return;
+
+    const rows = this.data.rows.filter(r => r.logged &&
+      (this.pCourse === 'all' || r.courseName === this.pCourse) &&
+      (this.pChild === 'all' || r.childName === this.pChild));
+
+    if (!rows.length) {
+      box.innerHTML = UI.empty('ไม่พบบันทึกที่ตรงกับตัวกรอง', 'ลองเปลี่ยนคอร์สหรือเด็กที่เลือก');
+      return;
+    }
+
+    const byCourse = {}, order = [];
+    this.groupRows(rows).forEach(g => {
+      const k = g.lead.courseName || 'ไม่ระบุคอร์ส';
+      if (!byCourse[k]) { byCourse[k] = []; order.push(k); }
+      byCourse[k].push(g);
+    });
+    order.sort((a, b) => byCourse[b].length - byCourse[a].length || a.localeCompare(b, 'th'));
+
+    this._pg = [];
+    box.innerHTML = order.map(c => {
+      const gs = byCourse[c];
+      return `
+        <section class="actsec">
+          <div class="actsec__h"><h3>${UI.esc(c)}</h3><span>${gs.length} บันทึก</span></div>
+          <div class="kgrid">${gs.map(g => { this._pg.push(g); return this.parentCard(g, this._pg.length - 1, manyKids); }).join('')}</div>
+        </section>`;
+    }).join('');
+
+    box.querySelectorAll('[data-gk]').forEach(h => {
+      const g = Activity._pg[Number(h.dataset.gk)];
+      Photos.bindStrip(h, Activity.classPhotos(g), {});
+    });
+  },
+
+  parentCard(g, i, manyKids) {
+    const r      = g.lead;
+    const photos = this.classPhotos(g);
+    const skills = String(r.skills || '').split(/[,、]\s*/).filter(Boolean);
+
+    return `
+      <article class="kcard actcard">
+        <div class="kcard__top kcard__top--course">
+          <div class="kcard__id">
+            <b>${UI.thaiDate(r.date)}</b>
+            <small>${UI.esc(r.startTime)} – ${UI.esc(r.endTime)}${r.trainerName ? ' · ผู้สอน ' + UI.esc(r.trainerName) : ''}</small>
+          </div>
+        </div>
+
+        <div><p class="actcard__k">สิ่งที่ฝึกในคาบนี้</p>
+          <p class="actcard__t">${UI.esc(r.summary) || '—'}</p></div>
+
+        ${skills.length ? `<div class="actcard__chips">${skills.map(s =>
+          `<span class="pchip">${UI.esc(s)}</span>`).join('')}</div>` : ''}
+
+        ${r.nextGoal ? `<div><p class="actcard__k">เป้าหมายครั้งหน้า</p>
+          <p class="actcard__t">${UI.esc(r.nextGoal)}</p></div>` : ''}
+
+        ${photos.length ? `<div data-gk="${i}"><p class="actcard__k">รูปกิจกรรม ${photos.length} รูป</p>${
+          Photos.strip(photos, false)}</div>` : ''}
+
+        ${g.items.map(x => `
+          <div class="actcard__kid">
+            <p class="actcard__k">ผลของ${manyKids || g.items.length > 1 ? ' ' + UI.esc(x.childName) : 'ลูก'}
+              ${x.rating ? `<span class="hrow__stars">${'★'.repeat(Number(x.rating))}</span>` : ''}</p>
+            <p class="actcard__t">${UI.esc(x.note) || 'ผู้ฝึกสอนไม่ได้เขียนหมายเหตุเพิ่มเติม'}</p>
+          </div>`).join('')}
+      </article>`;
   },
 
   // ผู้ดูแลกรองตามผู้สอนได้ ผู้สอนเห็นของตัวเองอยู่แล้วจากหลังบ้าน

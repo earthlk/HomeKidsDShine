@@ -480,23 +480,33 @@ function calGrid(role) {
 // ─────────────────────────────── บันทึกกิจกรรม
 ['admin', 'trainer', 'parent'].forEach(role => {
   if (role === 'parent') {
-    add(role, 'act', 'บันทึกการเรียน', 'ผู้ปกครองอ่านอย่างเดียว เรียงใหม่สุดขึ้นก่อน กดที่ "ดู" เพื่อเห็นรูปกิจกรรมและกดขยายเต็มจอ',
-      () => `<div class="irows">
-        ${[['น้องมะลิ', 'ว่ายน้ำเบื้องต้น · ครูแนน', '19 พ.ย. 69',
-            'ฝึกท่าพื้นฐานและทบทวนของสัปดาห์ก่อน วันนี้กล้าลงน้ำเองโดยไม่ต้องจับมือ', 5],
-           ['น้องกันต์', 'เตรียมความพร้อม · ครูบอล', '14 พ.ย. 69',
-            'เล่นกลุ่มกับเพื่อน ทำตามคำสั่งได้ดีขึ้น', 4]]
-          .map(([n, c, d, s, r]) => `<article class="acard">
-            <div class="acard__h">${face(n, 32)}
-              <div class="kcard__id"><b>${n}</b><small>${c} · ${d}</small></div>
-              <span class="stars">${'★'.repeat(r)}${'☆'.repeat(5 - r)}</span></div>
-            <p class="acard__s">${s}</p>
-            <div class="shots shots--ro">
-              ${[1, 2, 3].map(j => `<span class="shot shot--ro"><span class="shot__i">${j}</span></span>`).join('')}
-            </div>
-            <div class="acard__sk">ทักษะ: การทรงตัว · ความมั่นใจ · การฟังคำสั่ง</div>
-          </article>`).join('')}
-      </div>`);
+    add(role, 'act', 'บันทึกการเรียน', 'ผู้ปกครองอ่านอย่างเดียว ไม่มีหน้าต่างซ้อน การ์ดแสดงรายละเอียดเต็ม แยกหมวดตามคอร์ส (คอร์สที่มีบันทึกมากสุดขึ้นก่อน) กรองตามคอร์สและเด็กได้',
+      () => {
+        const card = (d, t, sum, goal, n, r, note) => `<article class="kcard actcard">
+          <div class="kcard__top kcard__top--course"><div class="kcard__id"><b>${d}</b>
+            <small>${t} · ผู้สอน ${n}</small></div></div>
+          <div><p class="actcard__k">สิ่งที่ฝึกในคาบนี้</p><p class="actcard__t">${sum}</p></div>
+          <div class="actcard__chips"><span class="pchip">การทรงตัว</span><span class="pchip">ความมั่นใจ</span><span class="pchip">การฟังคำสั่ง</span></div>
+          <div><p class="actcard__k">เป้าหมายครั้งหน้า</p><p class="actcard__t">${goal}</p></div>
+          <div class="actcard__kid"><p class="actcard__k">ผลของ น้องมะลิ <span class="hrow__stars">${'★'.repeat(r)}</span></p>
+            <p class="actcard__t">${note}</p></div></article>`;
+        return `<div class="lstrip">
+          <div class="lstrip__i"><span class="lstrip__k">บันทึกทั้งหมด</span><span class="lstrip__v">7</span><span class="lstrip__n">คาบที่ผู้สอนเขียนไว้</span></div>
+          <div class="lstrip__i"><span class="lstrip__k">คะแนนเฉลี่ย</span><span class="lstrip__v">3.7</span><span class="lstrip__n">จาก 5 ดาว</span></div>
+          <div class="lstrip__i"><span class="lstrip__k">ล่าสุด</span><span class="lstrip__v lstrip__v--sm">21 พ.ย. 69</span><span class="lstrip__n">เตรียมความพร้อม</span></div>
+          <div class="lstrip__i"><span class="lstrip__k">รูปกิจกรรม</span><span class="lstrip__v">6</span><span class="lstrip__n">รูป</span></div></div>
+        <div class="ftools"><div class="chipbar chipbar--tabs">
+          <button class="chipbtn is-on">ทุกคอร์ส <span class="chipbtn__n">7</span></button>
+          <button class="chipbtn">ว่ายน้ำเบื้องต้น <span class="chipbtn__n">6</span></button>
+          <button class="chipbtn">เตรียมความพร้อม <span class="chipbtn__n">1</span></button></div>
+          <div class="ftools__right"><label class="whosel"><span class="whosel__k">เด็ก</span>
+            <select class="field__input"><option>ทุกคน</option></select></label></div></div>
+        <section class="actsec"><div class="actsec__h"><h3>ว่ายน้ำเบื้องต้น</h3><span>6 บันทึก</span></div>
+          <div class="kgrid">${card('19 พฤศจิกายน 2569', '09:00 – 10:00', 'ฝึกท่าพื้นฐานและทบทวนของสัปดาห์ก่อน เด็กให้ความร่วมมือดี', 'เพิ่มระยะเวลาการฝึกต่อเนื่องเป็น 10 นาที', 'ครูแนน', 4, 'วันนี้กล้าลงน้ำเองโดยไม่ต้องจับมือ')}
+            ${card('5 พฤศจิกายน 2569', '09:00 – 10:00', 'ฝึกท่าพื้นฐานและทบทวนของสัปดาห์ก่อน', 'เพิ่มระยะเวลาการฝึกต่อเนื่องเป็น 10 นาที', 'ครูแนน', 3, 'ผู้ฝึกสอนไม่ได้เขียนหมายเหตุเพิ่มเติม')}</div></section>
+        <section class="actsec"><div class="actsec__h"><h3>เตรียมความพร้อม</h3><span>1 บันทึก</span></div>
+          <div class="kgrid">${card('21 พฤศจิกายน 2569', '10:30 – 12:00', 'เล่นกลุ่มกับเพื่อน ทำตามคำสั่งได้ดีขึ้น', 'ฝึกรอคิวและแบ่งปันของเล่น', 'ครูบอล', 4, 'ทำตามคำสั่งได้ดี')}</div></section>`;
+      });
     return;
   }
   // หน้าตาเดียวกับเช็กชื่อ: แถบตัวเลข แท็บ แบ่งเป็นคลาส แผงขวา
