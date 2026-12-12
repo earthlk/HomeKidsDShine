@@ -4636,3 +4636,8 @@ button.qrow:hover { background: var(--cream); }
 .actcard__chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .actcard__kid { background: var(--line-soft); border-radius: var(--r-sm, 10px); padding: var(--sp-2) var(--sp-3); }
 .lstrip__v--sm { font-size: var(--t-md); }
+
+/* รูปกิจกรรมบนการ์ดผู้ปกครอง: ภาพย่อเต็มความกว้างการ์ด สามคอลัมน์ กดดูเต็มจอ */
+.actcard .pho { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.actcard .pho__t { width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.actcard .pho__t img { width: 100%; height: 100%; object-fit: cover; }
