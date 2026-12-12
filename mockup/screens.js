@@ -698,7 +698,6 @@ function trainerCourseCard(co, kids, mine, open) {
     </div>
     <div class="kcard__acts">
       <button class="linkbtn xbtn"><span>ดูรายละเอียดเด็ก</span><i></i></button>
-      <button class="linkbtn">รายละเอียดเต็ม</button>
     </div></article>`;
 }
 
@@ -715,9 +714,7 @@ function familyCourseCard(k, c, open) {
     <div class="xmore">
       <dl class="fcourse__facts"><div><dt>เริ่มเรียน</dt><dd>7 ก.ย. 69</dd></div>
         <div><dt>ราคา</dt><dd>7,200 บาท</dd></div><div><dt>สถานะ</dt><dd>กำลังเรียน</dd></div></dl>
-      <p class="fcourse__last"><b>คาบล่าสุด 19 พ.ย. 69</b> <span class="hrow__stars">★★★★</span><br>ฝึกท่าพื้นฐานและทบทวนของสัปดาห์ก่อน เด็กให้ความร่วมมือดี</p>
-      <ul class="xlist"><li><span>14 ธ.ค. 69 09:00</span><span class="pchip pchip--warn">นัดแล้ว</span></li>
-        <li><span>19 พ.ย. 69 09:00</span><span class="pchip pchip--ok">สอนแล้ว</span></li></ul>
+      <p class="kcard__more">ผลการฝึกและบันทึกรายคาบดูได้ที่ "ประวัติทั้งหมด"</p>
     </div>
     <div class="kcard__acts"><button class="linkbtn xbtn"><span>${open ? 'ย่อ' : 'ดูรายละเอียด'}</span><i></i></button>
       <button class="linkbtn">ประวัติทั้งหมด</button></div>

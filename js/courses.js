@@ -298,11 +298,7 @@ const Courses = {
             ${e.price ? `<div><dt>ราคา</dt><dd>${e.price.toLocaleString('th-TH')} บาท</dd></div>` : ''}
             <div><dt>สถานะ</dt><dd>${e.state === 'closed' ? 'ปิดรายการ' : e.state === 'completed' ? 'เรียนจบ' : 'กำลังเรียน'}</dd></div>
           </dl>
-          ${last ? `<p class="fcourse__last"><b>คาบล่าสุด ${UI.thaiDate(last.date, 'short')}</b>${
-            last.rating ? ' <span class="hrow__stars">' + '★'.repeat(Number(last.rating)) + '</span>' : ''}<br>${
-            UI.esc(last.summary || last.note)}</p>` : ''}
-          ${recent.length ? `<ul class="xlist">${recent.map(h => `
-            <li><span>${UI.thaiDate(h.date, 'short')} ${UI.esc(h.startTime || '')}</span>${this.sessionChip(h.status)}</li>`).join('')}</ul>` : ''}
+          <p class="kcard__more">ผลการฝึกและบันทึกรายคาบดูได้ที่ "ประวัติทั้งหมด"</p>
         </div>
 
         <div class="kcard__acts">
@@ -538,7 +534,6 @@ const Courses = {
 
         <div class="kcard__acts">
           ${kids.length ? this.xbtn(kids.length > SHOW ? 'ดูเด็กทั้งหมดพร้อมรายละเอียด' : 'ดูรายละเอียดเด็ก', 'ย่อ') : ''}
-          <button type="button" class="linkbtn" data-detail="${UI.esc(c.id)}">รายละเอียดเต็ม</button>
         </div>
       </article>`;
   },
