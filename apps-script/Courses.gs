@@ -246,7 +246,41 @@ function getCourseBoard(sess) {
   }
 
   if (!isAdmin) {
-    return { courses: [], enrollments: rows, children: [],
+    // ผู้ปกครองเห็นคอร์สที่เปิดสอนทั้งหมดด้วย เพื่อรู้ว่าศูนย์มีอะไรให้เรียนบ้าง
+    // ส่งเฉพาะรายละเอียดคอร์สกับชื่อผู้สอน ไม่ส่งชื่อเด็กคนอื่น ราคาตั้งต้นเป็นราคาขายปกติ
+    // ผู้สอนของคอร์ส = ผู้สอนประจำของรายการที่ยังเปิดอยู่ (ไม่รวมนามสกุล/เบอร์/ข้อมูลอื่น)
+    const mineByCourse = {};
+    rows.forEach(r => {
+      if (r.state === 'closed') return;
+      const k = String(r.courseId);
+      (mineByCourse[k] = mineByCourse[k] || []).push(r.childName);
+    });
+
+    const teachBy = {};
+    enrollments.forEach(e => {
+      if (String(e.status) === 'closed') return;
+      const sub = byEnroll[String(e.id)] || [];
+      const tid = mainTrainerOf(e, sub);
+      const nm  = (trainerMap[tid] || {}).name;
+      if (!nm) return;
+      const k = String(e.courseId);
+      const t = (teachBy[k] = teachBy[k] || {});
+      t[nm] = (t[nm] || 0) + 1;
+    });
+
+    const open = courses.filter(c => isTrue(c.active)).map(c => ({
+      id:            c.id,
+      name:          c.name,
+      description:   c.description,
+      category:      c.category,
+      totalSessions: Number(c.totalSessions) || 0,
+      durationMin:   Number(c.durationMin) || 60,
+      price:         Number(c.price) || 0,
+      mine:          mineByCourse[String(c.id)] || [],
+      trainers:      Object.keys(teachBy[String(c.id)] || {}),
+    }));
+
+    return { courses: open, enrollments: rows, children: [],
              canEdit: false, mode: 'parent' };
   }
 

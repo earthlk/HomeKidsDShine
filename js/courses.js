@@ -143,6 +143,9 @@ const Courses = {
     if (this.tab === 'catalog')   { this.paintCatalog(box); return; }
     if (this.tab === 'byTrainer') { this.paintTrainers(box); return; }
 
+    // ผู้ปกครอง: หนึ่งคอร์สต่อหนึ่งการ์ด ไม่รวมเป็นการ์ดเด็กยาวๆ เมื่อลูกเรียนหลายคอร์ส
+    if (this.data.mode === 'parent') { this.paintParent(box); return; }
+
     const rows = this.filterRows(this.data.enrollments);
     // แยกกรณีไม่มีข้อมูลเลย กับกรองแล้วไม่เจอ เพราะทางแก้ต่างกัน
     if (!rows.length) {
@@ -163,8 +166,12 @@ const Courses = {
       byKid[k].push(e);
     });
 
-    box.innerHTML = '<div class="kgrid">' + order.map(k => this.data.canEdit
-      ? this.kidCardAdmin(byKid[k]) : this.kidCardParent(byKid[k])).join('') + '</div>';
+    // เด็กที่เรียนมากที่สุดขึ้นก่อน (นับจากคาบที่สอนแล้วรวมทุกคอร์ส)
+    const taught = k => byKid[k].reduce((n, e) => n + (e.done || 0), 0);
+    order.sort((a, b) => taught(b) - taught(a));
+
+    box.innerHTML = '<div class="kgrid">' + order.map(k => this.kidCardAdmin(byKid[k])).join('') + '</div>';
+    this.bindExpand(box);
 
     box.querySelectorAll('[data-history]').forEach(c => {
       c.onclick = () => Courses.openHistory(c.dataset.history);
@@ -178,6 +185,149 @@ const Courses = {
     box.querySelectorAll('[data-trainer]').forEach(b => {
       b.onclick = (ev) => { ev.stopPropagation(); Courses.openTrainerForm(b.dataset.trainer); };
     });
+  },
+
+  // ปุ่มขยาย/ย่อการ์ด ใช้ร่วมกันทุกการ์ด การ์ดจะมีส่วนที่ซ่อนอยู่ (.xmore) เปิดเมื่อการ์ดมี .is-open
+  // กดที่หัวการ์ดก็ขยายได้เหมือนกัน เพื่อให้เป้ากดใหญ่พอบนมือถือ
+  xbtn(openLabel, closeLabel) {
+    return `<button type="button" class="linkbtn xbtn" data-expand aria-expanded="false"
+      data-lo="${UI.esc(openLabel)}" data-lc="${UI.esc(closeLabel || 'ย่อ')}"><span>${UI.esc(openLabel)}</span><i aria-hidden="true"></i></button>`;
+  },
+
+  bindExpand(box) {
+    box.querySelectorAll('[data-expand]').forEach(b => {
+      const card = b.closest('.kcard,.ccard');
+      const flip = () => {
+        const on = card.classList.toggle('is-open');
+        b.setAttribute('aria-expanded', on ? 'true' : 'false');
+        b.firstChild.textContent = on ? b.dataset.lc : b.dataset.lo;
+      };
+      b.onclick = (ev) => { ev.stopPropagation(); flip(); };
+      const head = card.querySelector('[data-xhead]');
+      if (head) head.onclick = (ev) => { if (!ev.target.closest('button,a')) flip(); };
+    });
+  },
+
+  // ── หน้าของผู้ปกครอง ──────────────────────────────────────
+  // การ์ดแยกตามคอร์สของลูกแต่ละคน แล้วตามด้วยคอร์สอื่นที่ศูนย์เปิดสอนแต่ยังไม่ได้ลงทะเบียน
+  paintParent(box) {
+    const rows = this.data.enrollments;
+    const open = (this.data.courses || []);
+    const mine = {};
+    rows.forEach(e => { if (e.state !== 'closed') mine[String(e.courseId)] = true; });
+    const others = open.filter(c => !mine[String(c.id)])
+      .sort((a, b) => (b.trainers.length - a.trainers.length) || String(a.name).localeCompare(String(b.name), 'th'));
+
+    const byKid = {}, order = [];
+    rows.forEach(e => {
+      const k = String(e.childId);
+      if (!byKid[k]) { byKid[k] = []; order.push(k); }
+      byKid[k].push(e);
+    });
+    // เรียนมากขึ้นก่อน ทั้งระดับเด็กและระดับคอร์ส
+    const taught = list => list.reduce((n, e) => n + (e.done || 0), 0);
+    order.sort((a, b) => taught(byKid[b]) - taught(byKid[a]));
+    order.forEach(k => byKid[k].sort((a, b) =>
+      ((a.state === 'closed') - (b.state === 'closed')) || (b.done - a.done)));
+
+    const kids = order.map(k => {
+      const list = byKid[k], c = list[0];
+      return `
+        <section class="xgroup">
+          <div class="xhead">
+            ${UI.face(c.childName, 36)}
+            <div><b>${UI.esc(c.childName)}</b>
+              <small>${UI.esc(c.childFullName)} · เรียนอยู่ ${list.filter(e => e.state === 'active').length} คอร์ส</small></div>
+            ${this.feeChip(list)}
+          </div>
+          <div class="kgrid">${list.map(e => this.courseCardParent(e)).join('')}</div>
+        </section>`;
+    }).join('');
+
+    const more = others.length ? `
+        <section class="xgroup">
+          <div class="xhead xhead--plain">
+            <div><b>คอร์สอื่นที่เปิดสอน</b>
+              <small>${others.length} คอร์ส · ยังไม่ได้ลงทะเบียน สนใจแจ้งศูนย์ได้เลย</small></div>
+          </div>
+          <div class="kgrid">${others.map(c => this.openCardParent(c)).join('')}</div>
+        </section>` : '';
+
+    box.innerHTML = (kids || UI.empty('ยังไม่มีการลงทะเบียน', 'ติดต่อผู้ดูแลศูนย์เพื่อลงทะเบียนคอร์ส')) + more;
+    this.bindExpand(box);
+    box.querySelectorAll('[data-history]').forEach(b => {
+      b.onclick = (ev) => { ev.stopPropagation(); Courses.openHistory(b.dataset.history); };
+    });
+  },
+
+  // การ์ดคอร์สที่ลูกเรียนอยู่ ปิดไว้เห็นความคืบหน้า ผู้สอน นัดถัดไป ขยายแล้วเห็นเต็ม
+  courseCardParent(e) {
+    const hist  = e.history || [];
+    const today = UI.today();
+    const next  = hist.filter(h => h.status === 'scheduled' && String(h.date) >= today)[0];
+    const last  = hist.filter(h => h.status === 'completed' && (h.summary || h.note)).pop();
+    const recent = hist.filter(h => h.status !== 'cancelled').slice(-5).reverse();
+    const low   = e.state === 'active' && e.remaining > 0 && e.remaining <= 1;
+
+    return `
+      <article class="kcard kcard--family${e.state === 'closed' ? ' is-closed' : ''}">
+        <div class="kcard__top kcard__top--course" data-xhead>
+          <div class="kcard__id">
+            <b>${UI.esc(e.courseName)}</b>
+            <small>${UI.esc(e.childName)} · ผู้สอน ${UI.esc(e.trainerName || 'ยังไม่กำหนด')}</small>
+          </div>
+          <b class="${low ? 'is-low' : ''}">${this.leftText(e)}</b>
+        </div>
+        ${this.bar2(e.done, e.booked, e.totalSessions, e.state === 'closed')}
+        <div class="prog__f">สอนแล้ว ${e.done} · นัดไว้ ${e.booked} · ทั้งหมด ${e.totalSessions}</div>
+        <div class="fnext"><span>นัดถัดไป</span><b>${next
+          ? UI.thaiDate(next.date, 'short') + ' ' + UI.esc(next.startTime || '') : 'ยังไม่มีนัด'}</b></div>
+
+        <div class="xmore">
+          <dl class="fcourse__facts">
+            ${e.startDate ? `<div><dt>เริ่มเรียน</dt><dd>${UI.thaiDate(e.startDate, 'short')}</dd></div>` : ''}
+            ${e.expireDate ? `<div><dt>ใช้ได้ถึง</dt><dd>${UI.thaiDate(e.expireDate, 'short')}</dd></div>` : ''}
+            ${e.price ? `<div><dt>ราคา</dt><dd>${e.price.toLocaleString('th-TH')} บาท</dd></div>` : ''}
+            <div><dt>สถานะ</dt><dd>${e.state === 'closed' ? 'ปิดรายการ' : e.state === 'completed' ? 'เรียนจบ' : 'กำลังเรียน'}</dd></div>
+          </dl>
+          ${last ? `<p class="fcourse__last"><b>คาบล่าสุด ${UI.thaiDate(last.date, 'short')}</b>${
+            last.rating ? ' <span class="hrow__stars">' + '★'.repeat(Number(last.rating)) + '</span>' : ''}<br>${
+            UI.esc(last.summary || last.note)}</p>` : ''}
+          ${recent.length ? `<ul class="xlist">${recent.map(h => `
+            <li><span>${UI.thaiDate(h.date, 'short')} ${UI.esc(h.startTime || '')}</span>${this.sessionChip(h.status)}</li>`).join('')}</ul>` : ''}
+        </div>
+
+        <div class="kcard__acts">
+          ${this.xbtn('ดูรายละเอียด')}
+          <button type="button" class="linkbtn" data-history="${UI.esc(e.id)}">ประวัติทั้งหมด</button>
+        </div>
+      </article>`;
+  },
+
+  // การ์ดคอร์สที่เปิดสอนแต่ลูกยังไม่ได้ลงทะเบียน
+  openCardParent(c) {
+    return `
+      <article class="kcard kcard--family kcard--open">
+        <div class="kcard__top kcard__top--course" data-xhead>
+          <div class="kcard__id">
+            <b>${UI.esc(c.name)}</b>
+            <small>${UI.esc(c.category || 'ไม่ระบุหมวด')} · ${c.totalSessions} ครั้ง · ครั้งละ ${c.durationMin} นาที</small>
+          </div>
+          <span class="pchip">ยังไม่ได้ลงทะเบียน</span>
+        </div>
+        ${c.description ? `<p class="ccard__desc ccard__desc--clip">${UI.esc(c.description)}</p>` : ''}
+        <div class="fnext"><span>ผู้สอน</span><b>${c.trainers.length
+          ? UI.esc(c.trainers.join(', ')) : 'ศูนย์จะจัดผู้สอนให้'}</b></div>
+        <div class="xmore">
+          <dl class="fcourse__facts">
+            <div><dt>ราคา</dt><dd>${c.price ? c.price.toLocaleString('th-TH') + ' บาท' : 'สอบถามศูนย์'}</dd></div>
+            <div><dt>จำนวนครั้ง</dt><dd>${c.totalSessions} ครั้ง</dd></div>
+            <div><dt>ครั้งละ</dt><dd>${c.durationMin} นาที</dd></div>
+            ${c.totalSessions && c.price ? `<div><dt>ตกครั้งละ</dt><dd>${Math.round(c.price / c.totalSessions).toLocaleString('th-TH')} บาท</dd></div>` : ''}
+          </dl>
+        </div>
+        <div class="kcard__acts">${this.xbtn('ดูรายละเอียด')}</div>
+      </article>`;
   },
 
   filterRows(rows) {
@@ -309,11 +459,12 @@ const Courses = {
   // การ์ดคอร์สของผู้ฝึกสอน เห็นรายชื่อเด็กทุกคนที่ตัวเองสอนอยู่ในคอร์สพร้อมความคืบหน้า
   courseCardTrainer(c) {
     const kids = c.kids || [];
+    const SHOW = 3;
     const pend = kids.reduce((n, x) => n + (x.pending || 0), 0);
 
     return `
       <article class="kcard${c.active ? '' : ' is-closed'}">
-        <div class="kcard__top kcard__top--course">
+        <div class="kcard__top kcard__top--course" data-xhead>
           <div class="kcard__id">
             <b>${UI.esc(c.name)}</b>
             <small>${UI.esc(c.category || 'ไม่ระบุหมวด')} · ${c.totalSessions} ครั้ง · ครั้งละ ${c.durationMin} นาที</small>
@@ -336,8 +487,8 @@ const Courses = {
         ${kids.length ? `
           <div class="kcard__mini kcard__mini--roomy">
             <p class="tkid__h">เด็กที่ฉันสอนในคอร์สนี้ ${kids.length} คน</p>
-            ${kids.map(x => `
-              <div class="tkid">
+            ${kids.map((x, i) => `
+              <div class="tkid${i >= SHOW ? ' xmore' : ''}">
                 <div class="mini">
                   ${UI.face(x.childName, 22)}<span class="mini__n">${UI.esc(x.childName)}</span>
                   ${this.bar2(x.done, x.booked, x.total, x.closed)}
@@ -352,6 +503,11 @@ const Courses = {
                 ${x.alerts && x.alerts.length ? `<p class="acard__alert">${UI.esc(x.alerts.join(' · '))}</p>` : ''}
               </div>`).join('')}
           </div>` : '<p class="kcard__more">ยังไม่มีเด็กในคอร์สนี้ที่ฉันได้รับมอบหมาย</p>'}
+
+        <div class="kcard__acts">
+          ${kids.length > SHOW ? this.xbtn('ดูเด็กทั้งหมด ' + kids.length + ' คน', 'ย่อรายชื่อ') : ''}
+          <button type="button" class="linkbtn" data-detail="${UI.esc(c.id)}">รายละเอียดเต็ม</button>
+        </div>
       </article>`;
   },
 
@@ -455,12 +611,21 @@ const Courses = {
       return;
     }
 
+    // ผู้สอนที่สอนมากที่สุดขึ้นก่อน (คาบที่สอนแล้ว) ส่วนแถวที่ยังไม่ระบุผู้สอนไปท้ายสุด
+    rows.sort((a, b) => (Number(!b.assigned) - Number(!a.assigned)) * -1 ||
+      ((b.done || 0) - (a.done || 0)) || ((b.kids || 0) - (a.kids || 0)) ||
+      String(a.name).localeCompare(String(b.name), 'th'));
+
+    const live = this.data.enrollments.filter(e => e.state === 'active');
+
     box.innerHTML = '<div class="pgrid">' + rows.map(t => {
       const idle = t.kids === 0;
+      const mine = live.filter(e => String(e.trainerId || '') === String(t.id || ''))
+        .sort((a, b) => (b.done - a.done) || String(a.childName).localeCompare(String(b.childName), 'th'));
 
       return `
-      <article class="ccard${idle ? ' ccard--off' : ''}">
-        <div class="ecard__head">
+      <article class="ccard kcard${idle ? ' ccard--off' : ''}">
+        <div class="ecard__head" data-xhead>
           <div>
             <h3 class="ecard__child">${UI.esc(t.name)}</h3>
             <p class="ecard__course">${t.assigned
@@ -508,11 +673,35 @@ const Courses = {
           </div>
         </div>
 
-        ${!t.assigned ? `<div class="ccard__actions">
-          <button class="btn btn--ghost btn--sm" data-unassigned="1">ดูรายการที่ยังไม่มีผู้สอน</button>
+        ${mine.length ? `<div class="xmore xkids">
+          ${mine.map(e => `
+            <div class="mini">
+              ${UI.face(e.childName, 22)}<span class="mini__n">${UI.esc(e.childName)} · ${UI.esc(e.courseName)}</span>
+              ${this.bar2(e.done, e.booked, e.totalSessions, false)}
+              <span class="mini__r${e.remaining <= 1 ? ' is-low' : ''}">${e.remaining <= 0 ? 'ครบ' : e.remaining}</span>
+            </div>`).join('')}
         </div>` : ''}
+
+        <div class="kcard__acts">
+          ${mine.length ? this.xbtn('ดูเด็กในความดูแล ' + mine.length + ' คน', 'ย่อรายชื่อ') : ''}
+          ${t.assigned ? `<button type="button" class="linkbtn" data-tdetail="${UI.esc(t.id)}">รายละเอียดผู้สอน</button>
+            <button type="button" class="linkbtn" data-tkids="${UI.esc(t.name)}">ดูในตามเด็ก</button>` : ''}
+          ${!t.assigned ? `<button class="btn btn--ghost btn--sm" data-unassigned="1">ดูรายการที่ยังไม่มีผู้สอน</button>` : ''}
+        </div>
       </article>`;
     }).join('') + '</div>';
+    this.bindExpand(box);
+
+    box.querySelectorAll('[data-tdetail]').forEach(b => {
+      b.onclick = () => Courses.openTrainerSheet(b.dataset.tdetail);
+    });
+
+    box.querySelectorAll('[data-tkids]').forEach(b => {
+      b.onclick = () => {
+        Courses.tab = 'enrollments'; Courses.state = 'all'; Courses.query = b.dataset.tkids;
+        Courses.paint(document.getElementById('page'));
+      };
+    });
 
     box.querySelectorAll('[data-unassigned]').forEach(b => {
       b.onclick = () => {
@@ -637,7 +826,7 @@ const Courses = {
 
     return `
       <article class="kcard${c.active ? '' : ' is-closed'}">
-        <div class="kcard__top kcard__top--course">
+        <div class="kcard__top kcard__top--course" data-xhead>
           <div class="kcard__id">
             <b>${UI.esc(c.name)}</b>
             <small>${UI.esc(c.category || 'ไม่ระบุหมวด')} · ${c.totalSessions} ครั้ง · ${c.durationMin} นาที · ${price}</small>
@@ -667,11 +856,11 @@ const Courses = {
             </div>
           </div>
           <div class="kcard__mini">
-            ${kids.slice(0, MAX).map(e => {
+            ${kids.map((e, i) => {
               const tot  = e.totalSessions || 1;
               const left = Math.max(0, tot - (e.done || 0) - (e.booked || 0));
               const off  = e.state === 'closed';
-              return `<div class="mini">
+              return `<div class="mini${i >= MAX ? ' xmore' : ''}">
                 ${UI.face(e.childName, 22)}<span class="mini__n">${UI.esc(e.childName)}</span>
                 <div class="bar"><span class="bar__done" style="width:${(e.done || 0) / tot * 100}%"></span><span
                   class="bar__booked" style="width:${(e.booked || 0) / tot * 100}%"></span></div>
@@ -679,7 +868,6 @@ const Courses = {
                   off ? 'ปิด' : left <= 0 ? 'ครบ' : left}</span>
               </div>`;
             }).join('')}
-            ${kids.length > MAX ? `<p class="kcard__more">และอีก ${kids.length - MAX} คน — ดูทั้งหมดที่แท็บ "กำลังเรียน"</p>` : ''}
           </div>` : '<p class="kcard__more">ยังไม่มีเด็กลงทะเบียนคอร์สนี้</p>'}
 
         <div class="kcard__foot">
@@ -688,6 +876,13 @@ const Courses = {
             <button class="btn btn--ghost btn--sm" data-toggle="${UI.esc(c.id)}">${c.active ? 'ปิดการขาย' : 'เปิดการขาย'}</button>
             <button class="btn btn--ghost btn--sm" data-edit="${UI.esc(c.id)}">แก้ไข</button>
           </span>
+        </div>
+
+        <div class="kcard__acts">
+          ${kids.length > MAX ? this.xbtn('ดูเด็กทั้งหมด ' + kids.length + ' คน', 'ย่อรายชื่อ') : ''}
+          <button type="button" class="linkbtn" data-adetail="${UI.esc(c.id)}">รายละเอียดคอร์ส</button>
+          ${c.active ? `<button type="button" class="linkbtn" data-enroll="${UI.esc(c.id)}">ลงทะเบียนเด็ก</button>` : ''}
+          <button type="button" class="linkbtn" data-kids="${UI.esc(c.name)}">ดูในตามเด็ก</button>
         </div>
       </article>`;
   },
@@ -716,15 +911,35 @@ const Courses = {
     // แต่ต้องเห็นว่าคอร์สนี้ตัวเองสอนเด็กอยู่กี่คน
     const money = this.data.canEdit;
 
+    // คอร์สที่มีการเรียนการสอนมากที่สุดขึ้นก่อน: ผู้ดูแลนับคาบที่สอนแล้วทั้งศูนย์
+    // ผู้ฝึกสอนนับคาบของตัวเอง (สอนแล้ว + นัดข้างหน้า) คอร์สที่ปิดการขายอยู่ท้าย
+    const load = c => money ? (c.doneSessions || 0) : ((c.myDone || 0) + (c.myUpcoming || 0));
+    rows.sort((a, b) => (Number(b.active) - Number(a.active)) || (load(b) - load(a)) ||
+      ((b.activeKids || b.enrolled || 0) - (a.activeKids || a.enrolled || 0)) ||
+      String(a.name).localeCompare(String(b.name), 'th'));
+
     box.innerHTML = '<div class="kgrid">' + rows.map(c => money
       ? this.courseCardAdmin(c) : this.courseCardTrainer(c)).join('') + '</div>';
-
-    box.querySelectorAll('[data-detail]').forEach(b => {
-      b.onclick = () => Courses.openCourseDetail(b.dataset.detail);
-    });
+    this.bindExpand(box);
 
     box.querySelectorAll('[data-detail]').forEach(b => {
       b.onclick = () => Courses.openMyCourse(b.dataset.detail);
+    });
+
+    box.querySelectorAll('[data-adetail]').forEach(b => {
+      b.onclick = () => Courses.openCourseAdmin(b.dataset.adetail);
+    });
+
+    box.querySelectorAll('[data-enroll]').forEach(b => {
+      b.onclick = () => Courses.openEnrollForm({ courseId: b.dataset.enroll });
+    });
+
+    // ข้ามไปแท็บตามเด็กโดยค้นหาชื่อคอร์สนี้ เห็นเฉพาะเด็กที่เรียนคอร์สนี้
+    box.querySelectorAll('[data-kids]').forEach(b => {
+      b.onclick = () => {
+        Courses.tab = 'enrollments'; Courses.state = 'all'; Courses.query = b.dataset.kids;
+        Courses.paint(document.getElementById('page'));
+      };
     });
 
     box.querySelectorAll('[data-edit]').forEach(b => {
@@ -739,6 +954,105 @@ const Courses = {
         UI.toast(res.data.active ? 'เปิดการขายแล้ว' : 'ปิดการขายแล้ว');
         Courses.reload();
       });
+    });
+  },
+
+  // ── รายละเอียดคอร์สสำหรับผู้ดูแล ───────────────────────────
+  // รวมเด็กทุกคนในคอร์ส ผู้สอน ความคืบหน้า และสถานะค่าเรียน กดแถวเพื่อเปิดประวัติ
+  openCourseAdmin(id) {
+    const c = this.data.courses.find(x => String(x.id) === String(id));
+    if (!c) return;
+
+    const kids = this.data.enrollments.filter(e => String(e.courseId) === String(c.id))
+      .sort((a, b) => ((a.state === 'closed') - (b.state === 'closed')) || (b.done - a.done));
+
+    UI.openSheet(`
+      <div class="sheet__title">${UI.esc(c.name)}</div>
+      <p class="sheet__sub">${UI.esc(c.category || 'ไม่ระบุหมวด')} · ${c.active ? 'เปิดการขาย' : 'ปิดการขาย'}</p>
+      ${c.description ? `<p class="dnote">${UI.esc(c.description)}</p>` : ''}
+
+      <div class="tally tally--wide">
+        <div class="tally__item"><span class="tally__num">${c.totalSessions}</span><span class="tally__label">ครั้งต่อคอร์ส</span></div>
+        <div class="tally__item"><span class="tally__num">${c.durationMin}</span><span class="tally__label">นาทีต่อครั้ง</span></div>
+        <div class="tally__item"><span class="tally__num">${c.activeKids || 0}</span><span class="tally__label">กำลังเรียน</span></div>
+        <div class="tally__item"><span class="tally__num tally__num--done">${c.doneSessions || 0}</span><span class="tally__label">สอนแล้วรวม</span></div>
+      </div>
+
+      <div class="dsection">
+        <h3 class="dsection__title">ราคาและค่าสอน</h3>
+        <div class="drow2"><span class="drow2__k">ราคาคอร์ส</span><span class="drow2__v">${c.price ? c.price.toLocaleString('th-TH') + ' บาท' : 'ยังไม่ตั้งราคา'}</span></div>
+        <div class="drow2"><span class="drow2__k">ค่าสอนต่อครั้ง</span><span class="drow2__v">${(c.trainerFee || 0).toLocaleString('th-TH')} บาท</span></div>
+        <div class="drow2"><span class="drow2__k">ผู้สอน</span><span class="drow2__v">${c.trainers.length
+          ? c.trainers.map(t => UI.esc(t.name || 'ยังไม่กำหนด') + ' (' + t.kids + ')').join(', ') : 'ยังไม่ได้กำหนด'}</span></div>
+      </div>
+
+      <div class="dsection">
+        <h3 class="dsection__title">เด็กในคอร์สนี้ ${kids.length} คน</h3>
+        ${kids.length ? kids.map(e => `
+          <div class="drow2 drow2--btn" data-open-history="${UI.esc(e.id)}" role="button" tabindex="0">
+            <span class="drow2__k">${UI.esc(e.childName)}<br><small>${UI.esc(e.trainerName || 'ยังไม่มีผู้สอน')}</small></span>
+            <span class="drow2__v">${e.state === 'closed' ? 'ปิดรายการ' : this.leftText(e)} · สอนแล้ว ${e.done}/${e.totalSessions}</span>
+          </div>`).join('') : '<p class="fhint">ยังไม่มีเด็กลงทะเบียนคอร์สนี้</p>'}
+      </div>
+
+      <div class="sheet__actions">
+        <button class="btn btn--ghost" data-act="close">ปิด</button>
+        <button class="btn btn--ghost" data-act="edit">แก้ไขคอร์ส</button>
+        ${c.active ? '<button class="btn btn--primary" data-act="enroll">ลงทะเบียนเด็ก</button>' : ''}
+      </div>`);
+
+    People.bindSheet({
+      close:  () => UI.closeSheet(),
+      edit:   () => { UI.closeSheet(); Courses.openCourseForm(c); },
+      enroll: () => { UI.closeSheet(); Courses.openEnrollForm({ courseId: c.id }); },
+    });
+    document.querySelectorAll('#sheet [data-open-history]').forEach(r => {
+      r.onclick = () => Courses.openHistory(r.dataset.openHistory);
+    });
+  },
+
+  // ── รายละเอียดผู้สอนในหน้าคอร์ส ───────────────────────────
+  openTrainerSheet(id) {
+    const t = (this.data.byTrainer || []).find(x => String(x.id) === String(id));
+    if (!t) return;
+
+    const mine = this.data.enrollments.filter(e => e.state === 'active' && String(e.trainerId || '') === String(t.id))
+      .sort((a, b) => String(a.courseName).localeCompare(String(b.courseName), 'th') || (b.done - a.done));
+
+    const byCourse = {}, order = [];
+    mine.forEach(e => {
+      if (!byCourse[e.courseId]) { byCourse[e.courseId] = []; order.push(e.courseId); }
+      byCourse[e.courseId].push(e);
+    });
+
+    UI.openSheet(`
+      <div class="sheet__title">${UI.esc(t.name)}</div>
+      <p class="sheet__sub">ถือ ${t.courses.length} คอร์ส · เด็ก ${t.kids} คน</p>
+
+      <div class="tally tally--wide">
+        <div class="tally__item"><span class="tally__num tally__num--done">${t.done || 0}</span><span class="tally__label">สอนแล้ว</span></div>
+        <div class="tally__item"><span class="tally__num tally__num--booked">${t.upcoming || 0}</span><span class="tally__label">นัดข้างหน้า</span></div>
+        <div class="tally__item"><span class="tally__num tally__num--muted">${Math.max(0, t.total - t.done)}</span><span class="tally__label">ยังต้องสอน</span></div>
+        <div class="tally__item"><span class="tally__num">${t.kids}</span><span class="tally__label">เด็ก</span></div>
+      </div>
+
+      ${order.map(cid => `
+        <div class="dsection">
+          <h3 class="dsection__title">${UI.esc(byCourse[cid][0].courseName)} · ${byCourse[cid].length} คน</h3>
+          ${byCourse[cid].map(e => `
+            <div class="drow2 drow2--btn" data-open-history="${UI.esc(e.id)}" role="button" tabindex="0">
+              <span class="drow2__k">${UI.esc(e.childName)}</span>
+              <span class="drow2__v">${this.leftText(e)} · สอนแล้ว ${e.done}/${e.totalSessions}</span>
+            </div>`).join('')}
+        </div>`).join('') || '<p class="fhint">ยังไม่ได้ถือคอร์สไหนเลย พร้อมรับงานใหม่</p>'}
+
+      <div class="sheet__actions">
+        <button class="btn btn--ghost" data-act="close">ปิด</button>
+      </div>`);
+
+    People.bindSheet({ close: () => UI.closeSheet() });
+    document.querySelectorAll('#sheet [data-open-history]').forEach(r => {
+      r.onclick = () => Courses.openHistory(r.dataset.openHistory);
     });
   },
 

@@ -4572,3 +4572,42 @@ button.qrow:hover { background: var(--cream); }
 .tkid__m { margin: 0 0 0 30px; font-size: 11px; color: var(--mist); }
 .tkid .acard__alert { margin-left: 30px; }
 .tkid .is-low, .kcard .is-low { color: var(--coral); }
+
+/* หน้าคอร์ส: ขยาย/ย่อการ์ด กลุ่มเด็กของผู้ปกครอง และแถวปุ่มท้ายการ์ด */
+.kcard .xmore, .ccard .xmore { display: none; }
+.kcard.is-open .xmore, .ccard.is-open .xmore { display: block; }
+.kcard.is-open .tkid.xmore, .kcard.is-open .mini.xmore { display: grid; }
+.kcard.is-open .tkid.xmore { display: block; }
+.ccard .xkids { display: none; flex-direction: column; gap: 5px; border-top: 1px solid var(--line-soft); padding-top: var(--sp-2); }
+.ccard.is-open .xkids { display: flex; }
+.ccard .xkids .mini { display: grid; grid-template-columns: 22px minmax(54px, 1.4fr) 1.6fr 26px; align-items: center; gap: var(--sp-2); font-size: var(--t-xs); }
+.ccard .xkids .mini__n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+.ccard .xkids .mini__r { text-align: right; color: var(--mist); }
+[data-xhead] { cursor: pointer; }
+.kcard__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4);
+  border-top: 1px solid var(--line-soft); padding-top: var(--sp-2); margin-top: auto; }
+.kcard__acts .linkbtn, .xbtn { font-size: var(--t-xs); min-height: 28px; }
+.xbtn { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+.xbtn i { width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-2px); transition: transform .15s; }
+.kcard.is-open .xbtn i, .ccard.is-open .xbtn i { transform: rotate(-135deg) translateY(-1px); }
+.kcard--family .fnext { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--t-xs);
+  color: var(--mist); padding: 6px 0; border-top: 1px solid var(--line-soft); }
+.kcard--family .fnext b { color: var(--ink); font-weight: 500; text-align: right; }
+.kcard--family .xmore { display: none; }
+.kcard--family.is-open .xmore { display: block; }
+.kcard--family { cursor: default; }
+.ccard__desc--clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kcard.is-open .ccard__desc--clip { -webkit-line-clamp: unset; display: block; }
+.xlist { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--t-xs); }
+.xlist li { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); color: var(--ink-soft); }
+.xgroup { margin-bottom: var(--sp-5); }
+.xhead { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 var(--sp-3); }
+.xhead > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.xhead small { color: var(--mist); font-size: var(--t-xs); }
+.drow2--btn { cursor: pointer; }
+.drow2--btn:hover { background: var(--line-soft); }
+.drow2__k small { color: var(--mist); font-size: 11px; }
+.xhead--plain { margin-top: var(--sp-2); }
+.kcard--open { border-style: dashed; }
+.kgrid { align-items: start; }
