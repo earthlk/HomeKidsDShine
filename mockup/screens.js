@@ -809,11 +809,19 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
     'คิวงาน จึงเป็นแถว ปุ่มรับเงินอยู่บนแถวเลย',
     () => `<div class="lstrip">
       <div class="lstrip__i"><span class="lstrip__k">ค้างชำระ</span>
-        <span class="lstrip__v lstrip__v--warn">${role === 'admin' ? '17,000' : '1,800'}</span>
-        <span class="lstrip__n">${role === 'admin' ? '6 รายการ' : 'ว่ายน้ำ งวดที่ 3'}</span></div>
-      <div class="lstrip__i"><span class="lstrip__k">ชำระแล้ว</span>
-        <span class="lstrip__v">${role === 'admin' ? '28,800' : '5,400'}</span>
-        <span class="lstrip__n">สะสม</span></div>
+        <span class="lstrip__v lstrip__v--warn">${role === 'admin' ? '17,000' : '6,600'}</span>
+        <span class="lstrip__n">${role === 'admin' ? '6 รายการ' : '3 รายการ'}</span></div>
+      ${role === 'admin' ? `<div class="lstrip__i"><span class="lstrip__k">ครอบครัวที่ค้าง</span>
+        <span class="lstrip__v">4</span><span class="lstrip__n">จากเด็ก 4 คน</span></div>` : ''}
+      <div class="lstrip__i"><span class="lstrip__k">ค้างมากสุด</span>
+        <span class="lstrip__v">${role === 'admin' ? '8,000' : '4,800'}</span>
+        <span class="lstrip__n">${role === 'admin' ? 'น้องเดช · เตรียมความพร้อม' : 'น้องกันต์ · เตรียมความพร้อม'}</span></div>
+      <div class="lstrip__i"><span class="lstrip__k">ค้างนานสุด</span>
+        <span class="lstrip__v lstrip__v--warn">${role === 'admin' ? '68' : '58'}</span>
+        <span class="lstrip__n">${role === 'admin' ? 'วัน · น้องฟาง' : 'วัน · น้องมะลิ'}</span></div>
+      <div class="lstrip__i lstrip__i--alert"><span class="lstrip__k">ยังไม่ได้ตั้งราคา</span>
+        <span class="lstrip__v">${role === 'admin' ? '2' : '1'}</span>
+        <span class="lstrip__n">ต้องแก้ก่อนเก็บเงิน</span></div>
     </div>
     <div class="irows irows--wide">
       ${qhead(role === 'admin' ? ['เด็ก', 'คอร์ส', 'ผู้ปกครอง', 'ค้างชำระ']

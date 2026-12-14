@@ -541,6 +541,8 @@ function getIncomeBoard(sess, p) {
       childName:   child.nickname || child.name || '',
       childFull:   child.name || '',
       parentName:  parent.name || '',
+      // เบอร์ไว้ให้ผู้ดูแลโทรตามเงิน ผู้ปกครองไม่ต้องเห็นของตัวเอง
+      parentPhone: sess.role === ROLE.ADMIN ? String(parent.phone || '') : '',
       courseName:  course.name || '',
       startDate:   e.startDate,
       price:       price,

@@ -54,13 +54,34 @@ const Income = {
     const fam  = {};
     due.forEach(r => { fam[String(r.parentId || r.childId)] = true; });
 
+    // ตัวเลขอื่นของงานที่ยังค้าง นอกจากยอดเงิน: รายใหญ่สุด รายที่ค้างนานสุด และจำนวนบ้าน
+    const owedRows = due.filter(r => r.status !== 'noprice' && r.due > 0);
+    const big      = owedRows.slice().sort((a, b) => b.due - a.due)[0];
+    const oldest   = owedRows.slice().sort((a, b) => this.owedDays(b) - this.owedDays(a))[0];
+
     box.innerHTML = `
-      <div class="lstrip${nop.length ? '' : ' lstrip--one'}">
+      <div class="lstrip">
         <div class="lstrip__i">
           <span class="lstrip__k">ค้างชำระ</span>
           <span class="lstrip__v lstrip__v--warn">${UI.money(sumD)}</span>
-          <span class="lstrip__n">${due.length} รายการ · ${
-            Object.keys(fam).length} ครอบครัว</span>
+          <span class="lstrip__n">${due.length} รายการ</span>
+        </div>
+        ${parent ? '' : `
+        <div class="lstrip__i">
+          <span class="lstrip__k">ครอบครัวที่ค้าง</span>
+          <span class="lstrip__v">${Object.keys(fam).length}</span>
+          <span class="lstrip__n">จากเด็ก ${new Set(owedRows.map(r => String(r.childId))).size} คน</span>
+        </div>`}
+        <div class="lstrip__i">
+          <span class="lstrip__k">ค้างมากสุด</span>
+          <span class="lstrip__v">${big ? UI.money(big.due) : '—'}</span>
+          <span class="lstrip__n">${big ? UI.esc(big.childName) + ' · ' + UI.esc(big.courseName) : 'ไม่มียอดค้าง'}</span>
+        </div>
+        <div class="lstrip__i">
+          <span class="lstrip__k">ค้างนานสุด</span>
+          <span class="lstrip__v${oldest && this.owedDays(oldest) > 30 ? ' lstrip__v--warn' : ''}">${
+            oldest ? this.owedDays(oldest) : 0}</span>
+          <span class="lstrip__n">${oldest ? 'วัน · ' + UI.esc(oldest.childName) : 'วัน'}</span>
         </div>
         ${nop.length ? `
           <div class="lstrip__i lstrip__i--alert">
@@ -113,6 +134,61 @@ const Income = {
     });
 
     this.paintList();
+  },
+
+  // ค้างมากี่วัน นับจากวันที่รับเงินครั้งล่าสุด ถ้ายังไม่เคยรับเลยนับจากวันเริ่มเรียน
+  owedDays(r) {
+    const from = String((r.payments && r.payments[0] && r.payments[0].paidAt) || r.startDate || '').slice(0, 10);
+    if (!from) return 0;
+    const a = new Date(from + 'T00:00:00'), b = new Date(UI.today() + 'T00:00:00');
+    return Math.max(0, Math.round((b - a) / 86400000));
+  },
+
+  // ── ตารางของผู้ดูแล ตามแบบ Mockup ─────────────────────────
+  // หนึ่งแถวคือหนึ่งรายการ: เด็ก คอร์ส ผู้ปกครองพร้อมเบอร์ ยอดค้าง แล้วปุ่ม
+  // คลิกแถวคือเลือกเพื่อรับเงินรวม ชื่อผู้ปกครองกดเลือกทุกรายการของบ้านนั้นได้
+  head() {
+    return `<div class="iln iln--head">
+      <span></span><span></span><span>เด็ก</span><span>คอร์ส</span><span>ผู้ปกครอง</span>
+      <span class="iln__r">${this.tab === 'paid' ? 'ราคา' : 'ค้างชำระ'}</span><span></span></div>`;
+  },
+
+  tline(r, canPick) {
+    const noPrice = r.status === 'noprice';
+    const owed    = !noPrice && r.due > 0;
+    const pick    = canPick && owed;
+    const on      = pick && !!this.picked[r.id];
+    const sel     = this.tab === 'due' && owed && !!String(r.parentId || '');
+    const sc      = this.scope();
+    const dim     = sc && String(r.parentId || '') !== sc;
+    const days    = owed ? this.owedDays(r) : 0;
+
+    return `
+      <div class="iln${noPrice ? ' iln--alert' : ''}${on ? ' is-picked' : ''}${dim ? ' is-dim' : ''}${
+        sel ? ' iln--sel' : ''}"${sel ? ` data-isel="${UI.esc(r.id)}"` : ''}>
+        <span class="iln__pick">${canPick ? `<input type="checkbox" data-ipick="${UI.esc(r.id)}"${
+          on ? ' checked' : ''}${pick ? '' : ' disabled'}
+          aria-label="เลือก ${UI.esc(r.childName)} ${UI.esc(r.courseName)}">` : ''}</span>
+        <span class="iln__av">${UI.face(r.childName, 32)}</span>
+        <span class="iln__c"><b>${UI.esc(r.childName)}</b></span>
+        <span class="iln__c"><b>${UI.esc(r.courseName)}</b></span>
+        <span class="iln__c">${r.parentId
+          ? `<button type="button" class="iln__fam" data-pickfam="${UI.esc(r.parentId)}"
+              title="เลือกทุกรายการค้างของบ้านนี้">${UI.esc(r.parentName || 'ไม่มีชื่อ')}</button>`
+          : '<b>ไม่ได้ผูกผู้ปกครอง</b>'}${
+          r.parentPhone ? `<small>${UI.esc(r.parentPhone)}</small>` : ''}</span>
+        <span class="iln__c iln__r">${noPrice
+          ? '<b class="irow__dash">—</b><small>ยังไม่ได้ตั้งราคา</small>'
+          : owed
+          ? `<b class="is-low">${UI.money(r.due)}</b><small>จาก ${UI.money(r.price)}${
+              days ? ' · ค้าง ' + days + ' วัน' : ''}</small>`
+          : `<b>${UI.money(r.price)}</b><small>ครบแล้ว</small>`}</span>
+        ${noPrice
+          ? `<button type="button" class="irow__tag iln__act" data-fee="${UI.esc(r.id)}">ตั้งราคาก่อน</button>`
+          : owed
+          ? `<button type="button" class="irow__act irow__act--go iln__act" data-fee="${UI.esc(r.id)}">รับเงิน</button>`
+          : `<button type="button" class="irow__act iln__act" data-fee="${UI.esc(r.id)}">ดูประวัติ</button>`}
+      </div>`;
   },
 
   // คัดจากสถานะที่หลังบ้านคิดมา ไม่ใช่จาก due
@@ -211,13 +287,41 @@ const Income = {
 
     // ดูทุกบ้าน: จัดกลุ่มตามครอบครัวพร้อมปุ่มรับเงินของแต่ละบ้าน
     // เหมือนหน้าจ่ายค่าสอนที่จัดกลุ่มตามครู งานชนิดเดียวกันควรหน้าตาเดียวกัน
-    if (admin && this.tab === 'due' && this.who === 'all') {
-      this.paintByFamily(box, list);
+    const canPick = this.pickable().length > 0;
+
+    // ผู้ดูแลเห็นเป็นตารางตามแบบ Mockup ส่วนผู้ปกครองใช้แถวเดิมของตัวเอง
+    if (admin) {
+      box.innerHTML = (canPick ? `
+        <div class="pickhead"><label class="pickall">
+          <input type="checkbox" id="inPickAll"
+            ${this.pickable().every(r => this.picked[r.id]) ? 'checked' : ''}>
+          <span>เลือกทั้งหมด ${this.pickable().length} รายการ</span></label></div>` : '')
+        + '<div class="itable">' + this.head() + list.map(r => this.tline(r, canPick)).join('') + '</div>';
+
+      const allBox = box.querySelector('#inPickAll');
+      if (allBox) allBox.onchange = (e) => {
+        Income.picked = {};
+        if (e.target.checked) Income.pickable().forEach(r => { Income.picked[r.id] = true; });
+        Income.paintList();
+      };
+      box.querySelectorAll('[data-ipick]').forEach(el => {
+        el.onclick  = (ev) => ev.stopPropagation();
+        el.onchange = () => Income.toggleRow(el.dataset.ipick);
+      });
+      box.querySelectorAll('[data-pickfam]').forEach(b => {
+        b.onclick = (ev) => {
+          ev.stopPropagation();
+          const k = b.dataset.pickfam;
+          Income.picked = {};
+          Income.pickable().filter(r => String(r.parentId) === k)
+            .forEach(r => { Income.picked[r.id] = true; });
+          Income.paintList();
+        };
+      });
+      this.bindRowActions(box);
       this.paintBar();
       return;
     }
-
-    const canPick = this.pickable().length > 0;
 
     box.innerHTML = (canPick ? `
       <div class="pickhead">
@@ -248,7 +352,7 @@ const Income = {
 
   bindRowActions(box) {
     box.querySelectorAll('[data-fee]').forEach(b => {
-      b.onclick = () => Income.openFee(b.dataset.fee);
+      b.onclick = (ev) => { ev.stopPropagation(); Income.openFee(b.dataset.fee); };
     });
     box.querySelectorAll('[data-isel]').forEach(b => {
       b.onclick = () => Income.toggleRow(b.dataset.isel);

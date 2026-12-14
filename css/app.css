@@ -4644,3 +4644,33 @@ button.qrow:hover { background: var(--cream); }
 .cls__ph { padding: var(--sp-2) var(--sp-4) var(--sp-3); }
 .cls__ph .pho { display: flex; flex-wrap: wrap; gap: 6px; }
 .cls__ph .pho__t { width: 72px; height: 72px; }
+
+/* หน้ารับเงินของผู้ดูแล: ตารางตามแบบ Mockup แถวเป็นการ์ด หัวคอลัมน์ครั้งเดียว */
+.itable { max-width: 1180px; }
+.iln { display: grid; align-items: center; gap: var(--sp-3);
+  grid-template-columns: 22px 32px minmax(90px, 1fr) minmax(110px, 1.2fr) minmax(110px, 1.2fr) minmax(110px, 0.9fr) 96px;
+  padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-2);
+  background: var(--paper, var(--card)); border: 1px solid var(--line); border-radius: var(--r-md); font-size: var(--t-sm); }
+.iln--head { background: none; border: 0; padding-block: 6px 4px; margin-bottom: 0; font-size: var(--t-xs); color: var(--mist); }
+.iln--sel { cursor: pointer; }
+.iln--sel:hover { border-color: var(--clay); }
+.iln--alert { background: var(--coral-tint); }
+.iln.is-picked { border-color: var(--clay); background: var(--clay-tint); }
+.iln.is-dim { opacity: .45; }
+.iln__c { min-width: 0; display: flex; flex-direction: column; }
+.iln__c b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.iln__c small { color: var(--mist); font-size: var(--t-xs); }
+.iln__r { text-align: right; align-items: flex-end; }
+.iln__r b.is-low { color: var(--coral); }
+.iln__fam { all: unset; cursor: pointer; font-weight: 500; }
+.iln__fam:hover { color: var(--clay); text-decoration: underline; }
+.iln__act { justify-self: end; }
+@media (max-width: 860px) {
+  .iln { grid-template-columns: 22px 32px minmax(0, 1fr) auto; row-gap: 2px; }
+  .iln--head { display: none; }
+  .iln > .iln__c:nth-of-type(n+2) { grid-column: 3 / -1; }
+  .iln__r { align-items: flex-start; text-align: left; grid-column: 3 / -1; }
+  .iln__act { grid-column: 3 / -1; justify-self: start; }
+}
+.iln__pick { display: flex; align-items: center; }
+.iln__av { display: flex; }
