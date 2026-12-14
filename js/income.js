@@ -209,11 +209,14 @@ const Income = {
           : owed
           ? `<b class="is-low">${UI.money(r.due)}</b><small>${days ? 'ค้าง ' + days + ' วัน' : 'ค้างชำระ'}</small>`
           : `<b>${UI.money(r.price)}</b><small>ครบแล้ว</small>`}</span>
-        ${noPrice
-          ? `<button type="button" class="irow__tag iln__act" data-fee="${UI.esc(r.id)}">ตั้งราคาก่อน</button>`
-          : owed
-          ? `<button type="button" class="irow__act irow__act--go iln__act" data-fee="${UI.esc(r.id)}">รับเงิน</button>`
-          : `<button type="button" class="irow__act iln__act" data-fee="${UI.esc(r.id)}">ดูประวัติ</button>`}
+        <span class="iln__acts">
+          <button type="button" class="irow__act irow__act--ghost" data-fee="${UI.esc(r.id)}">ประวัติ</button>
+          ${noPrice
+            ? `<button type="button" class="irow__tag" data-fee="${UI.esc(r.id)}">ตั้งราคาก่อน</button>`
+            : owed
+            ? `<button type="button" class="irow__act irow__act--go" data-pay="${UI.esc(r.id)}">รับเงิน</button>`
+            : ''}
+        </span>
       </div>`;
   },
 
@@ -362,6 +365,9 @@ const Income = {
   },
 
   bindRowActions(box) {
+    box.querySelectorAll('[data-pay]').forEach(b => {
+      b.onclick = (ev) => { ev.stopPropagation(); Income.openPay(b.dataset.pay); };
+    });
     box.querySelectorAll('[data-fee]').forEach(b => {
       b.onclick = (ev) => { ev.stopPropagation(); Income.openFee(b.dataset.fee); };
     });

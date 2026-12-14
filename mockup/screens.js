@@ -837,7 +837,7 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
           ${g[4].map(r => qline(r[0], [[0, esc(r[0]), ''], [0, esc(r[1]), ''],
             [0, '<span class="iln__bar"><i style="width:' + r[2] + '%"></i></span>', r[3]],
             [0, '<span class="is-low">' + r[5] + '</span>', r[6], 'qln__c--n']],
-            '<button class="irow__act irow__act--go">รับเงิน</button>', 'qln--inc')).join('')}
+            '<span class="iln__acts"><button class="irow__act irow__act--ghost">ประวัติ</button><button class="irow__act irow__act--go">รับเงิน</button></span>', 'qln--inc')).join('')}
         </section>`).join('')}` : `
       ${qhead(['เด็ก', 'คอร์ส', 'ค้างชำระ'], 'qln--inc')}
       ${[['น้องมะลิ', 'ว่ายน้ำเบื้องต้น', '1,800', 'จาก 7,200'],
@@ -892,7 +892,7 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
           <span class="qln__c"><b class="${r[4].indexOf('ขาด') === 0 ? 'is-low' : ''}">${r[4]}</b>
             <small>เด็ก ${r[3].length} คน</small></span>
           <span class="qln__c qln__c--n"><b>${r[5]}</b><small>รายคาบ</small></span>
-          ${role === 'admin' ? '<button class="irow__act irow__act--go">จ่าย</button>' : ''}
+          ${role === 'admin' ? '<span class="iln__acts"><button class="irow__act irow__act--ghost">ประวัติ</button><button class="irow__act irow__act--go">จ่าย</button></span>' : ''}
         </div>`).join('')}
       ${role === 'admin' ? '</section>' : ''}
     </div>`);

@@ -189,7 +189,9 @@ const Payouts = {
         <span class="pln__c"><b class="${ab ? 'is-low' : ''}">${ab ? 'ขาด ' + ab + ' คน' : 'มาครบ'}</b>
           <small>เด็ก ${kids.length} คน</small></span>
         <span class="pln__c pln__r"><b>${UI.money(c.fee)}</b><small>รายคาบ</small></span>
-        ${admin ? `<button type="button" class="irow__act irow__act--go" data-payone="${UI.esc(c.key)}">จ่าย</button>` : ''}
+        ${admin ? `<span class="iln__acts">
+          <button type="button" class="irow__act irow__act--ghost" data-hist="${UI.esc(c.trainerId)}">ประวัติ</button>
+          <button type="button" class="irow__act irow__act--go" data-payone="${UI.esc(c.key)}">จ่าย</button></span>` : ''}
       </div>`;
   },
 
@@ -250,6 +252,17 @@ const Payouts = {
       el.onclick = (e) => {
         if (e.target.closest('[data-payone]')) return;   // ปุ่มท้ายแถวมีงานของมันเอง
         Payouts.toggleRow(el.dataset.pick);
+      };
+    });
+
+    // ประวัติ = ไปดูรอบที่จ่ายให้ผู้สอนคนนี้ไปแล้ว ในแท็บจ่ายแล้ว
+    box.querySelectorAll('[data-hist]').forEach(b => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        Payouts.tab = 'paid';
+        Payouts.who = b.dataset.hist;
+        Payouts.picked = {};
+        Payouts.paint(document.getElementById('poBody') || box.closest('[id]') || box);
       };
     });
 

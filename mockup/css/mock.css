@@ -310,11 +310,11 @@
 .qln--act { grid-template-columns: 32px minmax(90px,1fr) minmax(110px,1.3fr)
             minmax(70px,0.8fr) minmax(90px,1fr) 78px 86px; }
 .qln--inc { grid-template-columns: 32px minmax(90px,1fr) minmax(110px,1.2fr)
-            minmax(110px,1.2fr) minmax(96px,0.9fr) 92px; }
+            minmax(110px,1.2fr) minmax(96px,0.9fr) 168px; }
 .qln--pay { grid-template-columns: minmax(96px,1fr) minmax(120px,1.3fr)
             minmax(110px,1.2fr) minmax(80px,0.9fr) minmax(76px,0.7fr); }
 .qln--pay.qln--pick { grid-template-columns: minmax(96px,1fr) minmax(120px,1.3fr)
-            minmax(110px,1.2fr) minmax(80px,0.9fr) minmax(76px,0.7fr) 72px; }
+            minmax(110px,1.2fr) minmax(80px,0.9fr) minmax(76px,0.7fr) 150px; }
 .qln--pick { cursor: pointer; }
 .qln--head .qln__sp { display: block; }
 
