@@ -255,15 +255,9 @@ const Payouts = {
       };
     });
 
-    // ประวัติ = ไปดูรอบที่จ่ายให้ผู้สอนคนนี้ไปแล้ว ในแท็บจ่ายแล้ว
+    // ประวัติ = เปิดแผ่นรายละเอียดของผู้สอนคนนี้ เหมือนปุ่มประวัติของหน้ารับเงิน
     box.querySelectorAll('[data-hist]').forEach(b => {
-      b.onclick = (e) => {
-        e.stopPropagation();
-        Payouts.tab = 'paid';
-        Payouts.who = b.dataset.hist;
-        Payouts.picked = {};
-        Payouts.paint(document.getElementById('poBody') || box.closest('[id]') || box);
-      };
+      b.onclick = (e) => { e.stopPropagation(); Payouts.openHistory(b.dataset.hist); };
     });
 
     box.querySelectorAll('[data-payone]').forEach(b => {
@@ -579,6 +573,53 @@ const Payouts = {
     box.querySelectorAll('[data-payout]').forEach(b => {
       b.onclick = () => Payouts.openRound(b.dataset.payout);
     });
+  },
+
+  // ── ประวัติการจ่ายของผู้สอนหนึ่งคน ────────────────────────
+  // ดึงทุกช่วงเวลา ไม่ผูกกับช่วงวันที่ของแท็บจ่ายแล้ว เพราะคนกดอยากรู้ว่าเคยจ่ายอะไรไปบ้าง
+  async openHistory(trainerId) {
+    UI.openSheet(UI.loading());
+    const res = await API.call('getFinanceBoard', { from: '2000-01-01', to: '2100-12-31' });
+    if (!res.ok) { UI.closeSheet(); UI.toast(res.message, 'error'); return; }
+
+    const list = (res.data.payouts || []).filter(x => String(x.trainerId) === String(trainerId));
+    const open = (this.board.classes || []).filter(c => String(c.trainerId) === String(trainerId));
+    const name = (list[0] && list[0].trainerName) || (open[0] && open[0].trainerName) || 'ผู้สอน';
+    const paid = list.reduce((n, x) => n + Number(x.amount || 0), 0);
+    const due  = open.reduce((n, c) => n + Number(c.fee || 0), 0);
+
+    UI.fillSheet(`
+      <div class="sheet__title">${UI.esc(name)}</div>
+      <p class="sheet__sub">ค่าสอน</p>
+
+      <div class="duebar${due > 0 ? ' duebar--due' : ''}">
+        <span class="duebar__k">${due > 0 ? 'ค้างจ่าย' : 'ไม่มีคาบค้างจ่าย'}</span>
+        <span class="duebar__v">${UI.money(due)}</span>
+        <span class="duebar__u">จ่ายไปแล้ว ${UI.money(paid)} บาท · ${list.length} รอบ</span>
+      </div>
+
+      <div class="dsection">
+        <h3 class="dsection__title">ประวัติการจ่าย ${list.length} รอบ</h3>
+        ${list.length ? `<div class="minilist">
+          ${list.map(x => `
+            <div class="minirow" data-round="${UI.esc(x.id)}" style="cursor:pointer">
+              <span class="minirow__d">${UI.esc(UI.thaiDate(x.paidAt || x.periodEnd, 'short'))}</span>
+              <span class="minirow__t">${UI.esc(Money.methodOf(x.method))}
+                <span class="minirow__n">${x.classCount} คาบ${
+                  x.reference ? ' · ' + UI.esc(x.reference) : ''}</span></span>
+              <span class="minirow__m">${UI.money(x.amount)}</span>
+            </div>`).join('')}
+        </div>` : '<p class="fhint">ยังไม่เคยจ่ายค่าสอนให้ผู้สอนคนนี้</p>'}
+      </div>
+
+      <div class="sheet__actions">
+        <button class="btn btn--ghost" data-act="close">ปิด</button>
+      </div>`);
+
+    document.querySelectorAll('[data-round]').forEach(el => {
+      el.onclick = () => Payouts.openRound(el.dataset.round);
+    });
+    People.bindSheet({ close: () => UI.closeSheet() });
   },
 
   // ── รายละเอียดรอบจ่าย ─────────────────────────────────────
