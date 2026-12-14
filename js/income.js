@@ -149,7 +149,7 @@ const Income = {
   // คลิกแถวคือเลือกเพื่อรับเงินรวม ชื่อผู้ปกครองกดเลือกทุกรายการของบ้านนั้นได้
   head() {
     return `<div class="iln iln--head">
-      <span></span><span></span><span>เด็ก</span><span>คอร์ส</span><span>การชำระ</span>
+      <span></span><span>เด็ก</span><span>คอร์ส</span><span>การชำระ</span>
       <span class="iln__r">${this.tab === 'paid' ? 'ราคา' : 'ค้างชำระ'}</span><span></span></div>`;
   },
 
@@ -195,9 +195,6 @@ const Income = {
     return `
       <div class="iln${noPrice ? ' iln--alert' : ''}${on ? ' is-picked' : ''}${dim ? ' is-dim' : ''}${
         sel ? ' iln--sel' : ''}"${sel ? ` data-isel="${UI.esc(r.id)}"` : ''}>
-        <span class="iln__pick">${canPick ? `<input type="checkbox" data-ipick="${UI.esc(r.id)}"${
-          on ? ' checked' : ''}${pick ? '' : ' disabled'}
-          aria-label="เลือก ${UI.esc(r.childName)} ${UI.esc(r.courseName)}">` : ''}</span>
         <span class="iln__av">${UI.face(r.childName, 32)}</span>
         <span class="iln__c"><b>${UI.esc(r.childName)}</b></span>
         <span class="iln__c"><b>${UI.esc(r.courseName)}</b></span>
@@ -320,23 +317,8 @@ const Income = {
 
     // ผู้ดูแลเห็นเป็นตารางตามแบบ Mockup ส่วนผู้ปกครองใช้แถวเดิมของตัวเอง
     if (admin) {
-      box.innerHTML = (canPick ? `
-        <div class="pickhead"><label class="pickall">
-          <input type="checkbox" id="inPickAll"
-            ${this.pickable().every(r => this.picked[r.id]) ? 'checked' : ''}>
-          <span>เลือกทั้งหมด ${this.pickable().length} รายการ</span></label></div>` : '')
-        + '<div class="itable">' + this.head() + this.groups(list, canPick) + '</div>';
+      box.innerHTML = '<div class="itable">' + this.head() + this.groups(list, canPick) + '</div>';
 
-      const allBox = box.querySelector('#inPickAll');
-      if (allBox) allBox.onchange = (e) => {
-        Income.picked = {};
-        if (e.target.checked) Income.pickable().forEach(r => { Income.picked[r.id] = true; });
-        Income.paintList();
-      };
-      box.querySelectorAll('[data-ipick]').forEach(el => {
-        el.onclick  = (ev) => ev.stopPropagation();
-        el.onchange = () => Income.toggleRow(el.dataset.ipick);
-      });
       box.querySelectorAll('[data-pickfam]').forEach(b => {
         b.onclick = (ev) => {
           ev.stopPropagation();

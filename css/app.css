@@ -4726,3 +4726,14 @@ button.qrow:hover { background: var(--cream); }
   .pln > .pln__c:nth-of-type(n+2) { grid-column: 2 / -1; }
   .pln__r { align-items: flex-start; text-align: left; }
 }
+
+/* รับเงิน/จ่ายค่าสอน: ตารางเต็มความกว้าง และเลือกด้วยการคลิกแถว ไม่มีช่องติ๊ก */
+.itable, .ptable { max-width: none; }
+.iln { grid-template-columns: 32px minmax(90px, 1fr) minmax(110px, 1.2fr) minmax(160px, 1.6fr) minmax(110px, 0.9fr) 96px; }
+.pln--pick { grid-template-columns: minmax(96px, 1fr) minmax(120px, 1.3fr) minmax(110px, 1.2fr) minmax(80px, 0.9fr) minmax(76px, 0.7fr) 72px; }
+.iln.is-picked, .pln.is-picked { box-shadow: inset 4px 0 0 var(--clay); }
+@media (max-width: 860px) {
+  .iln, .pln--pick { grid-template-columns: 32px minmax(0, 1fr) auto; }
+  .pln--pick { grid-template-columns: minmax(0, 1fr) auto; }
+  .pln > .pln__c:nth-of-type(n+2) { grid-column: 1 / -1; }
+}

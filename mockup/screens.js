@@ -875,7 +875,7 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
         <option>ครูแนน — ค้าง 7 คาบ</option></select></label></div>` : ''}
     </div>
     <div class="irows irows--wide">
-      ${qhead(role === 'admin' ? ['วันเวลา', 'คอร์ส', 'เด็กในคาบ', 'สถานะ', 'ค่าสอน', ''] : ['วันเวลา', 'คอร์ส', 'เด็กในคาบ', 'สถานะ', 'ค่าสอน'],
+      ${qhead(['วันเวลา', 'คอร์ส', 'เด็กในคาบ', 'สถานะ', 'ค่าสอน'],
         role === 'admin' ? 'qln--pay qln--pick' : 'qln--pay')}
       ${role === 'admin' ? `<section class="igrp"><header class="igrp__h">
         <span class="igrp__who"><b>ครูแนน</b></span>
@@ -885,7 +885,6 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
          ['23 พ.ย. 69', '13:00–13:45', 'ยิมนาสติกพื้นฐาน', ['น้องฟาง'], 'มาครบ', '600'],
          ['19 พ.ย. 69', '09:00–10:00', 'ว่ายน้ำเบื้องต้น', ['น้องมะลิ', 'น้องปอ'], 'ขาด 1 คน', '700']]
         .map(r => `<div class="qln qln--pay${role === 'admin' ? ' qln--pick' : ''}">
-          ${role === 'admin' ? '<span class="crow__box"></span>' : ''}
           <span class="qln__c"><b>${r[0]}</b><small>${r[1]}</small></span>
           <span class="qln__c"><b>${r[2]}</b><small>ครูแนน</small></span>
           <span class="qln__c qln__c--f">${r[3].map(k => face(k, 24)).join('')}

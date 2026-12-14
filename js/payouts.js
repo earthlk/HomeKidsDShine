@@ -180,7 +180,6 @@ const Payouts = {
     return `
       <div class="pln${admin ? ' pln--pick' : ''}${on ? ' is-picked' : ''}${
         dim ? ' is-dim' : ''}"${admin ? ` data-pick="${UI.esc(c.key)}"` : ''}>
-        ${admin ? `<span class="crow__box${on ? ' is-on' : ''}" aria-hidden="true"></span>` : ''}
         <span class="pln__c"><b>${UI.esc(UI.thaiDate(c.date, 'short'))}</b>
           <small>${UI.esc(c.startTime)}${c.endTime ? '–' + UI.esc(c.endTime) : ''}</small></span>
         <span class="pln__c"><b>${UI.esc(c.courseName || 'ไม่พบคอร์ส')}</b>
@@ -196,7 +195,7 @@ const Payouts = {
 
   head() {
     const admin = !this.board.isTrainer;
-    return `<div class="pln pln--head${admin ? ' pln--pick' : ''}">${admin ? '<span></span>' : ''}
+    return `<div class="pln pln--head${admin ? ' pln--pick' : ''}">
       <span>วันเวลา</span><span>คอร์ส</span><span>เด็กในคาบ</span><span>สถานะ</span>
       <span class="pln__r">ค่าสอน</span>${admin ? '<span></span>' : ''}</div>`;
   },

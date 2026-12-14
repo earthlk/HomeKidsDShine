@@ -313,7 +313,7 @@
             minmax(110px,1.2fr) minmax(96px,0.9fr) 92px; }
 .qln--pay { grid-template-columns: minmax(96px,1fr) minmax(120px,1.3fr)
             minmax(110px,1.2fr) minmax(80px,0.9fr) minmax(76px,0.7fr); }
-.qln--pay.qln--pick { grid-template-columns: 20px minmax(96px,1fr) minmax(120px,1.3fr)
+.qln--pay.qln--pick { grid-template-columns: minmax(96px,1fr) minmax(120px,1.3fr)
             minmax(110px,1.2fr) minmax(80px,0.9fr) minmax(76px,0.7fr) 72px; }
 .qln--pick { cursor: pointer; }
 .qln--head .qln__sp { display: block; }
@@ -559,3 +559,5 @@
 .tstats span.tstats__r { flex-direction: row; }
 .tstats { flex-direction: column; gap: 10px; }
 .tstats__g--due { border-right: 0; padding-right: 0; }
+.qln--pay.qln--head .qln__av { display: none; }
+.qln--pay.is-picked, .qln--pick:hover { border-color: var(--clay); }
