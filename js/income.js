@@ -150,7 +150,7 @@ const Income = {
       const k = String(r.parentId || '');
       if (!k) return;
       n[k] = (n[k] || 0) + 1;
-      nm[k] = r.parentName || '(ไม่มีชื่อ)';
+      nm[k] = String(r.parentName || '(ไม่มีชื่อ)');
     });
     const ids = Object.keys(n).sort((a, b) => nm[a].localeCompare(nm[b], 'th'));
 
