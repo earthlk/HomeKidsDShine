@@ -522,7 +522,17 @@ const App = {
 
     const render = PAGES[pageId];
     if (render) {
-      render(page);
+      // render ของแต่ละหน้าเป็น async ถ้าพังระหว่างทางแล้วไม่มีใครจับ หน้าจะค้างที่ "กำลังโหลด" ตลอดไป
+      // จึงจับไว้ที่นี่ที่เดียว แล้วบอกว่าพังเพราะอะไร พร้อมปุ่มลองใหม่
+      Promise.resolve().then(() => render(page)).catch(err => {
+        console.error('[page]', pageId, err);
+        if (!page.isConnected || this.current !== pageId) return;
+        page.innerHTML = `<div class="card"><div class="notice notice--error">
+          โหลดหน้านี้ไม่สำเร็จ: ${UI.esc((err && err.message) || String(err))}</div>
+          <p style="margin-top:var(--sp-3)"><button class="btn btn--ghost btn--sm" id="pageRetry">ลองใหม่</button></p></div>`;
+        const b = page.querySelector('#pageRetry');
+        if (b) b.onclick = () => { API.clearCache(); App.go(pageId); };
+      });
     } else {
       // หน้าที่ยังไม่ได้ทำใน Phase นี้
       page.innerHTML = UI.empty(

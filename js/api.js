@@ -27,12 +27,18 @@ const API = {
       token: Store.get('token') || '',
     };
 
+    // รอนานเกินไปให้ถือว่าล้มเหลว ไม่งั้นหน้าจะหมุนค้างโดยไม่มีข้อความ
+    // GAS ที่เพิ่งตื่นอาจช้าสิบกว่าวินาที จึงให้เวลาหนึ่งนาที
+    const ctl   = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 60000) : 0;
+
     try {
       // ใช้ text/plain เพื่อเลี่ยง CORS preflight ที่ GAS Web App ไม่รองรับ
       const res = await fetch(CONFIG.GAS_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(body),
+        signal: ctl ? ctl.signal : undefined,
       });
 
       if (!res.ok) {
@@ -51,7 +57,12 @@ const API = {
 
     } catch (err) {
       console.error('[API]', action, err);
+      if (err && err.name === 'AbortError') {
+        return { ok: false, message: 'เซิร์ฟเวอร์ตอบช้าเกินไป ลองใหม่อีกครั้ง', code: 'TIMEOUT' };
+      }
       return { ok: false, message: 'เครือข่ายมีปัญหา ลองใหม่อีกครั้ง', code: 'NETWORK' };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   },
 
