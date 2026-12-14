@@ -304,6 +304,11 @@ const Activity = {
         return pending ? k(x).localeCompare(k(y)) : k(y).localeCompare(k(x));
       });
       box.innerHTML = groups.map(g => this.classBlock(g)).join('');
+      // ภาพย่อบนการ์ดคาบ กดเพื่อดูเต็มจอ รูปโหลดแยกด้วยโทเคน ไม่ฝังในหน้า
+      box.querySelectorAll('.cls__ph').forEach(h => {
+        const g = groups.find(x => x.key === h.dataset.gk);
+        if (g) Photos.bindStrip(h, Activity.classPhotos(g), {});
+      });
       box.querySelectorAll('[data-open]').forEach(b => {
         b.onclick = () => Activity.openForm(b.dataset.open);
       });
@@ -345,6 +350,8 @@ const Activity = {
             data-open="${UI.esc(g.key)}">${pending ? 'บันทึกกิจกรรม' : 'แก้ไข'}</button>
         </header>
         ${!pending && r.summary ? `<p class="cls__note">${UI.esc(r.summary)}</p>` : ''}
+        ${this.classPhotos(g).length ? `<div class="cls__ph" data-gk="${UI.esc(g.key)}">${
+          Photos.strip(this.classPhotos(g), !!this.data.isAdmin || !this.isParent())}</div>` : ''}
         ${g.items.map(x => this.kidRow(x, g.key)).join('')}
       </section>`;
   },

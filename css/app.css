@@ -4641,3 +4641,6 @@ button.qrow:hover { background: var(--cream); }
 .actcard .pho { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .actcard .pho__t { width: 100%; height: auto; aspect-ratio: 4 / 3; }
 .actcard .pho__t img { width: 100%; height: 100%; object-fit: cover; }
+.cls__ph { padding: var(--sp-2) var(--sp-4) var(--sp-3); }
+.cls__ph .pho { display: flex; flex-wrap: wrap; gap: 6px; }
+.cls__ph .pho__t { width: 72px; height: 72px; }

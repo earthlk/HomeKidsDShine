@@ -545,7 +545,16 @@ function calGrid(role) {
             ? `<span class="atag atag--${r[4]}">${T[r[4]]}</span>`
             : '<span class="atag atag--none">ยังไม่ได้เช็กชื่อ</span>'}</span>
         </div>`).join('')}
-      </section>`).join('');
+      </section>`).join('') + `<p class="fhint" style="margin:var(--sp-4) 0 var(--sp-2)">แท็บ "บันทึกแล้ว": การ์ดคาบที่มีรูปจะแสดงภาพย่อใต้สรุป กดดูเต็มจอได้</p>
+        <section class="cls"><header class="cls__h"><div class="cls__t"><b>09:00–10:00 · ว่ายน้ำเบื้องต้น</b>
+          <small>${adm ? 'ครูแนน · ' : ''}19 พ.ย. 69 · 2 คน · รูป 4</small></div>
+          <button class="btn btn--ghost btn--sm">แก้ไข</button></header>
+          <p class="cls__note">ฝึกท่าพื้นฐานและทบทวนของสัปดาห์ก่อน เด็กให้ความร่วมมือดี</p>
+          <div class="cls__ph"><div class="pho">${['#3a7ca5', '#6b9e5b', '#3a7ca5', '#6b9e5b'].map(c =>
+            `<span class="pho__t" style="background:${c}"></span>`).join('')}</div></div>
+          <div class="crow crow--act">${face('น้องมะลิ', 36)}<span class="crow__who"><b>น้องมะลิ <em>มะลิวัลย์ รุ่งเรือง</em></b>
+            <small>อายุ 7 ปี 8 เดือน · เรียนแล้ว 8/12 คาบ</small></span>
+            <span class="crow__st"><span class="qln__stars">★★★★</span><span class="atag atag--present">มา</span></span></div></section>`;
 
       return `<div class="lstrip">
         <div class="lstrip__i lstrip__i--alert"><span class="lstrip__k">ค้างบันทึก</span>
