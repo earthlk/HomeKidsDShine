@@ -1076,19 +1076,24 @@ test('ยืนยันเงินเข้าแล้วยอดค้า�
   const r = g.call('getIncomeBoard', {}, t).data.rows
     .find(x => x.due > 0 && x.status !== 'noprice');
 
+  // ข้อมูลตัวอย่างอิงวันที่ปัจจุบัน บางวันมีเงินโอนค้างยืนยันอยู่ในเดือนนี้แล้ว จึงวัดเทียบกับยอดก่อนลงเงิน
+  const b0 = g.call('getAccounting', {}, t).data.bank;
+
   assert.ok(g.call('recordPayments', {
     items: [{ enrollmentId: r.id, amount: 300 }], method: 'transfer', reference: 'TRF-9' }, t).ok);
   assert.ok(g.call('recordPayments',
     { items: [{ enrollmentId: r.id, amount: 100 }], method: 'cash' }, t).ok);
 
   const b1 = g.call('getAccounting', {}, t).data.bank;
-  assert.strictEqual(b1.count, 1, 'เงินสดถูกนับเข้ามากระทบยอดด้วย');
-  assert.strictEqual(b1.openSum, 300);
+  assert.strictEqual(b1.count, b0.count + 1, 'เงินสดถูกนับเข้ามากระทบยอดด้วย');
+  assert.strictEqual(b1.openSum, b0.openSum + 300);
 
-  assert.ok(g.call('confirmPayment', { id: b1.open[0].id, confirmed: true }, t).ok);
+  const mine = b1.open.find(x => x.ref === 'TRF-9');
+  assert.ok(mine, 'ไม่พบรายการโอนที่เพิ่งลง');
+  assert.ok(g.call('confirmPayment', { id: mine.id, confirmed: true }, t).ok);
   const b2 = g.call('getAccounting', {}, t).data.bank;
-  assert.strictEqual(b2.openSum, 0);
-  assert.strictEqual(b2.okSum, 300);
+  assert.strictEqual(b2.openSum, b0.openSum);
+  assert.strictEqual(b2.okSum, b0.okSum + 300);
 });
 
 test('ยอดยกมาเข้าไปอยู่ในสรุปการเงิน', () => {
