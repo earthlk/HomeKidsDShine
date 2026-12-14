@@ -149,8 +149,35 @@ const Income = {
   // คลิกแถวคือเลือกเพื่อรับเงินรวม ชื่อผู้ปกครองกดเลือกทุกรายการของบ้านนั้นได้
   head() {
     return `<div class="iln iln--head">
-      <span></span><span></span><span>เด็ก</span><span>คอร์ส</span><span>ผู้ปกครอง</span>
+      <span></span><span></span><span>เด็ก</span><span>คอร์ส</span><span>การชำระ</span>
       <span class="iln__r">${this.tab === 'paid' ? 'ราคา' : 'ค้างชำระ'}</span><span></span></div>`;
+  },
+
+  // จัดกลุ่มตามผู้ปกครอง หัวกลุ่มบอกชื่อ เบอร์ จำนวนรายการ ยอดค้างรวม และปุ่มรับเงินทั้งบ้าน
+  groups(list, canPick) {
+    const order = [], by = {};
+    list.forEach(r => {
+      const k = String(r.parentId || '') || ('_' + r.childId);
+      if (!by[k]) { by[k] = []; order.push(k); }
+      by[k].push(r);
+    });
+    return order.map(k => {
+      const rows = by[k];
+      const owed = rows.filter(r => r.status !== 'noprice' && r.due > 0);
+      const sum  = owed.reduce((n, r) => n + r.due, 0);
+      const f    = rows[0];
+      const real = k.charAt(0) !== '_';
+      return `<section class="igrp">
+        <header class="igrp__h">
+          <span class="igrp__who"><b>${UI.esc(f.parentName || 'ไม่ได้ผูกผู้ปกครอง')}</b>${
+            f.parentPhone ? `<small>${UI.esc(f.parentPhone)}</small>` : ''}</span>
+          <span class="igrp__n">${rows.length} รายการ${sum ? ' · ค้างรวม <b>' + UI.money(sum) + '</b>' : ''}</span>
+          ${real && owed.length ? `<button type="button" class="btn btn--primary btn--sm"
+            data-pickfam="${UI.esc(k)}">รับเงินทั้งบ้าน ${UI.money(sum)}</button>` : ''}
+        </header>
+        ${rows.map(r => this.tline(r, canPick)).join('')}
+      </section>`;
+    }).join('');
   },
 
   tline(r, canPick) {
@@ -162,6 +189,8 @@ const Income = {
     const sc      = this.scope();
     const dim     = sc && String(r.parentId || '') !== sc;
     const days    = owed ? this.owedDays(r) : 0;
+    const pays    = (r.payments || []).map(x => String(x.paidAt || '').slice(0, 10)).filter(Boolean).sort();
+    const last    = pays.length ? pays[pays.length - 1] : '';
 
     return `
       <div class="iln${noPrice ? ' iln--alert' : ''}${on ? ' is-picked' : ''}${dim ? ' is-dim' : ''}${
@@ -172,16 +201,16 @@ const Income = {
         <span class="iln__av">${UI.face(r.childName, 32)}</span>
         <span class="iln__c"><b>${UI.esc(r.childName)}</b></span>
         <span class="iln__c"><b>${UI.esc(r.courseName)}</b></span>
-        <span class="iln__c">${r.parentId
-          ? `<button type="button" class="iln__fam" data-pickfam="${UI.esc(r.parentId)}"
-              title="เลือกทุกรายการค้างของบ้านนี้">${UI.esc(r.parentName || 'ไม่มีชื่อ')}</button>`
-          : '<b>ไม่ได้ผูกผู้ปกครอง</b>'}${
-          r.parentPhone ? `<small>${UI.esc(r.parentPhone)}</small>` : ''}</span>
+        <span class="iln__c iln__pay">${noPrice
+          ? '<small>รอตั้งราคาก่อนจึงจะเก็บเงินได้</small>'
+          : `<span class="iln__bar"><i style="width:${Math.min(100, Math.round((r.paid || 0) * 100 / (r.price || 1)))}%"></i></span>
+             <small>ชำระแล้ว ${UI.money(r.paid || 0)} จาก ${UI.money(r.price)}</small>
+             <small>${last ? 'รับล่าสุด ' + UI.thaiDate(last, 'short') : 'ยังไม่เคยรับเงิน'}${
+               r.startDate ? ' · เริ่ม ' + UI.thaiDate(String(r.startDate).slice(0, 10), 'short') : ''}</small>`}</span>
         <span class="iln__c iln__r">${noPrice
           ? '<b class="irow__dash">—</b><small>ยังไม่ได้ตั้งราคา</small>'
           : owed
-          ? `<b class="is-low">${UI.money(r.due)}</b><small>จาก ${UI.money(r.price)}${
-              days ? ' · ค้าง ' + days + ' วัน' : ''}</small>`
+          ? `<b class="is-low">${UI.money(r.due)}</b><small>${days ? 'ค้าง ' + days + ' วัน' : 'ค้างชำระ'}</small>`
           : `<b>${UI.money(r.price)}</b><small>ครบแล้ว</small>`}</span>
         ${noPrice
           ? `<button type="button" class="irow__tag iln__act" data-fee="${UI.esc(r.id)}">ตั้งราคาก่อน</button>`
@@ -296,7 +325,7 @@ const Income = {
           <input type="checkbox" id="inPickAll"
             ${this.pickable().every(r => this.picked[r.id]) ? 'checked' : ''}>
           <span>เลือกทั้งหมด ${this.pickable().length} รายการ</span></label></div>` : '')
-        + '<div class="itable">' + this.head() + list.map(r => this.tline(r, canPick)).join('') + '</div>';
+        + '<div class="itable">' + this.head() + this.groups(list, canPick) + '</div>';
 
       const allBox = box.querySelector('#inPickAll');
       if (allBox) allBox.onchange = (e) => {

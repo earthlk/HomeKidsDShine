@@ -4674,3 +4674,28 @@ button.qrow:hover { background: var(--cream); }
 }
 .iln__pick { display: flex; align-items: center; }
 .iln__av { display: flex; }
+
+/* รับเงิน: จัดกลุ่มตามผู้ปกครอง และคอลัมน์การชำระแทนคอลัมน์ผู้ปกครอง */
+.igrp { margin-bottom: var(--sp-4); }
+.igrp__h { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2); }
+.igrp__who { display: flex; flex-direction: column; margin-right: auto; min-width: 0; }
+.igrp__who b { font-weight: 600; }
+.igrp__who small, .igrp__n { color: var(--mist); font-size: var(--t-xs); }
+.igrp__n b { color: var(--coral); font-weight: 600; }
+.iln__pay { gap: 3px; }
+.iln__bar { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; max-width: 220px; }
+.iln__bar i { display: block; height: 100%; background: var(--clay); }
+.iln { padding-block: var(--sp-4); }
+
+/* รับเงิน: จัดกลุ่มตามผู้ปกครอง และคอลัมน์การชำระแทนคอลัมน์ผู้ปกครอง */
+.igrp { margin-bottom: var(--sp-4); }
+.igrp__h { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-2); }
+.igrp__who { display: flex; flex-direction: column; margin-right: auto; min-width: 0; }
+.igrp__who b { font-weight: 600; }
+.igrp__who small, .igrp__n { color: var(--mist); font-size: var(--t-xs); }
+.igrp__n b { color: var(--coral); font-weight: 600; }
+.iln__pay { gap: 3px; }
+.iln__bar { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; max-width: 220px; }
+.iln__bar i { display: block; height: 100%; background: var(--clay); }
+.iln { padding-block: var(--sp-4); }
