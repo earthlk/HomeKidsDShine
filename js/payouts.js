@@ -68,12 +68,45 @@ const Payouts = {
     all.forEach(c => { who[String(c.trainerId)] = true; });
     const heads = Object.keys(who).length;
 
+    // ตัวเลขอื่นของคาบที่ค้างจ่าย นอกจากยอดเงิน
+    const tot = {};
+    all.forEach(c => {
+      const k = String(c.trainerId);
+      if (!tot[k]) tot[k] = { name: c.trainerName || 'ไม่พบผู้สอน', sum: 0 };
+      tot[k].sum += Number(c.fee || 0);
+    });
+    const top    = Object.keys(tot).map(k => tot[k]).sort((a, b) => b.sum - a.sum)[0];
+    const oldest = all.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
+    const oldDays = oldest ? Math.max(0, Math.round((new Date(UI.today() + 'T00:00:00') -
+      new Date(String(oldest.date).slice(0, 10) + 'T00:00:00')) / 86400000)) : 0;
+    const absent = all.filter(c => Number(c.absentCount || 0) > 0).length;
+
     box.innerHTML = `
-      <div class="lstrip lstrip--one">
+      <div class="lstrip">
         <div class="lstrip__i">
           <span class="lstrip__k">ค้างจ่าย</span>
           <span class="lstrip__v lstrip__v--warn">${UI.money(sumD)}</span>
-          <span class="lstrip__n">${all.length} คาบ · ผู้สอน ${heads} คน · ทุกช่วงเวลา</span>
+          <span class="lstrip__n">${all.length} คาบ</span>
+        </div>
+        ${admin ? `<div class="lstrip__i">
+          <span class="lstrip__k">ผู้สอนที่รอจ่าย</span>
+          <span class="lstrip__v">${heads}</span>
+          <span class="lstrip__n">คน</span>
+        </div>
+        <div class="lstrip__i">
+          <span class="lstrip__k">ค้างมากสุด</span>
+          <span class="lstrip__v">${top ? UI.money(top.sum) : '—'}</span>
+          <span class="lstrip__n">${top ? UI.esc(top.name) : 'ไม่มียอดค้าง'}</span>
+        </div>` : ''}
+        <div class="lstrip__i">
+          <span class="lstrip__k">ค้างนานสุด</span>
+          <span class="lstrip__v${oldDays > 30 ? ' lstrip__v--warn' : ''}">${oldest ? oldDays : 0}</span>
+          <span class="lstrip__n">วัน${oldest && admin ? ' · ' + UI.esc(oldest.trainerName || '') : ''}</span>
+        </div>
+        <div class="lstrip__i${absent ? ' lstrip__i--alert' : ''}">
+          <span class="lstrip__k">คาบที่มีเด็กขาด</span>
+          <span class="lstrip__v">${absent}</span>
+          <span class="lstrip__n">ตรวจก่อนจ่าย</span>
         </div>
       </div>
 
@@ -142,26 +175,30 @@ const Payouts = {
     const sc    = this.scope();
     const dim   = admin && sc && String(c.trainerId || '') !== sc;
 
+    const kids = c.children || [];
+    const ab   = Number(c.absentCount || 0);
     return `
-      <div class="crow${admin ? ' crow--pick' : ''}${on ? ' is-picked' : ''}${
+      <div class="pln${admin ? ' pln--pick' : ''}${on ? ' is-picked' : ''}${
         dim ? ' is-dim' : ''}"${admin ? ` data-pick="${UI.esc(c.key)}"` : ''}>
         ${admin ? `<span class="crow__box${on ? ' is-on' : ''}" aria-hidden="true"></span>` : ''}
-        <span class="crow__when">
-          <b>${UI.esc(UI.thaiDate(c.date, 'short'))}</b>
-          <small>${UI.esc(c.startTime)}</small>
-        </span>
-        <span class="crow__main">
-          <b>${UI.esc(c.courseName || 'ไม่พบคอร์ส')}</b>
-          <small>${this.board.isTrainer || this.who !== 'all'
-            ? '' : UI.esc(c.trainerName) + ' · '}เด็ก ${
-            c.children.length} คน${
-            c.children.length ? ' · ' + UI.esc(c.children.join(' ')) : ''}</small>
-        </span>
-        <span class="crow__fee">${UI.money(c.fee)}</span>
-        ${admin
-          ? `<button class="irow__act" data-payone="${UI.esc(c.key)}">จ่าย</button>`
-          : '<span class="irow__act irow__act--off" aria-hidden="true"></span>'}
+        <span class="pln__c"><b>${UI.esc(UI.thaiDate(c.date, 'short'))}</b>
+          <small>${UI.esc(c.startTime)}${c.endTime ? '–' + UI.esc(c.endTime) : ''}</small></span>
+        <span class="pln__c"><b>${UI.esc(c.courseName || 'ไม่พบคอร์ส')}</b>
+          <small>${UI.esc(c.trainerName || '')}</small></span>
+        <span class="pln__c pln__f">${kids.slice(0, 4).map(k => UI.face(k, 24)).join('')}
+          <small>${UI.esc(kids.join(' '))}</small></span>
+        <span class="pln__c"><b class="${ab ? 'is-low' : ''}">${ab ? 'ขาด ' + ab + ' คน' : 'มาครบ'}</b>
+          <small>เด็ก ${kids.length} คน</small></span>
+        <span class="pln__c pln__r"><b>${UI.money(c.fee)}</b><small>รายคาบ</small></span>
+        ${admin ? `<button type="button" class="irow__act irow__act--go" data-payone="${UI.esc(c.key)}">จ่าย</button>` : ''}
       </div>`;
+  },
+
+  head() {
+    const admin = !this.board.isTrainer;
+    return `<div class="pln pln--head${admin ? ' pln--pick' : ''}">${admin ? '<span></span>' : ''}
+      <span>วันเวลา</span><span>คอร์ส</span><span>เด็กในคาบ</span><span>สถานะ</span>
+      <span class="pln__r">ค่าสอน</span>${admin ? '<span></span>' : ''}</div>`;
   },
 
   // ── มุมมองทุกคน จัดกลุ่มตามครู ────────────────────────────
@@ -183,16 +220,17 @@ const Payouts = {
       const rows = byId[k];
       const sum  = rows.reduce((n, c) => n + Number(c.fee || 0), 0);
       return `
-        <section class="fam">
-          <header class="fam__h">
-            <span class="fam__who">${UI.esc(rows[0].trainerName || 'ไม่พบผู้สอน')}
-              <small>${rows.length} คาบค้างจ่าย</small></span>
+        <section class="igrp">
+          <header class="igrp__h">
+            <span class="igrp__who"><b>${UI.esc(rows[0].trainerName || 'ไม่พบผู้สอน')}</b></span>
+            <span class="igrp__n">${rows.length} คาบ · ค้างรวม <b>${UI.money(sum)}</b></span>
             <button class="btn btn--primary btn--sm" data-paytr="${UI.esc(k)}">
-              จ่าย ${UI.money(sum)}</button>
+              จ่ายทั้งหมด ${UI.money(sum)}</button>
           </header>
-          <div class="irows">${rows.map(c => this.classRow(c, false)).join('')}</div>
+          ${rows.map(c => this.classRow(c, false)).join('')}
         </section>`;
     }).join('');
+    box.innerHTML = '<div class="ptable">' + this.head() + box.innerHTML + '</div>';
 
     box.querySelectorAll('[data-paytr]').forEach(b => {
       b.onclick = () => {
@@ -351,7 +389,7 @@ const Payouts = {
           <span>เลือกทั้งหมด ${list.length} คาบ</span>
         </label>
       </div>` : '')
-      + '<div class="irows">' + list.map(c => this.classRow(c, canPick)).join('') + '</div>';
+      + '<div class="ptable">' + this.head() + list.map(c => this.classRow(c, canPick)).join('') + '</div>';
 
     this.bindRows(box);
 

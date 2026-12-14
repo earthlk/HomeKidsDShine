@@ -314,7 +314,7 @@
 .qln--pay { grid-template-columns: minmax(96px,1fr) minmax(120px,1.3fr)
             minmax(110px,1.2fr) minmax(80px,0.9fr) minmax(76px,0.7fr); }
 .qln--pay.qln--pick { grid-template-columns: 20px minmax(96px,1fr) minmax(120px,1.3fr)
-            minmax(110px,1.2fr) minmax(80px,0.9fr) minmax(76px,0.7fr); }
+            minmax(110px,1.2fr) minmax(80px,0.9fr) minmax(76px,0.7fr) 72px; }
 .qln--pick { cursor: pointer; }
 .qln--head .qln__sp { display: block; }
 

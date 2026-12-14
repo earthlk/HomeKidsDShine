@@ -811,7 +811,7 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
       <div class="lstrip__i"><span class="lstrip__k">ค้างชำระ</span>
         <span class="lstrip__v lstrip__v--warn">${role === 'admin' ? '17,000' : '6,600'}</span>
         <span class="lstrip__n">${role === 'admin' ? '6 รายการ' : '3 รายการ'}</span></div>
-      ${role === 'admin' ? `<div class="lstrip__i"><span class="lstrip__k">ครอบครัวที่ค้าง</span>
+      ${role === 'admin' ? `<div class="lstrip__i"><span class="lstrip__k">ผู้ปกครองที่ค้าง</span>
         <span class="lstrip__v">4</span><span class="lstrip__n">จากเด็ก 4 คน</span></div>` : ''}
       <div class="lstrip__i"><span class="lstrip__k">ค้างมากสุด</span>
         <span class="lstrip__v">${role === 'admin' ? '8,000' : '4,800'}</span>
@@ -826,10 +826,10 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
     <div class="irows irows--wide">
       ${role === 'admin' ? `
       ${qhead(['เด็ก', 'คอร์ส', 'การชำระ', 'ค้างชำระ'], 'qln--inc')}
-      ${[['สุดา รุ่งเรือง', '084-567-8901', '3 รายการ · ค้างรวม <b>6,600</b>', '<button class="btn btn--primary btn--sm">รับเงินทั้งบ้าน 6,600</button>',
+      ${[['สุดา รุ่งเรือง', '084-567-8901', '3 รายการ · ค้างรวม <b>6,600</b>', '<button class="btn btn--primary btn--sm">รับเงินทั้งหมด 6,600</button>',
           [['น้องกันต์', 'เตรียมความพร้อม', 50, 'ชำระแล้ว 4,800 จาก 9,600', 'รับล่าสุด 14 พ.ย. · เริ่ม 12 พ.ย.', '4,800', 'ค้าง 30 วัน'],
            ['น้องมะลิ', 'ว่ายน้ำเบื้องต้น', 75, 'ชำระแล้ว 5,400 จาก 7,200', 'รับล่าสุด 17 ต.ค. · เริ่ม 7 ก.ย.', '1,800', 'ค้าง 58 วัน']]],
-         ['วิทยา ทองดี', '085-678-9012', '1 รายการ · ค้างรวม <b>8,000</b>', '<button class="btn btn--primary btn--sm">รับเงินทั้งบ้าน 8,000</button>',
+         ['วิทยา ทองดี', '085-678-9012', '1 รายการ · ค้างรวม <b>8,000</b>', '<button class="btn btn--primary btn--sm">รับเงินทั้งหมด 8,000</button>',
           [['น้องเดช', 'เตรียมความพร้อม', 0, 'ชำระแล้ว 0 จาก 8,000', 'ยังไม่เคยรับเงิน · เริ่ม 19 พ.ย.', '8,000', 'ค้าง 25 วัน']]]]
         .map(g => `<section class="igrp"><header class="igrp__h">
           <span class="igrp__who"><b>${g[0]}</b><small>${g[1]}</small></span>
@@ -855,8 +855,15 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
       <div class="lstrip__i"><span class="lstrip__k">ค้างจ่าย</span>
         <span class="lstrip__v lstrip__v--warn">${role === 'admin' ? '7,500' : '4,600'}</span>
         <span class="lstrip__n">${role === 'admin' ? '13 คาบ' : '7 คาบ'}</span></div>
-      <div class="lstrip__i"><span class="lstrip__k">จ่ายแล้วเดือนนี้</span>
-        <span class="lstrip__v">4,200</span><span class="lstrip__n">6 คาบ</span></div>
+      ${role === 'admin' ? `<div class="lstrip__i"><span class="lstrip__k">ผู้สอนที่รอจ่าย</span>
+        <span class="lstrip__v">2</span><span class="lstrip__n">คน</span></div>
+      <div class="lstrip__i"><span class="lstrip__k">ค้างมากสุด</span>
+        <span class="lstrip__v">4,600</span><span class="lstrip__n">ครูแนน</span></div>` : ''}
+      <div class="lstrip__i"><span class="lstrip__k">ค้างนานสุด</span>
+        <span class="lstrip__v lstrip__v--warn">49</span>
+        <span class="lstrip__n">วัน${role === 'admin' ? ' · ครูแนน' : ''}</span></div>
+      <div class="lstrip__i lstrip__i--alert"><span class="lstrip__k">คาบที่มีเด็กขาด</span>
+        <span class="lstrip__v">1</span><span class="lstrip__n">ตรวจก่อนจ่าย</span></div>
     </div>
     <div class="ftools">
       <div class="chipbar chipbar--tabs">
@@ -868,8 +875,12 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
         <option>ครูแนน — ค้าง 7 คาบ</option></select></label></div>` : ''}
     </div>
     <div class="irows irows--wide">
-      ${qhead(['วันเวลา', 'คอร์ส', 'เด็กในคาบ', 'สถานะ', 'ค่าสอน'],
+      ${qhead(role === 'admin' ? ['วันเวลา', 'คอร์ส', 'เด็กในคาบ', 'สถานะ', 'ค่าสอน', ''] : ['วันเวลา', 'คอร์ส', 'เด็กในคาบ', 'สถานะ', 'ค่าสอน'],
         role === 'admin' ? 'qln--pay qln--pick' : 'qln--pay')}
+      ${role === 'admin' ? `<section class="igrp"><header class="igrp__h">
+        <span class="igrp__who"><b>ครูแนน</b></span>
+        <span class="igrp__n">3 คาบ · ค้างรวม <b>2,000</b></span>
+        <button class="btn btn--primary btn--sm">จ่ายทั้งหมด 2,000</button></header>` : ''}
       ${[['26 พ.ย. 69', '09:00–10:00', 'ว่ายน้ำเบื้องต้น', ['น้องมะลิ', 'น้องปอ'], 'มาครบ', '700'],
          ['23 พ.ย. 69', '13:00–13:45', 'ยิมนาสติกพื้นฐาน', ['น้องฟาง'], 'มาครบ', '600'],
          ['19 พ.ย. 69', '09:00–10:00', 'ว่ายน้ำเบื้องต้น', ['น้องมะลิ', 'น้องปอ'], 'ขาด 1 คน', '700']]
@@ -882,7 +893,9 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
           <span class="qln__c"><b class="${r[4].indexOf('ขาด') === 0 ? 'is-low' : ''}">${r[4]}</b>
             <small>เด็ก ${r[3].length} คน</small></span>
           <span class="qln__c qln__c--n"><b>${r[5]}</b><small>รายคาบ</small></span>
+          ${role === 'admin' ? '<button class="irow__act irow__act--go">จ่าย</button>' : ''}
         </div>`).join('')}
+      ${role === 'admin' ? '</section>' : ''}
     </div>`);
 });
 

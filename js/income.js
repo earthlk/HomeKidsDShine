@@ -68,7 +68,7 @@ const Income = {
         </div>
         ${parent ? '' : `
         <div class="lstrip__i">
-          <span class="lstrip__k">ครอบครัวที่ค้าง</span>
+          <span class="lstrip__k">ผู้ปกครองที่ค้าง</span>
           <span class="lstrip__v">${Object.keys(fam).length}</span>
           <span class="lstrip__n">จากเด็ก ${new Set(owedRows.map(r => String(r.childId))).size} คน</span>
         </div>`}
@@ -153,7 +153,7 @@ const Income = {
       <span class="iln__r">${this.tab === 'paid' ? 'ราคา' : 'ค้างชำระ'}</span><span></span></div>`;
   },
 
-  // จัดกลุ่มตามผู้ปกครอง หัวกลุ่มบอกชื่อ เบอร์ จำนวนรายการ ยอดค้างรวม และปุ่มรับเงินทั้งบ้าน
+  // จัดกลุ่มตามผู้ปกครอง หัวกลุ่มบอกชื่อ เบอร์ จำนวนรายการ ยอดค้างรวม และปุ่มรับเงินทั้งหมด
   groups(list, canPick) {
     const order = [], by = {};
     list.forEach(r => {
@@ -173,7 +173,7 @@ const Income = {
             f.parentPhone ? `<small>${UI.esc(f.parentPhone)}</small>` : ''}</span>
           <span class="igrp__n">${rows.length} รายการ${sum ? ' · ค้างรวม <b>' + UI.money(sum) + '</b>' : ''}</span>
           ${real && owed.length ? `<button type="button" class="btn btn--primary btn--sm"
-            data-pickfam="${UI.esc(k)}">รับเงินทั้งบ้าน ${UI.money(sum)}</button>` : ''}
+            data-pickfam="${UI.esc(k)}">รับเงินทั้งหมด ${UI.money(sum)}</button>` : ''}
         </header>
         ${rows.map(r => this.tline(r, canPick)).join('')}
       </section>`;
@@ -264,7 +264,7 @@ const Income = {
         <span class="whosel__k">ผู้ปกครอง</span>
         <select class="field__input" id="in_who">
           <option value="all"${this.who === 'all' ? ' selected' : ''}>
-            ทุกบ้าน (ค้าง ${this.rowsOf('due').length} รายการ)</option>
+            ทุกคน (ค้าง ${this.rowsOf('due').length} รายการ)</option>
           ${ids.map(k => `
             <option value="${UI.esc(k)}"${this.who === k ? ' selected' : ''}>
               ${UI.esc(nm[k])} — ค้าง ${n[k]} รายการ</option>`).join('')}
@@ -614,7 +614,7 @@ const Income = {
       <p class="sheet__sub">${UI.esc(who)} · ${rows.length} รายการ</p>
 
       <div class="duebar">
-        <span class="duebar__k">ค้างรวมทั้งบ้าน</span>
+        <span class="duebar__k">ค้างรวมทั้งหมด</span>
         <span class="duebar__v">${UI.money(total)}</span>
         <span class="duebar__u">บาท</span>
       </div>
