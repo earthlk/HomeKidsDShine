@@ -557,6 +557,8 @@ function getIncomeBoard(sess, p) {
         reference: x.reference,
         note:      x.note,
         paidAt:    x.paidAt,
+        // เงินก้อนเดียวกันที่จ่ายหลายคอร์สพร้อมกันมี batchId เดียวกัน ไว้จัดกลุ่มตอนแสดง
+        batchId:   String(x.batchId || ''),
       })),
     };
   });

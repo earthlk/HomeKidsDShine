@@ -180,6 +180,37 @@ const Income = {
     }).join('');
   },
 
+  // ผู้ปกครอง: คอร์สที่จ่ายพร้อมกันในเงินก้อนเดียว (batchId เดียวกัน) รวมเป็นกลุ่ม
+  // ส่วนคอร์สที่ยังไม่จ่ายหรือจ่ายเดี่ยวๆ แสดงเป็นแถวธรรมดา ไม่ต้องมีหัวกลุ่ม
+  parentRows(list) {
+    const lastPay = (r) => {
+      const p = (r.payments || []).slice().sort((a, b) =>
+        String(a.paidAt).localeCompare(String(b.paidAt))).pop();
+      return p || null;
+    };
+    const batches = {};
+    list.forEach(r => {
+      const p = r.status === 'paid' ? lastPay(r) : null;
+      if (p && p.batchId) (batches[p.batchId] = batches[p.batchId] || []).push(r);
+    });
+    const done = {};
+    return list.map(r => {
+      const p = r.status === 'paid' ? lastPay(r) : null;
+      const grp = p && p.batchId && batches[p.batchId].length > 1 ? batches[p.batchId] : null;
+      if (!grp) return this.tline(r, false, true);
+      if (done[p.batchId]) return '';
+      done[p.batchId] = true;
+      const sum = grp.reduce((n, x) => n + Number(x.price || 0), 0);
+      return `<section class="igrp">
+        <header class="igrp__h">
+          <span class="igrp__who"><b>ชำระรวม ${UI.esc(UI.thaiDate(String(p.paidAt).slice(0, 10), 'short'))}</b></span>
+          <span class="igrp__n">${grp.length} คอร์ส · รวม <b>${UI.money(sum)}</b></span>
+        </header>
+        ${grp.map(x => this.tline(x, false, true)).join('')}
+      </section>`;
+    }).join('');
+  },
+
   tline(r, canPick, parentView) {
     const noPrice = r.status === 'noprice';
     const owed    = !noPrice && r.due > 0;
@@ -200,6 +231,13 @@ const Income = {
         <span class="iln__c"><b>${UI.esc(r.courseName)}</b></span>
         <span class="iln__c iln__pay">${noPrice
           ? '<small>รอตั้งราคาก่อนจึงจะเก็บเงินได้</small>'
+          : parentView
+          // ผู้ปกครองจ่ายเป็นรายคอร์ส จ่ายแล้วหรือยังไม่จ่าย ไม่มีแบ่งจ่ายบางส่วน จึงไม่ต้องมีแถบความคืบหน้า
+          ? `<b>${!owed ? 'ชำระแล้ว' : (r.paid > 0 ? 'ชำระบางส่วน' : 'ยังไม่ชำระ')}</b>
+             <small>ราคา ${UI.money(r.price)}${
+               r.startDate ? ' · เริ่มเรียน ' + UI.thaiDate(String(r.startDate).slice(0, 10), 'short') : ''}</small>
+             ${!owed && last ? `<small>ชำระเมื่อ ${UI.thaiDate(last, 'short')}</small>`
+               : (r.paid > 0 ? `<small>ชำระแล้ว ${UI.money(r.paid)}</small>` : '')}`
           : `<span class="iln__bar"><i style="width:${Math.min(100, Math.round((r.paid || 0) * 100 / (r.price || 1)))}%"></i></span>
              <small>ชำระแล้ว ${UI.money(r.paid || 0)} จาก ${UI.money(r.price)}</small>
              <small>${last ? 'รับล่าสุด ' + UI.thaiDate(last, 'short') : 'ยังไม่เคยรับเงิน'}${
@@ -340,7 +378,7 @@ const Income = {
     }
 
     // ผู้ปกครองเห็นตารางแบบเดียวกัน แต่ไม่มีชื่อผู้ปกครอง ไม่มีการเลือก และมีปุ่ม QR จ่าย
-    box.innerHTML = '<div class="itable">' + this.head() + list.map(r => this.tline(r, false, true)).join('') + '</div>';
+    box.innerHTML = '<div class="itable">' + this.head() + this.parentRows(list) + '</div>';
     box.querySelectorAll('[data-qr]').forEach(b => {
       b.onclick = (ev) => { ev.stopPropagation(); Income.openQR(Income.find(b.dataset.qr), '', 'fee'); };
     });

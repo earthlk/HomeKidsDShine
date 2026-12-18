@@ -183,16 +183,11 @@ const Payouts = {
         <span class="pln__c"><b>${UI.esc(UI.thaiDate(c.date, 'short'))}</b>
           <small>${UI.esc(c.startTime)}${c.endTime ? '–' + UI.esc(c.endTime) : ''}</small></span>
         <span class="pln__c"><b>${UI.esc(c.courseName || 'ไม่พบคอร์ส')}</b>
-          <small>${admin ? UI.esc(c.trainerName || '') : (kids.length > 1 ? 'คาบกลุ่ม' : 'ตัวต่อตัว')}</small></span>
-        ${admin
-          ? `<span class="pln__c pln__f">${kids.slice(0, 4).map(k => UI.face(k, 24)).join('')}
-              <small>${UI.esc(kids.join(' '))}</small></span>`
-          // ผู้สอนรู้อยู่แล้วว่าสอนใคร ชื่อเด็กจึงไม่ช่วยอะไร ที่เขาต้องใช้คือจำนวนเด็กที่มา
-          // เพราะค่าสอนบางรูปแบบคิดตามหัว กับสถานที่ไว้เทียบกับตารางสอนของตัวเอง
-          : `<span class="pln__c"><b>เด็กมา ${kids.length - ab} จาก ${kids.length} คน</b>
-              <small>${UI.esc(c.location || 'ไม่ระบุสถานที่')}</small></span>`}
+          <small>${UI.esc(c.trainerName || '')}</small></span>
+        <span class="pln__c pln__f">${kids.slice(0, 4).map(k => UI.face(k, 24)).join('')}
+          <small>${UI.esc(kids.join(' '))}</small></span>
         <span class="pln__c"><b class="${ab ? 'is-low' : ''}">${ab ? 'ขาด ' + ab + ' คน' : 'มาครบ'}</b>
-          <small>${admin ? 'เด็ก ' + kids.length + ' คน' : 'รอศูนย์จ่าย'}</small></span>
+          <small>เด็ก ${kids.length} คน</small></span>
         <span class="pln__c pln__r"><b>${UI.money(c.fee)}</b><small>รายคาบ</small></span>
         ${admin ? `<span class="iln__acts">
           <button type="button" class="irow__act irow__act--ghost" data-hist="${UI.esc(c.trainerId)}">ประวัติ</button>
@@ -203,7 +198,7 @@ const Payouts = {
   head() {
     const admin = !this.board.isTrainer;
     return `<div class="pln pln--head${admin ? ' pln--pick' : ''}">
-      <span>วันเวลา</span><span>คอร์ส</span><span>${admin ? 'เด็กในคาบ' : 'เด็กที่มา'}</span><span>สถานะ</span>
+      <span>วันเวลา</span><span>คอร์ส</span><span>เด็กในคาบ</span><span>สถานะ</span>
       <span class="pln__r">ค่าสอน</span>${admin ? '<span></span>' : ''}</div>`;
   },
 
