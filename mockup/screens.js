@@ -876,7 +876,7 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
         <option>ครูแนน — ค้าง 7 คาบ</option></select></label></div>` : ''}
     </div>
     <div class="irows irows--wide">
-      ${qhead(['วันเวลา', 'คอร์ส', 'เด็กในคาบ', 'สถานะ', 'ค่าสอน'],
+      ${qhead(['วันเวลา', 'คอร์ส', role === 'admin' ? 'เด็กในคาบ' : 'เด็กที่มา', 'สถานะ', 'ค่าสอน'],
         role === 'admin' ? 'qln--pay qln--pick' : 'qln--pay')}
       ${role === 'admin' ? `<section class="igrp"><header class="igrp__h">
         <span class="igrp__who"><b>ครูแนน</b></span>
@@ -887,11 +887,12 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
          ['19 พ.ย. 69', '09:00–10:00', 'ว่ายน้ำเบื้องต้น', ['น้องมะลิ', 'น้องปอ'], 'ขาด 1 คน', '700']]
         .map(r => `<div class="qln qln--pay${role === 'admin' ? ' qln--pick' : ''}">
           <span class="qln__c"><b>${r[0]}</b><small>${r[1]}</small></span>
-          <span class="qln__c"><b>${r[2]}</b><small>ครูแนน</small></span>
-          <span class="qln__c qln__c--f">${r[3].map(k => face(k, 24)).join('')}
-            <small>${r[3].join(' ')}</small></span>
+          <span class="qln__c"><b>${r[2]}</b><small>${role === 'admin' ? 'ครูแนน' : (r[3].length > 1 ? 'คาบกลุ่ม' : 'ตัวต่อตัว')}</small></span>
+          ${role === 'admin' ? `<span class="qln__c qln__c--f">${r[3].map(k => face(k, 24)).join('')}
+            <small>${r[3].join(' ')}</small></span>` : `<span class="qln__c"><b>เด็กมา ${r[3].length - (r[4].indexOf('ขาด') === 0 ? 1 : 0)} จาก ${r[3].length} คน</b>
+            <small>ห้องว่ายน้ำ</small></span>`}
           <span class="qln__c"><b class="${r[4].indexOf('ขาด') === 0 ? 'is-low' : ''}">${r[4]}</b>
-            <small>เด็ก ${r[3].length} คน</small></span>
+            <small>${role === 'admin' ? 'เด็ก ' + r[3].length + ' คน' : 'รอศูนย์จ่าย'}</small></span>
           <span class="qln__c qln__c--n"><b>${r[5]}</b><small>รายคาบ</small></span>
           ${role === 'admin' ? '<span class="iln__acts"><button class="irow__act irow__act--ghost">ประวัติ</button><button class="irow__act irow__act--go">จ่าย</button></span>' : ''}
         </div>`).join('')}
