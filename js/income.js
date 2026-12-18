@@ -180,12 +180,12 @@ const Income = {
     }).join('');
   },
 
-  tline(r, canPick) {
+  tline(r, canPick, parentView) {
     const noPrice = r.status === 'noprice';
     const owed    = !noPrice && r.due > 0;
     const pick    = canPick && owed;
     const on      = pick && !!this.picked[r.id];
-    const sel     = this.tab === 'due' && owed && !!String(r.parentId || '');
+    const sel     = !parentView && this.tab === 'due' && owed && !!String(r.parentId || '');
     const sc      = this.scope();
     const dim     = sc && String(r.parentId || '') !== sc;
     const days    = owed ? this.owedDays(r) : 0;
@@ -212,9 +212,11 @@ const Income = {
         <span class="iln__acts">
           <button type="button" class="irow__act irow__act--ghost" data-fee="${UI.esc(r.id)}">ประวัติ</button>
           ${noPrice
-            ? `<button type="button" class="irow__tag" data-fee="${UI.esc(r.id)}">ตั้งราคาก่อน</button>`
+            ? (parentView ? '' : `<button type="button" class="irow__tag" data-fee="${UI.esc(r.id)}">ตั้งราคาก่อน</button>`)
             : owed
-            ? `<button type="button" class="irow__act irow__act--go" data-pay="${UI.esc(r.id)}">รับเงิน</button>`
+            ? (parentView
+              ? `<button type="button" class="irow__act irow__act--go" data-qr="${UI.esc(r.id)}">QR จ่าย</button>`
+              : `<button type="button" class="irow__act irow__act--go" data-pay="${UI.esc(r.id)}">รับเงิน</button>`)
             : ''}
         </span>
       </div>`;
@@ -336,6 +338,15 @@ const Income = {
       this.paintBar();
       return;
     }
+
+    // ผู้ปกครองเห็นตารางแบบเดียวกัน แต่ไม่มีชื่อผู้ปกครอง ไม่มีการเลือก และมีปุ่ม QR จ่าย
+    box.innerHTML = '<div class="itable">' + this.head() + list.map(r => this.tline(r, false, true)).join('') + '</div>';
+    box.querySelectorAll('[data-qr]').forEach(b => {
+      b.onclick = (ev) => { ev.stopPropagation(); Income.openQR(Income.find(b.dataset.qr), '', 'fee'); };
+    });
+    this.bindRowActions(box);
+    this.paintBar();
+    return;
 
     box.innerHTML = (canPick ? `
       <div class="pickhead">

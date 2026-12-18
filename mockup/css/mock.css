@@ -561,3 +561,5 @@
 .tstats__g--due { border-right: 0; padding-right: 0; }
 .qln--pay.qln--head .qln__av { display: none; }
 .qln--pay.is-picked, .qln--pick:hover { border-color: var(--clay); }
+.qln.qln--inc { grid-template-columns: 32px minmax(90px,1fr) minmax(110px,1.2fr) minmax(160px,1.6fr) minmax(96px,0.9fr) 168px; }
+.qln.qln--pay.qln--pick { grid-template-columns: minmax(96px,1fr) minmax(120px,1.3fr) minmax(110px,1.2fr) minmax(80px,0.9fr) minmax(76px,0.7fr) 150px; }
