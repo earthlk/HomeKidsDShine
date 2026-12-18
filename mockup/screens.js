@@ -840,11 +840,11 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
             '<span class="iln__acts"><button class="irow__act irow__act--ghost">ประวัติ</button><button class="irow__act irow__act--go">รับเงิน</button></span>', 'qln--inc')).join('')}
         </section>`).join('')}` : `
       ${qhead(['เด็ก', 'คอร์ส', 'การชำระ', 'ค้างชำระ'], 'qln--inc')}
-      ${[['น้องกันต์', 'เตรียมความพร้อม', 'ราคา 9,600 · เริ่มเรียน 12 พ.ย. 69', '9,600', 'ค้าง 34 วัน'],
-         ['น้องมะลิ', 'ว่ายน้ำเบื้องต้น', 'ราคา 7,200 · เริ่มเรียน 7 ก.ย. 69', '7,200', 'ค้าง 62 วัน']]
+      ${[['น้องกันต์', 'เตรียมความพร้อม', 50, 'ชำระแล้ว 4,800 จาก 9,600', '4,800', 'ค้าง 34 วัน'],
+         ['น้องมะลิ', 'ว่ายน้ำเบื้องต้น', 75, 'ชำระแล้ว 5,400 จาก 7,200', '1,800', 'ค้าง 62 วัน']]
         .map(r => qline(r[0], [[0, esc(r[0]), ''], [0, esc(r[1]), ''],
-          [0, 'ยังไม่ชำระ', r[2]],
-          [0, '<span class="is-low">' + r[3] + '</span>', r[4], 'qln__c--n']],
+          [0, '<span class="iln__bar"><i style="width:' + r[2] + '%"></i></span>', r[3]],
+          [0, '<span class="is-low">' + r[4] + '</span>', r[5], 'qln__c--n']],
           '<span class="iln__acts"><button class="irow__act irow__act--ghost">ประวัติ</button><button class="irow__act irow__act--go">QR จ่าย</button></span>', 'qln--inc')).join('')}`}
     </div>`);
 });

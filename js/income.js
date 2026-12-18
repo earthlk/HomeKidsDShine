@@ -231,13 +231,6 @@ const Income = {
         <span class="iln__c"><b>${UI.esc(r.courseName)}</b></span>
         <span class="iln__c iln__pay">${noPrice
           ? '<small>รอตั้งราคาก่อนจึงจะเก็บเงินได้</small>'
-          : parentView
-          // ผู้ปกครองจ่ายเป็นรายคอร์ส จ่ายแล้วหรือยังไม่จ่าย ไม่มีแบ่งจ่ายบางส่วน จึงไม่ต้องมีแถบความคืบหน้า
-          ? `<b>${!owed ? 'ชำระแล้ว' : (r.paid > 0 ? 'ชำระบางส่วน' : 'ยังไม่ชำระ')}</b>
-             <small>ราคา ${UI.money(r.price)}${
-               r.startDate ? ' · เริ่มเรียน ' + UI.thaiDate(String(r.startDate).slice(0, 10), 'short') : ''}</small>
-             ${!owed && last ? `<small>ชำระเมื่อ ${UI.thaiDate(last, 'short')}</small>`
-               : (r.paid > 0 ? `<small>ชำระแล้ว ${UI.money(r.paid)}</small>` : '')}`
           : `<span class="iln__bar"><i style="width:${Math.min(100, Math.round((r.paid || 0) * 100 / (r.price || 1)))}%"></i></span>
              <small>ชำระแล้ว ${UI.money(r.paid || 0)} จาก ${UI.money(r.price)}</small>
              <small>${last ? 'รับล่าสุด ' + UI.thaiDate(last, 'short') : 'ยังไม่เคยรับเงิน'}${
