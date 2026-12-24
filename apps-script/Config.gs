@@ -58,6 +58,9 @@ const SHEET = {
   CONSENT:      'PdpaConsent',
   REQUESTS:     'PdpaRequests',
   CLOSES:       'MonthCloses',
+  EXPENSES:     'Expenses',
+  EXPCATS:      'ExpenseCats',
+  RECURRING:    'ExpenseRecurring',
   AUDIT:        'AuditLog',
 };
 
@@ -188,6 +191,33 @@ const SCHEMA = {
   [SHEET.CLOSES]: [
     'id', 'ym', 'closedAt', 'closedBy', 'note',
     'reopenedAt', 'reopenedBy', 'reopenReason',
+    'createdAt', 'updatedAt',
+  ],
+
+  // รายจ่ายนอกเหนือจากค่าสอน (ค่าเช่า ค่าน้ำค่าไฟ อุปกรณ์ ฯลฯ)
+  // ค่าสอนไม่อยู่ในชีตนี้ เพราะมาจาก Payouts อยู่แล้ว ใส่ซ้ำจะนับสองรอบ
+  // amount คือเงินที่จ่ายออกจริง เหมือน Payouts.amount
+  // gross คือยอดก่อนหัก ภาษีหัก ณ ที่จ่ายเก็บไว้อธิบายว่ายอดที่โอนน้อยกว่าบิลเพราะอะไร
+  // หมวดอ้างด้วย categoryId ไม่ใช่ชื่อ แก้ชื่อหมวดแล้วรายการเก่าจะไม่หลุดหมวด
+  // recurringId + recurringYm คือกุญแจกันรายการประจำถูกสร้างซ้ำในเดือนเดียวกัน
+  [SHEET.EXPENSES]: [
+    'id', 'date', 'categoryId', 'title', 'payee', 'method', 'reference',
+    'gross', 'withheldPct', 'withheld', 'amount',
+    'slipFileId', 'recurringId', 'recurringYm', 'note',
+    'createdBy', 'createdAt', 'updatedAt',
+  ],
+
+  // หมวดรายจ่าย หมวดที่เคยมีรายการใช้แล้วลบไม่ได้ ซ่อนได้อย่างเดียว
+  [SHEET.EXPCATS]: [
+    'id', 'name', 'sort', 'hidden', 'createdAt', 'updatedAt',
+  ],
+
+  // แม่แบบรายการประจำ ไม่ใช่รายการจริง ตัวรายการของแต่ละเดือนคำนวณเอาจากแม่แบบนี้
+  // amount เป็นศูนย์ = ยอดไม่คงที่ (ค่าน้ำค่าไฟ) ต้องให้คนกรอกยอดจริงตอนยืนยัน
+  // skipYms คือเดือนที่ข้าม คั่นด้วยจุลภาค เช่น 2026-03,2026-04
+  [SHEET.RECURRING]: [
+    'id', 'categoryId', 'title', 'payee', 'method', 'amount',
+    'day', 'auto', 'active', 'startYm', 'skipYms',
     'createdAt', 'updatedAt',
   ],
 

@@ -220,7 +220,8 @@ function boot(opts) {
     .map(f => `//# ${f}\n` + fs.readFileSync(path.join(GS, f), 'utf8'))
     .join('\n;\n')
     + '\n;globalThis.__api = { route: route, SCHEMA: SCHEMA, ROUTES: ROUTES,'
-    + '\n  readAll: readAll, SHEET: SHEET, todayTH: todayTH, nowTH: nowTH };'
+    + '\n  readAll: readAll, SHEET: SHEET, todayTH: todayTH, nowTH: nowTH,'
+    + '\n  getSheet: getSheet, expDueDate: expDueDate };'
     + '\n;["setupWizard","removeDefaultAdmin","repairSheets","checkFiles","issueInvite"]'
     + '\n  .forEach(function (n) {'
     + '\n    if (typeof globalThis[n] === "function") globalThis.__api[n] = globalThis[n];'

@@ -62,6 +62,9 @@ var SETTING_KEYS = {
   openingCash:      true,   // เงินสดและเงินฝากยกมา
   openingReceivable: true,  // ลูกหนี้ยกมา ค่าคอร์สที่ค้างอยู่ก่อนหน้า
   openingDeferred:  true,   // ภาระค่าสอนคงค้าง เก็บเงินแล้วแต่ยังไม่ได้สอน
+
+  // ── รายจ่ายอื่นนอกจากค่าสอน ──────────────────────────────
+  expenseSlipRule:  true,   // all | 1000 | none — ยอดเท่าไรต้องแนบสลิปก่อนปิดเดือน
 };
 
 // รูปภาพเก็บเป็น data URI ในชีต ไม่ได้เก็บเป็นไฟล์ในไดรฟ์
@@ -105,6 +108,7 @@ var SETTING_ENUM = {
   receiptDeliver: ['email', 'print', 'etax'],
 
   hireModel:      ['perClass', 'perHead', 'base+head', 'perHour'],
+  expenseSlipRule: ['', 'all', '1000', 'none'],
   absentAllPay:   ['full', 'half', 'none', 'ask'],
   substitutePay:  ['actual', 'regular'],
 };

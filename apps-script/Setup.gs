@@ -343,6 +343,7 @@ function checkFiles() {
     'Accounting.gs': 'getAccounting',
     'Onboard.gs':    'getSetupState',
     'Ledger.gs':     'getLedger',
+    'Expenses.gs':   'getExpenses',
     'Attendance.gs': 'getAttendanceBoard',
     'Dashboard.gs':  'getDashboard',
     'Photos.gs':     'uploadActivityPhoto',

@@ -51,6 +51,9 @@ function inRange(iso, from, to) {
 
 // ── สรุปการเงิน ─────────────────────────────────────────────
 function getLedger(sess, p) {
+  // รายการประจำที่ตั้งให้ลงเองต้องลงก่อนอ่าน ไม่งั้นยอดรอบนี้ขาดไปจนกว่าจะมีใครเปิดหน้ารายจ่าย
+  autoPostRecurring();
+
   const today = todayTH();
   const from  = String(p && p.from ? p.from : today.slice(0, 8) + '01').slice(0, 10);
   const to    = String(p && p.to   ? p.to   : today).slice(0, 10);
@@ -61,29 +64,38 @@ function getLedger(sess, p) {
   const outRows = ledgerExpenseRows(from, to);
 
   // รวมยอดรายเดือน เดือนที่ไม่มีรายการก็ต้องมีแถวเป็นศูนย์
+  // รายจ่ายแยกสองก้อนคือค่าสอน (ระบบคิดให้) กับอื่น ๆ (ที่คนบันทึก)
+  const blank = k => ({ ym: k, income: 0, teach: 0, other: 0 });
   const bucket = {};
-  monthsBetween(from, to).forEach(k => { bucket[k] = { ym: k, income: 0, expense: 0 }; });
+  monthsBetween(from, to).forEach(k => { bucket[k] = blank(k); });
 
   inRows.forEach(r => {
     const k = monthKey(r.date);
-    if (!bucket[k]) bucket[k] = { ym: k, income: 0, expense: 0 };
+    if (!bucket[k]) bucket[k] = blank(k);
     bucket[k].income += r.amount;
   });
   outRows.forEach(r => {
     const k = monthKey(r.date);
-    if (!bucket[k]) bucket[k] = { ym: k, income: 0, expense: 0 };
-    bucket[k].expense += r.amount;
+    if (!bucket[k]) bucket[k] = blank(k);
+    bucket[k][r.categoryId === TEACH_CATEGORY.id ? 'teach' : 'other'] += r.amount;
   });
 
-  const months = Object.keys(bucket).sort().map(k => ({
-    ym:      bucket[k].ym,
-    income:  bucket[k].income,
-    expense: bucket[k].expense,
-    net:     bucket[k].income - bucket[k].expense,
-  }));
+  const months = Object.keys(bucket).sort().map(k => {
+    const b = bucket[k];
+    return {
+      ym:      b.ym,
+      income:  expRound(b.income),
+      teach:   expRound(b.teach),
+      other:   expRound(b.other),
+      expense: expRound(b.teach + b.other),
+      net:     expRound(b.income - b.teach - b.other),
+    };
+  });
 
-  const sumIn  = inRows.reduce((n, r) => n + r.amount, 0);
-  const sumOut = outRows.reduce((n, r) => n + r.amount, 0);
+  const sumIn    = expRound(inRows.reduce((n, r) => n + r.amount, 0));
+  const sumTeach = expRound(outRows.filter(r => r.categoryId === TEACH_CATEGORY.id)
+    .reduce((n, r) => n + r.amount, 0));
+  const sumOut   = expRound(outRows.reduce((n, r) => n + r.amount, 0));
 
   const settings = readAll(SHEET.SETTINGS);
   const sMap = {};
@@ -94,11 +106,20 @@ function getLedger(sess, p) {
     to:    to,
     today: today,
     income:  { total: sumIn,  count: inRows.length },
-    expense: { total: sumOut, count: outRows.length },
-    net:     sumIn - sumOut,
+    expense: {
+      total: sumOut, count: outRows.length,
+      teach: sumTeach, other: expRound(sumOut - sumTeach),
+      otherCount: outRows.filter(r => r.categoryId !== TEACH_CATEGORY.id).length,
+    },
+    net:     expRound(sumIn - sumOut),
     months:  months,
+    byCategory: ledgerByCategory(outRows),
     inRows:  inRows,
     outRows: outRows,
+    // สองก้อนนี้เป็นภาพ ณ วันนี้ ไม่ขึ้นกับช่วงวันที่ที่เลือกดู
+    // หนี้ที่ค้างอยู่กับเงินที่รับมาล่วงหน้าเป็นของที่มีอยู่ตอนนี้ ไม่ใช่ของที่เกิดในช่วงนั้น
+    receivable: ledgerReceivable(),
+    deferred:   ledgerDeferred(),
     center: {
       name:  CENTER_NAME,
       taxId: sMap.taxId || '',
@@ -110,6 +131,120 @@ function getLedger(sess, p) {
     // cashNow คิดจากทุกรายการตั้งแต่วันเริ่มใช้ระบบ ไม่ใช่เฉพาะช่วงที่กรองดูอยู่
     // เพราะ "ตอนนี้มีเงินเท่าไร" ไม่ได้ขึ้นกับว่ากำลังเปิดดูเดือนไหน
     opening: ledgerOpening(),
+  };
+}
+
+// ── รายจ่ายแยกหมวด ──────────────────────────────────────────
+function ledgerByCategory(outRows) {
+  const m = {};
+  outRows.forEach(r => {
+    const k = String(r.categoryId);
+    if (!m[k]) m[k] = { id: k, name: r.category, count: 0, total: 0 };
+    m[k].count++;
+    m[k].total += r.amount;
+  });
+  const list = Object.keys(m).map(k => {
+    m[k].total = expRound(m[k].total);
+    return m[k];
+  });
+  // ค่าสอนขึ้นก่อนเสมอ เพราะเป็นก้อนที่ระบบคิดให้ ที่เหลือเรียงตามยอดมากไปน้อย
+  list.sort((a, b) =>
+    (a.id === TEACH_CATEGORY.id ? -1 : 0) - (b.id === TEACH_CATEGORY.id ? -1 : 0) ||
+    b.total - a.total);
+  return list;
+}
+
+// ── ลูกหนี้คงค้าง แยกตามอายุหนี้ ────────────────────────────
+// ใช้แถวชุดเดียวกับหน้ารับเงินและนับอายุแบบเดียวกัน (จากการรับเงินครั้งล่าสุด
+// ถ้ายังไม่เคยรับเลยนับจากวันเริ่มเรียน) ยอดรวมจึงต้องเท่ากับ "ค้างชำระ" ในหน้ารับเงิน
+// รายการที่ยังไม่ได้ตั้งราคาไม่นับ เพราะยังไม่รู้ว่าค้างเท่าไร
+function ledgerDaysBetween(fromIso, toIso) {
+  const a = new Date(String(fromIso).slice(0, 10) + 'T00:00:00');
+  const b = new Date(String(toIso).slice(0, 10) + 'T00:00:00');
+  return Math.max(0, Math.round((b - a) / 86400000));
+}
+
+function ledgerReceivable() {
+  const today = todayTH();
+  const rows  = getIncomeBoard({ role: ROLE.ADMIN }, {}).rows
+    .filter(r => r.status !== FEE_STATUS.NOPRICE && r.due > 0);
+
+  const buckets = [
+    { key: 'd30',  label: 'ไม่เกิน 30 วัน', tone: 'ok',   items: [], total: 0 },
+    { key: 'd60',  label: '31–60 วัน',      tone: 'warn', items: [], total: 0 },
+    { key: 'd60p', label: 'เกิน 60 วัน',    tone: 'bad',  items: [], total: 0 },
+  ];
+
+  rows.forEach(r => {
+    const from = String((r.payments[0] && r.payments[0].paidAt) || r.startDate || '').slice(0, 10);
+    const days = from ? ledgerDaysBetween(from, today) : 0;
+    const b = days <= 30 ? buckets[0] : (days <= 60 ? buckets[1] : buckets[2]);
+    b.items.push({ childName: r.childName, due: r.due, days: days });
+    b.total += r.due;
+  });
+
+  buckets.forEach(b => {
+    b.total = expRound(b.total);
+    b.items.sort((x, y) => y.due - x.due);
+  });
+
+  return {
+    asOf:    today,
+    total:   expRound(buckets.reduce((n, b) => n + b.total, 0)),
+    count:   rows.length,
+    buckets: buckets,
+  };
+}
+
+// ── เงินรับล่วงหน้า (รับมาแล้วแต่ยังไม่ได้สอน) ──────────────
+// รับเงินครบหรือบางส่วนแล้ว แต่สอนไปไม่ถึงสัดส่วนนั้น ส่วนที่เกินคือภาระที่ยังต้องสอนให้
+//   ล่วงหน้า = มากกว่าศูนย์ ของ (จ่ายแล้ว − ราคา × คาบที่สอนแล้ว ÷ คาบทั้งหมด)
+// นับคาบสอนแล้วจากสถานะ completed ตัวเดียวกับที่หน้าคอร์สแสดง "เรียนแล้ว n/12"
+// ไม่เขียนกฎนับขึ้นใหม่ ไม่งั้นสองหน้าจะบอกคาบที่สอนแล้วไม่ตรงกัน
+//
+// รายการที่ปิดไปแล้วกลางคันไม่รวมในยอดนี้ ส่วนเกินของมันคือเรื่องคืนเงินหรือไม่คืน
+// ที่ผู้ดูแลต้องตัดสินใจเอง ไม่ใช่ภาระที่ระบบรู้ได้ว่าต้องสอนให้อีก จึงแยกบอกต่างหาก
+function ledgerDeferred() {
+  const enrolls = indexBy(readAll(SHEET.ENROLLMENTS), 'id');
+  const doneBy  = {};
+  readAll(SHEET.SESSIONS).forEach(s => {
+    if (s.status === SESSION_STATUS.COMPLETED) {
+      const k = String(s.enrollmentId);
+      doneBy[k] = (doneBy[k] || 0) + 1;
+    }
+  });
+
+  const items = [];
+  let total = 0, closedSum = 0, closedCount = 0;
+
+  getIncomeBoard({ role: ROLE.ADMIN }, {}).rows.forEach(r => {
+    const e     = enrolls[String(r.id)] || {};
+    const plan  = Number(e.totalSessions) || 0;
+    if (!(plan > 0) || !(r.price > 0) || !(r.paid > 0)) return;
+
+    const done   = Math.min(plan, doneBy[String(r.id)] || 0);
+    const earned = r.price * done / plan;
+    const left   = expRound(Math.max(0, r.paid - earned));
+    if (left <= 0) return;
+
+    if (String(e.status) === 'closed') { closedSum += left; closedCount++; return; }
+
+    items.push({
+      childName: r.childName, courseName: r.courseName,
+      paid: r.paid, price: r.price, done: done, plan: plan,
+      full: r.paid >= r.price, amount: left,
+    });
+    total += left;
+  });
+
+  items.sort((a, b) => b.amount - a.amount);
+
+  return {
+    asOf:  todayTH(),
+    total: expRound(total),
+    count: items.length,
+    items: items,
+    closed: { count: closedCount, total: expRound(closedSum) },
   };
 }
 
@@ -188,7 +323,8 @@ function ledgerExpenseRows(from, to) {
         id:         r.id,
         date:       String(r.paidAt || r.createdAt || '').slice(0, 10),
         kind:       'expense',
-        category:   'ค่าสอน',
+        categoryId: TEACH_CATEGORY.id,
+        category:   TEACH_CATEGORY.name,
         who:        t.name || '',
         what:       'ค่าสอน ' + Number(r.classCount || 0) + ' คาบ',
         classCount: Number(r.classCount || 0),
@@ -200,7 +336,9 @@ function ledgerExpenseRows(from, to) {
         periodEnd:   r.periodEnd,
       };
     })
-    .filter(r => inRange(r.date, from, to));
+    .filter(r => inRange(r.date, from, to))
+    // รายจ่ายอื่นที่คนบันทึกเอง (ค่าเช่า ค่าน้ำค่าไฟ ฯลฯ) อยู่คนละชีตกับค่าสอน
+    .concat(ledgerOtherExpenseRows(from, to));
 
   rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   return rows;

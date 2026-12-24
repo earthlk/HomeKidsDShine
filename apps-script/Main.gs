@@ -174,6 +174,22 @@ const ROUTES = {
   issueReceipt:    { roles: [ROLE.ADMIN], fn: (s, p) => issueReceipt(s, p) },
   voidReceipt:     { roles: [ROLE.ADMIN], fn: (s, p) => voidReceipt(s, p) },
 
+  // รายจ่ายนอกเหนือจากค่าสอน — ผู้ดูแลศูนย์เท่านั้นทุกคำสั่ง
+  getExpenses:     { roles: [ROLE.ADMIN], fn: (s)    => getExpenses(s) },
+  saveExpense:     { roles: [ROLE.ADMIN], fn: (s, p) => saveExpense(s, p) },
+  deleteExpense:   { roles: [ROLE.ADMIN], fn: (s, p) => deleteExpense(s, p) },
+  confirmRecurring: { roles: [ROLE.ADMIN], fn: (s, p) => confirmRecurring(s, p) },
+  skipRecurring:   { roles: [ROLE.ADMIN], fn: (s, p) => skipRecurring(s, p) },
+  uploadExpenseSlip: { roles: [ROLE.ADMIN], fn: (s, p) => uploadExpenseSlip(s, p) },
+  removeExpenseSlip: { roles: [ROLE.ADMIN], fn: (s, p) => removeExpenseSlip(s, p) },
+  getExpenseSlip:  { roles: [ROLE.ADMIN], fn: (s, p) => getExpenseSlip(s, p) },
+  getExpenseSetup: { roles: [ROLE.ADMIN], fn: (s)    => getExpenseSetup(s) },
+  saveExpenseCategory:   { roles: [ROLE.ADMIN], fn: (s, p) => saveExpenseCategory(s, p) },
+  hideExpenseCategory:   { roles: [ROLE.ADMIN], fn: (s, p) => hideExpenseCategory(s, p) },
+  deleteExpenseCategory: { roles: [ROLE.ADMIN], fn: (s, p) => deleteExpenseCategory(s, p) },
+  saveRecurring:   { roles: [ROLE.ADMIN], fn: (s, p) => saveRecurring(s, p) },
+  deleteRecurring: { roles: [ROLE.ADMIN], fn: (s, p) => deleteRecurring(s, p) },
+
   // สรุปการเงิน — รวมรายรับรายจ่ายของศูนย์ ผู้ดูแลระบบเท่านั้น
   getLedger:       { roles: [ROLE.ADMIN], fn: (s, p) => getLedger(s, p) },
 

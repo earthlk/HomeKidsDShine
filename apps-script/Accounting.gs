@@ -63,11 +63,15 @@ function getAccounting(sess) {
   // เดือนที่มีให้ปิด เริ่มจากวันเริ่มใช้ระบบถึงเดือนปัจจุบัน
   // ไม่ใส่วันเริ่ม ก็ไล่จากรายการเงินที่เก่าที่สุดที่มีจริง
   const pays = readAll(SHEET.FEEPAYMENTS);
+  // รายจ่ายกับค่าสอนที่จ่ายแล้วก็นับเป็นเดือนที่มีรายการเหมือนกัน
+  // ไม่งั้นศูนย์ที่เริ่มบันทึกจากรายจ่ายก่อนจะไม่เห็นเดือนนั้นในรายการให้ปิด
   let first = start.slice(0, 7);
   if (!first) {
-    pays.forEach(x => {
-      const k = String(x.paidAt || '').slice(0, 7);
-      if (k && (!first || k < first)) first = k;
+    const seen = k => { if (k && (!first || k < first)) first = k; };
+    pays.forEach(x => seen(String(x.paidAt || '').slice(0, 7)));
+    readAll(SHEET.EXPENSES).forEach(x => seen(String(x.date || '').slice(0, 7)));
+    readAll(SHEET.PAYOUTS).forEach(x => {
+      if (String(x.status) === PAYOUT_STATUS.PAID) seen(String(x.paidAt || '').slice(0, 7));
     });
   }
   const nowYm = today.slice(0, 7);
@@ -81,6 +85,7 @@ function getAccounting(sess) {
     if (ym > nowYm) break;
 
     const rec = closed[ym];
+    const blockers = expenseBlockers(ym);
     const unconfirmed = pays.filter(x =>
       String(x.paidAt || '').slice(0, 7) === ym &&
       String(x.method) === 'transfer' &&
@@ -93,6 +98,10 @@ function getAccounting(sess) {
       closedAt: rec ? String(rec.closedAt || '') : '',
       current:  ym === nowYm,
       unconfirmed: unconfirmed,
+      // สิ่งที่ขวางการปิดเดือนนี้ บอกล่วงหน้าให้หน้าจอปิดปุ่มพร้อมเหตุผล
+      // ไม่ต้องรอให้กดแล้วค่อยเด้งข้อผิดพลาด
+      missingSlips:     blockers.missingSlips,
+      pendingRecurring: blockers.pending,
     });
 
     m++;
@@ -185,6 +194,20 @@ function closeMonth(sess, p) {
     throw new Error('ปิดได้เฉพาะเดือนที่ผ่านไปแล้ว เดือนปัจจุบันยังมีรายการเข้ามาได้อีก');
   }
   if (isMonthClosed(ym)) throw new Error('เดือนนี้ปิดไปแล้ว');
+
+  // สองอย่างนี้ห้ามจริง ไม่ใช่เตือน เพราะแก้ทีหลังไม่ได้อีกแล้วเมื่อปิดไปแล้ว
+  //   รายการประจำที่ยังไม่ได้ยืนยันหรือข้าม = รายจ่ายของเดือนนั้นยังไม่ครบ
+  //   รายจ่ายที่ยังไม่แนบสลิปตามกฎที่ตั้งไว้ = ปิดแล้วหลักฐานไม่ครบ
+  const bl = expenseBlockers(ym);
+  if (bl.pending) {
+    throw new Error('เดือน ' + thaiMonthLabel(ym) + ' ยังมีรายการประจำ ' + bl.pending +
+      ' รายการที่ไม่ได้ยืนยันหรือข้าม ไปที่หน้ารายจ่ายจัดการให้เสร็จก่อน');
+  }
+  if (bl.missingSlips) {
+    throw new Error('เดือน ' + thaiMonthLabel(ym) + ' ยังมีรายจ่าย ' + bl.missingSlips +
+      ' รายการที่ยังไม่แนบสลิปหรือใบเสร็จ แนบที่หน้ารายจ่ายก่อน ' +
+      'หรือเปลี่ยนกฎการแนบสลิปที่หน้าตั้งค่า');
+  }
 
   // เตือนก่อน ไม่ใช่ห้าม เพราะบางศูนย์รับเงินสดเป็นหลักและไม่มีอะไรให้ยืนยัน
   // แต่ปิดทั้งที่ยังมีรายการค้างยืนยัน แปลว่ารับรองตัวเลขที่ยังไม่รู้ว่าจริงไหม

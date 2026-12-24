@@ -10,10 +10,43 @@ function getSS() {
 }
 
 function getSheet(name) {
-  const sheet = getSS().getSheetByName(name);
-  if (!sheet) throw new Error('ไม่พบชีต: ' + name);
+  let sheet = getSS().getSheetByName(name);
+  if (!sheet) sheet = createMissingSheet(name);
   ensureHeaders(sheet, name);
   return sheet;
+}
+
+// ── สร้างชีตที่ SCHEMA มีแต่ไฟล์จริงยังไม่มี ─────────────────
+// ชีตใหม่ที่เพิ่มทีหลัง (เช่น Expenses) ถ้าต้องรอคนไปรัน repairSheets()
+// หน้าที่เปิดชีตนั้นจะพังทันทีที่ deploy จนกว่าจะมีคนไปกด
+// ชีตที่ไม่อยู่ใน SCHEMA ยังคืนข้อผิดพลาดเดิม เพราะนั่นคือชื่อที่พิมพ์ผิด ไม่ใช่ชีตที่ลืมสร้าง
+// ล็อกก่อนสร้าง สองคำขอที่มาพร้อมกันจะได้ไม่สร้างแท็บซ้ำ
+function createMissingSheet(name) {
+  const headers = SCHEMA[name];
+  if (!headers) throw new Error('ไม่พบชีต: ' + name);
+
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); }
+  catch (e) { throw new Error('ระบบกำลังเตรียมชีต ' + name + ' อยู่ ลองใหม่อีกครั้ง'); }
+
+  try {
+    const ss = getSS();
+    let sheet = ss.getSheetByName(name);   // อาจมีคนสร้างไปแล้วระหว่างรอล็อก
+    if (sheet) return sheet;
+
+    sheet = ss.insertSheet(name);
+    sheet.getRange(1, 1, 1, headers.length)
+      .setValues([headers])
+      .setFontWeight('bold')
+      .setFontColor('#FFFFFF')
+      .setBackground('#A96246');
+    sheet.setFrozenRows(1);
+    HEADERS_CHECKED[name] = true;
+    Logger.log('สร้างชีตใหม่ให้อัตโนมัติ: ' + name);
+    return sheet;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // ── เติมหัวคอลัมน์ที่ SCHEMA มีแต่ชีตยังไม่มี ───────────────

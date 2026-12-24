@@ -194,6 +194,7 @@ test('ทุก action ที่อ่านข้อมูลตอบ ok ใ�
   const readers = Object.keys(g.api.ROUTES)
     .filter(a => /^get/.test(a) && a !== 'getPayQR' && a !== 'getPayoutDetail' &&
                  a !== 'getMyCourseDetail' &&
+                 a !== 'getExpenseSlip' &&   // ต้องมีรายจ่ายที่แนบสลิปแล้ว มีเทสแยกใน section รายจ่าย
                  a !== 'getPhoto');   // ต้องมี id ของรูปที่มีอยู่จริง มีเทสแยกใน section รูปกิจกรรม
   const bad = [];
   readers.forEach(a => {
@@ -1771,6 +1772,252 @@ test('รูปประจำตัวผู้ฝึกสอน: ผู้ด
   const row = g.api.readAll('Photos').find(x => x.category === 'trainer');
   assert.ok(!g.call('getPhoto', { id: row.id }, parent(g)).ok);
   assert.ok(g.call('getPhoto', { id: row.id }, a).ok);
+});
+
+// ── รายจ่ายอื่นนอกจากค่าสอน ─────────────────────────────────
+
+function monthsAgo(today, n) {
+  let y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - n;
+  while (m < 1) { m += 12; y--; }
+  return y + '-' + String(m).padStart(2, '0');
+}
+
+// JPEG ปลอมที่ผ่านด่านตรวจไบต์ (FFD8FF นำหน้า ยาวเกิน 200 ไบต์)
+function fakeJpeg() {
+  const b = Buffer.alloc(400, 7);
+  b[0] = 0xFF; b[1] = 0xD8; b[2] = 0xFF;
+  return 'data:image/jpeg;base64,' + b.toString('base64');
+}
+
+function addExp(g, t, o) {
+  const today = g.call('getAccounting', {}, t).data.today;
+  return g.call('saveExpense', Object.assign({
+    date: today, categoryId: g.call('getExpenses', {}, t).data.cats[0].id,
+    title: 'ค่าเช่า', payee: 'บจก.ที่ดิน', method: 'cash', amount: 3000,
+  }, o || {}), t);
+}
+
+test('ชีตใหม่ที่ยังไม่มีในไฟล์ถูกสร้างให้เอง ไม่ใช่หน้าพังจนกว่าจะมีคนไปรัน repairSheets', () => {
+  const g = boot(); const t = admin(g);
+  ['Expenses', 'ExpenseCats', 'ExpenseRecurring'].forEach(n => delete g.book.sheets[n]);
+  const r = g.call('getLedger', {}, t);
+  assert.ok(r.ok, r.message);
+  assert.ok(g.book.sheets.Expenses, 'ชีต Expenses ไม่ถูกสร้าง');
+  assert.strictEqual(JSON.stringify(g.book.sheets.Expenses.rows[0]), JSON.stringify(g.api.SCHEMA.Expenses));
+  // ชื่อที่ไม่ได้อยู่ใน SCHEMA ยังต้องพังเหมือนเดิม เพราะเป็นชื่อที่พิมพ์ผิด
+  assert.throws(() => g.api.getSheet('ชีตที่ไม่มีจริง'), /ไม่พบชีต/);
+});
+
+test('คำสั่งรายจ่ายทุกตัวเป็นของผู้ดูแลศูนย์เท่านั้น', () => {
+  const g = boot();
+  const acts = ['getExpenses', 'saveExpense', 'deleteExpense', 'confirmRecurring', 'skipRecurring',
+    'uploadExpenseSlip', 'removeExpenseSlip', 'getExpenseSlip', 'getExpenseSetup',
+    'saveExpenseCategory', 'hideExpenseCategory', 'deleteExpenseCategory',
+    'saveRecurring', 'deleteRecurring'];
+  [parent(g), trainer(g)].forEach(who => acts.forEach(a => {
+    assert.strictEqual(g.call(a, {}, who).ok, false, a + ' เปิดให้ role อื่นเรียกได้');
+  }));
+});
+
+test('รายจ่ายอื่นถูกหักออกจากสรุปการเงินและเงินคงเหลือ ไม่นับซ้ำกับค่าสอน', () => {
+  const g = boot(); const t = admin(g);
+  const today = g.call('getAccounting', {}, t).data.today;
+  assert.ok(g.call('saveSettings', { systemStart: today.slice(0, 8) + '01', openingCash: '1000' }, t).ok);
+  const before = g.call('getLedger', {}, t).data;
+
+  assert.ok(addExp(g, t, { amount: 3000 }).ok);
+  const after = g.call('getLedger', {}, t).data;
+
+  assert.strictEqual(after.expense.other, before.expense.other + 3000);
+  assert.strictEqual(after.expense.teach, before.expense.teach, 'ค่าสอนเปลี่ยนทั้งที่ไม่ได้แตะ');
+  assert.strictEqual(after.expense.total, after.expense.teach + after.expense.other);
+  assert.strictEqual(after.net, after.income.total - after.expense.total);
+  assert.strictEqual(after.opening.cashNow, before.opening.cashNow - 3000);
+  const m = after.months[after.months.length - 1];
+  assert.strictEqual(m.expense, m.teach + m.other);
+  assert.strictEqual(m.net, m.income - m.expense);
+  assert.ok(after.byCategory.some(c => c.total === 3000 && c.id !== 'teach'));
+});
+
+test('ภาษีหัก ณ ที่จ่าย: ยอดที่ออกจากมือคือยอดหลังหัก ยอดก่อนหักเก็บไว้อธิบาย', () => {
+  const g = boot(); const t = admin(g);
+  assert.ok(addExp(g, t, { amount: 1000, withheldPct: 3 }).ok);
+  const row = g.call('getExpenses', {}, t).data.rows[0];
+  assert.strictEqual(row.amount, 970);
+  assert.strictEqual(row.gross, 1000);
+  assert.strictEqual(row.withheld, 30);
+});
+
+test('บันทึกรายจ่ายที่ข้อมูลผิดถูกตีกลับ', () => {
+  const g = boot(); const t = admin(g);
+  const today = g.call('getAccounting', {}, t).data.today;
+  const bad = o => assert.strictEqual(addExp(g, t, o).ok, false, JSON.stringify(o));
+  bad({ amount: 0 });
+  bad({ amount: -5 });
+  bad({ title: '  ' });
+  bad({ categoryId: 'teach' });          // ค่าสอนบันทึกที่หน้าจ่ายค่าสอน
+  bad({ categoryId: 'ไม่มีหมวดนี้' });
+  bad({ method: 'bitcoin' });
+  bad({ withheldPct: 99 });
+  bad({ date: '2999-01-01' });
+  bad({ date: 'เมื่อวาน' });
+  assert.ok(addExp(g, t, { date: today }).ok);
+});
+
+test('รายจ่ายในเดือนที่ปิดแล้ว เพิ่ม แก้ ย้ายออก ลบ ไม่ได้ ทั้งวันเดิมและวันใหม่', () => {
+  const g = boot(); const t = admin(g);
+  const today = g.call('getAccounting', {}, t).data.today;
+  const prev  = monthsAgo(today, 1);
+  const id    = addExp(g, t, { date: prev + '-10', amount: 500 }).data.id;
+  const cur   = addExp(g, t, { date: today, amount: 600 }).data.id;
+
+  assert.ok(g.call('saveSettings', { expenseSlipRule: 'none' }, t).ok);
+  const c = g.call('closeMonth', { ym: prev, anyway: true }, t);
+  assert.ok(c.ok, c.message);
+
+  assert.strictEqual(addExp(g, t, { date: prev + '-11' }).ok, false, 'เพิ่มเข้าเดือนที่ปิดได้');
+  assert.strictEqual(g.call('deleteExpense', { id }, t).ok, false, 'ลบจากเดือนที่ปิดได้');
+  const rows = g.call('getExpenses', {}, t).data.rows;
+  const old  = rows.find(r => r.id === id);
+  const edit = o => g.call('saveExpense', Object.assign({
+    id: old.id, date: old.date, categoryId: old.categoryId, title: old.title,
+    method: old.method, amount: old.amount }, o), t);
+  assert.strictEqual(edit({ amount: 999 }).ok, false, 'แก้ยอดในเดือนที่ปิดได้');
+  // ย้ายรายการของเดือนนี้เข้าไปเดือนที่ปิด และย้ายของเดือนที่ปิดออกมา ต้องกันทั้งสองทาง
+  assert.strictEqual(g.call('saveExpense', { id: cur, date: prev + '-12', categoryId: old.categoryId,
+    title: 'x', method: 'cash', amount: 600 }, t).ok, false, 'ย้ายเข้าเดือนที่ปิดได้');
+  assert.strictEqual(edit({ date: today }).ok, false, 'ย้ายออกจากเดือนที่ปิดได้');
+});
+
+test('หมวดรายจ่าย: ใช้แล้วลบไม่ได้ ซ่อนได้ ชื่อซ้ำและชื่อสงวนถูกกัน', () => {
+  const g = boot(); const t = admin(g);
+  const cats = g.call('getExpenseSetup', {}, t).data.cats;
+  assert.ok(cats.length >= 8, 'ไม่มีหมวดมาตรฐาน');
+  assert.strictEqual(g.call('getExpenseSetup', {}, t).data.cats.length, cats.length, 'หมวดถูกใส่ซ้ำ');
+
+  const used = cats[0], free = cats[cats.length - 1];
+  addExp(g, t, { categoryId: used.id });
+  assert.strictEqual(g.call('deleteExpenseCategory', { id: used.id }, t).ok, false);
+  assert.ok(g.call('hideExpenseCategory', { id: used.id, hidden: true }, t).ok);
+  assert.ok(g.call('getExpenses', {}, t).data.rows[0].categoryName, 'รายการเก่าหมวดหาย');
+  assert.ok(g.call('deleteExpenseCategory', { id: free.id }, t).ok);
+
+  assert.strictEqual(g.call('saveExpenseCategory', { name: used.name }, t).ok, false);
+  assert.strictEqual(g.call('saveExpenseCategory', { name: 'ค่าสอน' }, t).ok, false);
+  const nid = g.call('saveExpenseCategory', { name: 'ค่าประกัน' }, t).data.id;
+  assert.ok(g.call('saveExpenseCategory', { id: nid, name: 'ค่าประกันภัย' }, t).ok);
+});
+
+test('รายการประจำ: รอยืนยันก่อน ยืนยันได้ครั้งเดียว ข้ามได้ ลงเองเฉพาะยอดคงที่', () => {
+  const g = boot(); const t = admin(g);
+  const today = g.call('getAccounting', {}, t).data.today;
+  const cat = g.call('getExpenseSetup', {}, t).data.cats[1].id;
+
+  // วันที่ 1 ของทุกเดือนผ่านมาแล้วเสมอ ไม่ว่าเทสรันวันไหน
+  const rid = g.call('saveRecurring', { categoryId: cat, title: 'ค่าน้ำค่าไฟ', amount: 0, day: 1 }, t).data.id;
+  const e1 = g.call('getExpenses', {}, t).data;
+  const due = e1.pending.find(x => x.recurringId === rid);
+  assert.ok(due && due.varies, 'ไม่ขึ้นรอยืนยัน');
+  // ร่างไม่นับเป็นรายจ่าย
+  assert.ok(!e1.rows.some(r => r.recurringId === rid));
+  assert.strictEqual(g.call('getLedger', {}, t).data.expense.other, 0);
+
+  assert.strictEqual(g.call('confirmRecurring', { recurringId: rid, ym: due.ym, amount: 0 }, t).ok, false);
+  assert.ok(g.call('confirmRecurring', { recurringId: rid, ym: due.ym, amount: 720 }, t).ok);
+  assert.strictEqual(g.call('confirmRecurring', { recurringId: rid, ym: due.ym, amount: 720 }, t).ok, false,
+    'ยืนยันซ้ำแล้วเกิดรายการซ้ำ');
+  assert.strictEqual(g.call('getExpenses', {}, t).data.rows.filter(r => r.recurringId === rid).length, 1);
+
+  // ข้ามเดือนนี้
+  const rid2 = g.call('saveRecurring', { categoryId: cat, title: 'ค่าเช่า', amount: 3000, day: 1 }, t).data.id;
+  assert.ok(g.call('skipRecurring', { recurringId: rid2, ym: today.slice(0, 7) }, t).ok);
+  assert.ok(!g.call('getExpenses', {}, t).data.pending.some(x => x.recurringId === rid2));
+
+  // ลงเอง: ยอดไม่คงที่ตั้งไม่ได้ ยอดคงที่ลงให้ครั้งเดียวต่อเดือน
+  assert.strictEqual(g.call('saveRecurring', { categoryId: cat, title: 'x', amount: 0, day: 1, auto: true }, t).ok, false);
+  const rid3 = g.call('saveRecurring', { categoryId: cat, title: 'อินเทอร์เน็ต', amount: 799, day: 1, auto: true }, t).data.id;
+  for (let i = 0; i < 3; i++) g.call('getLedger', {}, t);
+  const posted = g.call('getExpenses', {}, t).data.rows.filter(r => r.recurringId === rid3);
+  assert.strictEqual(posted.length, 1, 'ลงเองซ้ำ ' + posted.length);
+  assert.strictEqual(posted[0].amount, 799);
+});
+
+test('วันที่ 31 ในเดือนที่สั้นกว่านั้นถอยเป็นวันสุดท้ายของเดือน', () => {
+  const g = boot();
+  assert.strictEqual(g.api.expDueDate('2026-02', 31), '2026-02-28');
+  assert.strictEqual(g.api.expDueDate('2028-02', 30), '2028-02-29');
+  assert.strictEqual(g.api.expDueDate('2026-04', 31), '2026-04-30');
+  assert.strictEqual(g.api.expDueDate('2026-05', 31), '2026-05-31');
+});
+
+test('สลิป: แนบ ดู ถอนได้ ไฟล์ไม่ใช่รูปถูกตีกลับ และการขาดสลิปขวางการปิดเดือน', () => {
+  const g = boot(); const t = admin(g);
+  const today = g.call('getAccounting', {}, t).data.today;
+  const prev  = monthsAgo(today, 1);
+  const id = addExp(g, t, { date: prev + '-10', amount: 2500 }).data.id;
+
+  assert.strictEqual(g.call('getExpenses', {}, t).data.stats.missingSlips, 1);
+  const blocked = g.call('closeMonth', { ym: prev, anyway: true }, t);
+  assert.strictEqual(blocked.ok, false);
+  assert.ok(/สลิป/.test(blocked.message), blocked.message);
+  assert.ok(g.call('getAccounting', {}, t).data.months.find(m => m.ym === prev).missingSlips === 1);
+
+  assert.strictEqual(g.call('uploadExpenseSlip', { id, full: 'data:text/plain;base64,AAAA' }, t).ok, false);
+  const up = g.call('uploadExpenseSlip', { id, full: fakeJpeg() }, t);
+  assert.ok(up.ok, up.message);
+  assert.ok(g.call('getExpenseSlip', { id }, t).data.dataUrl.indexOf('data:image/jpeg') === 0);
+  assert.strictEqual(g.call('getExpenses', {}, t).data.stats.missingSlips, 0);
+
+  assert.ok(g.call('removeExpenseSlip', { id }, t).ok);
+  assert.strictEqual(g.call('getExpenseSlip', { id }, t).ok, false);
+  g.call('uploadExpenseSlip', { id, full: fakeJpeg() }, t);
+
+  // เปลี่ยนกฎเป็นไม่บังคับก็ปิดได้ และกฎ 1,000 บาทกันเฉพาะยอดตั้งแต่นั้น
+  const ok = g.call('closeMonth', { ym: prev, anyway: true }, t);
+  assert.ok(ok.ok, ok.message);
+});
+
+test('รายการประจำที่ยังไม่ยืนยันขวางการปิดเดือน', () => {
+  const g = boot(); const t = admin(g);
+  const today = g.call('getAccounting', {}, t).data.today;
+  const prev  = monthsAgo(today, 1);
+  const cat = g.call('getExpenseSetup', {}, t).data.cats[0].id;
+  g.call('saveSettings', { expenseSlipRule: 'none' }, t);
+  g.call('saveRecurring', { categoryId: cat, title: 'ค่าเช่า', amount: 0, day: 5, startYm: prev }, t);
+  const r = g.call('closeMonth', { ym: prev, anyway: true }, t);
+  assert.strictEqual(r.ok, false);
+  assert.ok(/รายการประจำ/.test(r.message), r.message);
+});
+
+test('ลูกหนี้ในสรุปการเงินเท่ากับยอดค้างชำระในหน้ารับเงิน และแยกอายุหนี้ครบ', () => {
+  const g = boot(); const t = admin(g);
+  const owed = g.call('getIncomeBoard', {}, t).data.rows
+    .filter(r => r.status !== 'noprice' && r.due > 0);
+  const rc = g.call('getLedger', {}, t).data.receivable;
+  assert.strictEqual(rc.total, owed.reduce((n, r) => n + r.due, 0));
+  assert.strictEqual(rc.count, owed.length);
+  assert.strictEqual(rc.buckets.reduce((n, b) => n + b.total, 0), rc.total);
+  assert.strictEqual(rc.buckets.reduce((n, b) => n + b.items.length, 0), owed.length);
+  assert.strictEqual(rc.buckets.map(b => b.key).join(), 'd30,d60,d60p');
+});
+
+test('เงินรับล่วงหน้า = จ่ายแล้ว ลบ ราคา × คาบที่สอนแล้ว ÷ คาบทั้งหมด (ไม่ติดลบ)', () => {
+  const g = boot(); const t = admin(g);
+  const enr  = g.api.readAll('Enrollments');
+  const sess = g.api.readAll('Sessions');
+  let want = 0;
+  g.call('getIncomeBoard', {}, t).data.rows.forEach(r => {
+    const e = enr.find(x => String(x.id) === String(r.id));
+    const plan = Number(e.totalSessions) || 0;
+    if (!(plan > 0) || !(r.price > 0) || String(e.status) === 'closed') return;
+    const done = Math.min(plan, sess.filter(s => String(s.enrollmentId) === String(r.id)
+      && s.status === 'completed').length);
+    want += Math.max(0, r.paid - r.price * done / plan);
+  });
+  const d = g.call('getLedger', {}, t).data.deferred;
+  assert.ok(Math.abs(d.total - want) < 0.5, d.total + ' vs ' + want);
+  assert.strictEqual(d.items.reduce((n, i) => n + i.amount, 0) > 0, d.total > 0);
+  d.items.forEach(i => assert.ok(i.amount > 0 && i.done <= i.plan));
 });
 
 // ── สรุปผล ──────────────────────────────────────────────────
