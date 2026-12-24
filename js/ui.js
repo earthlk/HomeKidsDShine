@@ -276,6 +276,8 @@ const ICON = {
   // ธนบัตรกับลูกศรออก — เงินที่จ่ายออกจากศูนย์
   payout:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 014.5 6h10A1.5 1.5 0 0116 7.5v7A1.5 1.5 0 0114.5 16h-10A1.5 1.5 0 013 14.5z"/><circle cx="9.5" cy="11" r="2.1"/><path d="M19 11.5V5.5h-6M19 5.5l-4.5 4.5"/></svg>',
   // หน้ากระดาษกับแท่งตัวเลข — สรุปยอดรายเดือน
+  // ถุงช้อปปิ้ง — รายจ่ายอื่นนอกจากค่าสอน
+  expense:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg>',
   ledger:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 17v-3M12 17v-6M16 17v-4"/><path d="M8 7h8"/></svg>',
   people:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><path d="M16 5.5a3 3 0 010 5.6M17.5 20a6.4 6.4 0 00-2-4.6"/></svg>',
   receipt:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',

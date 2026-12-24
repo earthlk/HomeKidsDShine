@@ -10,7 +10,7 @@
 
 const Money = {
 
-  METHOD: { transfer: 'โอนเงิน', cash: 'เงินสด' },
+  METHOD: { transfer: 'โอนเงิน', cash: 'เงินสด', card: 'บัตรเครดิต' },
 
   FEE_LABEL: {
     noprice: 'ยังไม่ได้ตั้งราคา', unpaid: 'ยังไม่จ่าย',
@@ -44,6 +44,14 @@ const Money = {
       ['เดือนก่อน', `${py}-${pad(pm)}-01`, `${py}-${pad(pm)}-${pad(last(py, pm))}`],
       ['ปีนี้',     `${y}-01-01`, t],
     ];
+  },
+
+  // เดือนถัดไปของคีย์ YYYY-MM คำนวณจากตัวเลขตรง ๆ ไม่ผ่าน Date
+  nextYm(ym) {
+    let y = Number(String(ym).slice(0, 4));
+    let m = Number(String(ym).slice(5, 7)) + 1;
+    if (m > 12) { m = 1; y++; }
+    return y + '-' + String(m).padStart(2, '0');
   },
 
   // ชื่อเดือนไทยจากคีย์ YYYY-MM ตัดจากตัวหนังสือตรง ๆ

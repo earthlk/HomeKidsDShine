@@ -25,6 +25,7 @@ const Settings = {
   tab:      'center',
   trainers: null,   // อ่านเมื่อเปิดแท็บเงื่อนไขการจ้างเท่านั้น
   acct:     null,   // อ่านเมื่อเปิดแท็บรอบบัญชีเท่านั้น
+  exp:      null,   // อ่านเมื่อเปิดแท็บหมวดรายจ่ายเท่านั้น
 
   // ── รายการแท็บ ────────────────────────────────────────────
   // เรียงตามที่ใช้บ่อย ของที่ยังไม่ได้ทำไปอยู่ท้าย
@@ -93,6 +94,7 @@ const Settings = {
     // ยิงของที่ไม่ได้ใช้ไปคือทำให้ทุกคนที่เหลือรอนานขึ้นโดยเปล่าประโยชน์
     if (this.tab === 'hire' && !this.trainers) this.loadTrainers();
     if (this.tab === 'acct' && !this.acct)     this.loadAcct();
+    if (this.tab === 'expense' && !this.exp)   this.loadExp();
   },
 
   async loadTrainers() {
@@ -108,8 +110,10 @@ const Settings = {
     if (this.tab === 'acct') this.paintPanel();
   },
 
+  // แท็บที่ยังทำไม่เสร็จ ขึ้นป้าย "ยังไม่ได้ทำ" ที่ชื่อแท็บ
+  // ตอนนี้ไม่มีแท็บไหนค้างอยู่ในกลุ่มนี้ (หมวดรายจ่ายทำแล้ว)
   soon(id) {
-    return id === 'expense';
+    return false;
   },
 
   paintPanel() {
@@ -132,17 +136,14 @@ const Settings = {
         'ค่าสอนเป็นของคอร์ส ไม่ใช่ค่ากลางของศูนย์ เพราะว่ายน้ำกับศิลปะจ่ายไม่เท่ากัน ' +
         'และทับเป็นรายคนได้ที่หน้าผู้ฝึกสอน'),
       hire:    () => this.pHire(),
-      expense: () => this.pSoon('หมวดรายจ่ายและรายการประจำ',
-        'ตอนนี้รายจ่ายมีแต่ค่าสอน ซึ่งระบบคิดให้เองจากคาบที่สอนจริง',
-        ['หมวดรายจ่ายอื่น เช่น ค่าเช่า ค่าน้ำค่าไฟ อุปกรณ์',
-         'รายการประจำที่สร้างร่างให้ทุกเดือน',
-         'ที่เก็บสลิปใน Drive และกฎว่ายอดเท่าไหร่ต้องแนบสลิป']),
+      expense: () => this.pExpense(),
       receipt: () => this.pReceipt(),
       acct:    () => this.pAcct(),
     }[this.tab];
 
     box.innerHTML = fn ? fn() : '';
     this.bindPanel(box);
+    if (this.tab === 'expense') this.bindExpense(box);
   },
 
   // ── ตัวช่วยสร้างแถว ───────────────────────────────────────
@@ -427,12 +428,17 @@ const Settings = {
             <small>${m.current ? 'เดือนปัจจุบัน'
               : m.closed ? 'ปิดแล้ว · ' + UI.esc(UI.thaiDate(m.closedAt, 'short'))
               : 'ยังไม่ปิด' + (m.unconfirmed
-                  ? ' · มี ' + m.unconfirmed + ' รายการยังไม่ยืนยันเงินเข้า' : '')}</small></span>
+                  ? ' · มี ' + m.unconfirmed + ' รายการยังไม่ยืนยันเงินเข้า' : '')
+                + (m.pendingRecurring ? ' · มีรายการประจำ ' + m.pendingRecurring + ' รายการที่ยังไม่ยืนยัน' : '')
+                + (m.missingSlips ? ' · ยังไม่แนบสลิป ' + m.missingSlips + ' รายการ' : '')}</small></span>
         </span>
         ${m.current ? '<span class="irow__tag">กำลังเดิน</span>'
           : m.closed
             ? `<button class="irow__act" data-reopen="${UI.esc(m.ym)}">เปิดใหม่</button>`
-            : `<button class="irow__act${m.unconfirmed ? '' : ' irow__act--go'}"
+            : (m.pendingRecurring || m.missingSlips)
+              // หลังบ้านไม่ปิดให้อยู่แล้ว พาไปจัดการที่หน้ารายจ่ายเลย ไม่ต้องกดแล้วเจอข้อความเด้ง
+              ? `<button class="irow__act irow__act--go" data-go="expense">ไปจัดการที่หน้ารายจ่าย</button>`
+              : `<button class="irow__act${m.unconfirmed ? '' : ' irow__act--go'}"
                  data-close="${UI.esc(m.ym)}" data-busy="กำลังปิด">ปิดเดือน</button>`}
       </div>`).join('')}</div>
     <p class="fhint">ปิดได้เฉพาะเดือนที่ผ่านไปแล้ว ปิดเดือนที่ยังเดินอยู่คือล็อกตัวเอง
@@ -886,6 +892,160 @@ const Settings = {
     return this.panel(title, note,
       `<p class="sttext">${body}</p>
        <button class="btn btn--primary btn--sm" data-go="${page}">ไปหน้า${title}</button>`);
+  },
+
+
+  // ══════════════════════════════════════════════════════════
+  // หมวดรายจ่ายและรายการประจำ
+  // ══════════════════════════════════════════════════════════
+  async loadExp(force) {
+    if (force) this.exp = null;
+    const res = await API.call('getExpenseSetup');
+    this.exp = res.ok ? res.data : { cats: [], recurring: [], rule: 'all', error: res.message };
+    if (this.tab === 'expense') this.paintPanel();
+  },
+
+  pExpense() {
+    const e = this.exp;
+    if (!e) return '<p class="fhint">กำลังอ่านหมวดรายจ่าย…</p>';
+    if (e.error) return `<div class="notice notice--error">${UI.esc(e.error)}</div>`;
+
+    const cats = this.panel('หมวดรายจ่าย', 'หมวดเป็นตัวจัดกลุ่มในรายงาน',
+      '<div class="irows">' + e.cats.map(c => `
+        <div class="qrow">
+          <span style="flex:1;min-width:0">${UI.esc(c.name)}${c.hidden ? ' <span class="pchip">ซ่อนอยู่</span>' : ''}
+            <small>${c.count ? c.count + ' รายการ · รวม ' + UI.money(c.sum) + ' บาท' : 'ยังไม่เคยใช้'}</small></span>
+          <button class="irow__act" data-xcatname="${UI.esc(c.id)}">แก้ชื่อ</button>
+          ${c.locked || c.hidden
+            ? `<button class="irow__act" style="margin-left:4px"
+                 data-xcathide="${UI.esc(c.id)}" data-to="${c.hidden ? '' : '1'}">${c.hidden ? 'แสดง' : 'ซ่อน'}</button>`
+            : `<button class="irow__act" style="margin-left:4px" data-xcatdel="${UI.esc(c.id)}">ลบ</button>`}
+        </div>`).join('') + '</div>'
+      + `<div style="padding:var(--sp-3) 0 0"><button class="btn btn--ghost btn--sm" data-xcatadd>เพิ่มหมวด</button>
+         <p class="fhint">หมวดที่เคยใช้แล้วลบไม่ได้ ซ่อนได้อย่างเดียว ไม่งั้นรายการเก่าจะไม่มีหมวด
+           และรายงานย้อนหลังจะเปลี่ยนไปเอง</p></div>`);
+
+    const recs = this.panel('รายการประจำ', 'ขึ้นให้ยืนยันทุกเดือน',
+      (e.recurring.length ? '<div class="irows">' + e.recurring.map(r => `
+        <div class="qrow">
+          <span style="flex:1;min-width:0">${UI.esc(r.title)}${r.active ? '' : ' <span class="pchip">หยุดอยู่</span>'}
+            <small>${r.amount ? UI.money(r.amount) : 'ยอดไม่คงที่'} · ทุกวันที่ ${r.day}${
+              r.payee ? ' · ' + UI.esc(r.payee) : ''} · ${UI.esc(r.categoryName)}</small></span>
+          <span class="pchip${r.auto ? ' pchip--ok' : ''}">${r.auto ? 'ยืนยันอัตโนมัติ' : 'ยืนยันเอง'}</span>
+          <button class="irow__act" style="margin-left:var(--sp-2)" data-xrec="${UI.esc(r.id)}">แก้ไข</button>
+        </div>`).join('') + '</div>'
+        : '<p class="fhint">ยังไม่มีรายการประจำ</p>')
+      + `<div style="padding:var(--sp-3) 0 0"><button class="btn btn--ghost btn--sm" data-xrecadd>เพิ่มรายการประจำ</button>
+         <p class="fhint">ค่าเช่าที่ยอดคงที่ตั้งให้ยืนยันอัตโนมัติได้ แต่ค่าตั้งต้นคือถามก่อนเสมอ
+           เพราะค่าน้ำค่าไฟไม่เท่ากันทุกเดือน</p></div>`);
+
+    const slip = this.panel('ที่เก็บสลิป', 'ไฟล์แนบของรายจ่าย',
+      `<div class="fieldrow"><span class="fieldrow__k">ที่เก็บใน Drive
+          <small>ระบบสร้างและดูแลเอง ไม่แชร์ให้ใคร</small></span>
+        <span><b>Homey Kids D Shine - สลิปรายจ่าย</b></span></div>`
+      + this.srow('expenseSlipRule', 'บังคับแนบสลิป', 'ตั้งแต่ยอดเท่าไหร่ขึ้นไป', [
+          ['all', 'ทุกรายการ'], ['1000', 'ตั้งแต่ 1,000 บาทขึ้นไป'], ['none', 'ไม่บังคับ']])
+      + `<p class="fhint">ปิดเดือนไม่ได้ถ้ายังมีรายการที่ยังไม่แนบตามกฎนี้
+        สลิปเปิดดูได้เฉพาะผู้ดูแลศูนย์</p>`);
+
+    return cats + recs + slip;
+  },
+
+  bindExpense(box) {
+    const reload = () => { API.clearCache('getLedger'); return Settings.loadExp(true); };
+
+    box.querySelectorAll('[data-xcatadd]').forEach(b => { b.onclick = () => Settings.catForm(null); });
+    box.querySelectorAll('[data-xcatname]').forEach(b => {
+      b.onclick = () => Settings.catForm(b.dataset.xcatname);
+    });
+    box.querySelectorAll('[data-xcathide]').forEach(b => {
+      b.onclick = (e) => UI.run(e.currentTarget, 'กำลังบันทึก', async () => {
+        const r = await API.call('hideExpenseCategory', { id: b.dataset.xcathide, hidden: !!b.dataset.to });
+        if (!r.ok) return UI.toast(r.message, 'error');
+        await reload();
+      });
+    });
+    box.querySelectorAll('[data-xcatdel]').forEach(b => {
+      b.onclick = (e) => UI.run(e.currentTarget, 'กำลังลบ', async () => {
+        const r = await API.call('deleteExpenseCategory', { id: b.dataset.xcatdel });
+        if (!r.ok) return UI.toast(r.message, 'error');
+        UI.toast('ลบหมวดแล้ว');
+        await reload();
+      });
+    });
+    box.querySelectorAll('[data-xrecadd]').forEach(b => { b.onclick = () => Settings.recForm(null); });
+    box.querySelectorAll('[data-xrec]').forEach(b => {
+      b.onclick = () => Settings.recForm(b.dataset.xrec);
+    });
+  },
+
+  catForm(id) {
+    const c = id ? this.exp.cats.find(x => x.id === id) : null;
+    UI.openSheet(`
+      <div class="sheet__title">${c ? 'แก้ชื่อหมวด' : 'เพิ่มหมวดรายจ่าย'}</div>
+      ${People.finput('cn_name', 'ชื่อหมวด', c ? c.name : '', 'เช่น ค่าประกันภัย')}
+      <div class="sheet__actions">
+        <button class="btn btn--ghost" data-act="close">ยกเลิก</button>
+        <button class="btn btn--primary" data-act="save" data-busy="กำลังบันทึก">บันทึก</button>
+      </div>`);
+    People.bindSheet({
+      close: () => UI.closeSheet(),
+      save: async () => {
+        const r = await API.call('saveExpenseCategory', { id: id || undefined, name: People.val('cn_name') });
+        if (!r.ok) return UI.toast(r.message, 'error');
+        UI.closeSheet(); UI.toast('บันทึกหมวดแล้ว');
+        API.clearCache('getLedger');
+        Settings.loadExp(true);
+      },
+    });
+  },
+
+  recForm(id) {
+    const r = id ? this.exp.recurring.find(x => x.id === id) : null;
+    const cats = this.exp.cats.filter(c => !c.hidden || (r && r.categoryId === c.id));
+    UI.openSheet(`
+      <div class="sheet__title">${r ? 'แก้รายการประจำ' : 'เพิ่มรายการประจำ'}</div>
+      ${People.finput('rc_title', 'ชื่อรายการ', r ? r.title : '', 'เช่น ค่าเช่าสถานที่')}
+      <div class="frow">
+        ${People.fselect('rc_cat', 'หมวด', cats.map(c => [c.id, c.name]), r ? r.categoryId : (cats[0] || {}).id)}
+        ${People.fselect('rc_method', 'วิธีจ่าย',
+          [['transfer', 'โอนเงิน'], ['cash', 'เงินสด'], ['card', 'บัตรเครดิต']], r ? r.method : 'transfer')}
+      </div>
+      ${People.finput('rc_payee', 'จ่ายให้ใคร', r ? r.payee : '', 'ร้านหรือชื่อผู้รับเงิน')}
+      <div class="frow">
+        ${People.finput('rc_amount', 'ยอดคงที่', r && r.amount ? r.amount : '', 'เว้นว่างถ้ายอดไม่คงที่', 'number')}
+        ${People.finput('rc_day', 'ทุกวันที่', r ? r.day : '25', '1–31', 'number')}
+      </div>
+      ${People.fselect('rc_auto', 'การยืนยัน',
+        [['', 'ยืนยันเอง ถามก่อนทุกเดือน'], ['1', 'ยืนยันอัตโนมัติ (เฉพาะยอดคงที่)']], r && r.auto ? '1' : '')}
+      ${r ? People.fselect('rc_active', 'สถานะ', [['1', 'ใช้งานอยู่'], ['0', 'หยุดไว้']], r.active ? '1' : '0') : ''}
+      <p class="fhint">วันที่ 29–31 ในเดือนที่สั้นกว่านั้นจะถอยเป็นวันสุดท้ายของเดือน
+        รายการที่ลงไปแล้วไม่เปลี่ยนตามที่แก้ตรงนี้</p>
+      <div class="sheet__actions">
+        ${r ? '<button class="btn btn--ghost" data-act="del" data-busy="กำลังลบ">ลบ</button>' : ''}
+        <button class="btn btn--ghost" data-act="close">ยกเลิก</button>
+        <button class="btn btn--primary" data-act="save" data-busy="กำลังบันทึก">บันทึก</button>
+      </div>`);
+    const done = (msg) => { UI.closeSheet(); UI.toast(msg); API.clearCache('getLedger'); Settings.loadExp(true); };
+    People.bindSheet({
+      close: () => UI.closeSheet(),
+      save: async () => {
+        const res = await API.call('saveRecurring', {
+          id: id || undefined, title: People.val('rc_title'), categoryId: People.val('rc_cat'),
+          method: People.val('rc_method'), payee: People.val('rc_payee'),
+          amount: People.val('rc_amount'), day: People.val('rc_day'),
+          auto: !!People.val('rc_auto'), active: !r || People.val('rc_active') !== '0',
+        });
+        if (!res.ok) return UI.toast(res.message, 'error');
+        done('บันทึกรายการประจำแล้ว');
+      },
+      del: async () => {
+        if (!confirm('ลบรายการประจำนี้? รายจ่ายที่ลงไปแล้วยังอยู่ครบ แต่เดือนต่อไปจะไม่ขึ้นให้ยืนยันอีก')) return;
+        const res = await API.call('deleteRecurring', { id: id });
+        if (!res.ok) return UI.toast(res.message, 'error');
+        done('ลบรายการประจำแล้ว');
+      },
+    });
   },
 
   // ── แท็บที่ยังไม่ได้ทำ ────────────────────────────────────

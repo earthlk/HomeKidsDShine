@@ -912,6 +912,7 @@ add('admin', 'ledger', 'การเงินและบัญชี',
     </div>
     <div class="ftools__right">
       <button class="btn btn--ghost btn--sm">ส่งออกรายการ</button>
+      <button class="btn btn--ghost btn--sm">ส่งออกรายเดือน</button>
       <button class="btn btn--ghost btn--sm">ปิดเดือน</button>
     </div>
   </div>
@@ -922,9 +923,9 @@ add('admin', 'ledger', 'การเงินและบัญชี',
     <div class="lstrip__i"><span class="lstrip__k">รายจ่าย</span>
       <span class="lstrip__v lstrip__v--out">23,700</span><span class="lstrip__n">ค่าสอน 5,700 · อื่น 18,000</span></div>
     <div class="lstrip__i lstrip__i--net"><span class="lstrip__k">เงินสดคงเหลือ</span>
-      <span class="lstrip__v">5,100</span><span class="lstrip__n">ทั้งปี 2569</span></div>
+      <span class="lstrip__v">5,100</span><span class="lstrip__n">ตั้งแต่เริ่มใช้ระบบ 1 ส.ค. 69</span></div>
     <div class="lstrip__i lstrip__i--alert"><span class="lstrip__k">เงินรับล่วงหน้า</span>
-      <span class="lstrip__v">12,000</span><span class="lstrip__n">ยังไม่ได้สอน ยังใช้ไม่ได้</span></div>
+      <span class="lstrip__v">12,000</span><span class="lstrip__n">ยังไม่ได้สอน ยังใช้ไม่ได้ · ณ วันนี้</span></div>
   </div>
 
   <div class="two" style="margin-bottom:var(--sp-4)">
@@ -949,7 +950,7 @@ add('admin', 'ledger', 'การเงินและบัญชี',
     </table></div>
 
     <div class="panel">
-      <div class="panel__h">ลูกหนี้คงค้าง <span>แยกตามอายุหนี้</span></div>
+      <div class="panel__h">ลูกหนี้คงค้าง <span>ณ วันนี้ แยกตามอายุหนี้</span></div>
       <div class="qrow"><span>ไม่เกิน 30 วัน<small>น้องเดช 8,000</small></span>
         <span class="qrow__n qrow__n--ok">8,000</span></div>
       <div class="qrow"><span>31–60 วัน<small>น้องกันต์ 4,800</small></span>
@@ -958,12 +959,14 @@ add('admin', 'ledger', 'การเงินและบัญชี',
         <span class="qrow__n qrow__n--bad">4,200</span></div>
       <div class="qrow"><span><b>รวมลูกหนี้</b><small>6 รายการ</small></span>
         <span class="qrow__n qrow__n--bad">17,000</span></div>
+      <div style="padding:var(--sp-2) var(--sp-4) var(--sp-3)">
+        <button class="btn btn--ghost btn--sm">ไปหน้ารับเงิน</button></div>
     </div>
   </div>
 
   <div class="two">
     <div class="panel">
-      <div class="panel__h">รายจ่ายแยกหมวด <span>ของใหม่ ตอนนี้มีแต่ค่าสอน</span></div>
+      <div class="panel__h">รายจ่ายแยกหมวด <span>ในช่วงที่เลือก</span></div>
       ${[['ค่าสอน', 'จ่ายให้ผู้ฝึกสอน 2 รอบ', '5,700', 'ok'],
          ['ค่าเช่าสถานที่', 'เดือนละ 3,000 · 4 เดือน', '12,000', 'warn'],
          ['ค่าน้ำค่าไฟ', 'เฉลี่ยเดือนละ 700', '2,800', 'warn'],
@@ -975,7 +978,7 @@ add('admin', 'ledger', 'การเงินและบัญชี',
     </div>
 
     <div class="panel">
-      <div class="panel__h">เงินรับล่วงหน้า <span>รับมาแล้วแต่ยังไม่ได้สอน</span></div>
+      <div class="panel__h">เงินรับล่วงหน้า <span>รับมาแล้วแต่ยังไม่ได้สอน · ณ วันนี้</span></div>
       ${[['น้องพิม', 'ว่ายน้ำ · จ่ายครบ สอนไป 3 จาก 12 คาบ', '5,400'],
          ['น้องกันต์', 'เตรียมความพร้อม · สอนไป 2 จาก 16 คาบ', '3,600'],
          ['น้องปอ', 'ว่ายน้ำ · จ่ายครบ สอนไป 8 จาก 12 คาบ', '2,400'],
@@ -985,7 +988,26 @@ add('admin', 'ledger', 'การเงินและบัญชี',
       <div class="qrow"><span><b>รวมภาระค่าสอนคงค้าง</b>
         <small>ถ้าเลิกกิจการวันนี้ ต้องคืนหรือสอนให้ครบ</small></span>
         <span class="qrow__n qrow__n--bad">12,000</span></div>
+      <div style="padding:var(--sp-2) var(--sp-4) var(--sp-3)">
+        <p class="fhint">ไม่รวม 1 รายการที่ปิดไปกลางคัน (5,400 บาท)
+          ผู้ดูแลต้องตัดสินใจเองว่าคืนหรือไม่</p></div>
     </div>
+  </div>
+
+  <div class="ftools ftools--tight" style="margin-top:var(--sp-4)">
+    <div class="chipbar chipbar--tabs">
+      <button class="chipbtn is-on">รายการรับเงิน <span class="chipbtn__n">6</span></button>
+      <button class="chipbtn">รายการจ่าย <span class="chipbtn__n">12</span></button>
+    </div>
+  </div>
+  <div class="irows">
+    ${[['12 ธ.ค. 69', 'โอนเงิน', 'สุดา รุ่งเรือง', 'เตรียมความพร้อม · น้องกันต์ · อ้างอิง TRF-1201', '+4,800'],
+       ['14 พ.ย. 69', 'โอนเงิน', 'สุดา รุ่งเรือง', 'ว่ายน้ำเบื้องต้น · น้องมะลิ · อ้างอิง TRF-1033', '+1,800'],
+       ['17 ต.ค. 69', 'เงินสด', 'วิทยา ทองดี', 'ว่ายน้ำเบื้องต้น · น้องปอ · จ่ายครบทีเดียว', '+7,200']]
+      .map(r => `<div class="crow crow--flat">
+        <span class="crow__when"><b>${r[0]}</b><small>${r[1]}</small></span>
+        <span class="crow__main"><b>${r[2]}</b><small>${r[3]}</small></span>
+        <span class="crow__fee crow__fee--in">${r[4]}</span></div>`).join('')}
   </div>
 
   <p class="fhint fhint--foot">
@@ -1014,10 +1036,25 @@ add('admin', 'expense', 'รายจ่าย',
     <div class="lstrip__i"><span class="lstrip__k">รายจ่ายเดือนนี้</span>
       <span class="lstrip__v lstrip__v--out">5,520</span><span class="lstrip__n">3 รายการ</span></div>
     <div class="lstrip__i"><span class="lstrip__k">ประจำทุกเดือน</span>
-      <span class="lstrip__v">3,000</span><span class="lstrip__n">ค่าเช่า · ตั้งให้ซ้ำอัตโนมัติ</span></div>
+      <span class="lstrip__v">3,799</span><span class="lstrip__n">3 รายการ · ตั้งไว้ที่หน้าตั้งค่า</span></div>
     <div class="lstrip__i"><span class="lstrip__k">ยังไม่แนบหลักฐาน</span>
       <span class="lstrip__v lstrip__v--warn">2</span><span class="lstrip__n">ต้องมีก่อนปิดเดือน</span></div>
   </div>
+
+  <section class="panel" style="margin-bottom:var(--sp-4)">
+    <div class="panel__h">รอยืนยัน <span>รายการประจำ ยังไม่นับเป็นรายจ่าย</span></div>
+    ${[['ค่าเช่าสถานที่', '5 ธ.ค. 69 · บจก.ที่ดินสุขุมวิท', '3,000'],
+       ['ค่าน้ำค่าไฟ', '8 ธ.ค. 69 · การไฟฟ้านครหลวง · รอยอดจริง', '—']]
+      .map(([a, b, n]) => `<div class="qrow">
+        <span style="flex:1;min-width:0">${a}<small>${b}</small></span>
+        <span class="qrow__n qrow__n--warn">${n}</span>
+        <button class="irow__act irow__act--go" style="margin-left:var(--sp-2)">ยืนยัน</button>
+      </div>`).join('')}
+    <div style="padding:var(--sp-3) var(--sp-4)">
+      <p class="fhint">ร่างยังไม่นับเป็นรายจ่ายจนกว่าจะกดยืนยัน
+        เพราะค่าน้ำค่าไฟไม่เท่ากันทุกเดือน ถ้าลงให้เองด้วยยอดเดิมตัวเลขจะเพี้ยน</p>
+    </div>
+  </section>
 
   <div class="irows">
     ${EXPENSES.map((e, i) => `<div class="irow">
@@ -1028,13 +1065,13 @@ add('admin', 'expense', 'รายจ่าย',
           <small>${esc(e[0])}</small></span>
       </div>
       ${i < 2 ? '<button class="irow__act">แนบสลิป</button>'
-        : '<span class="irow__tag">มีสลิป</span>'}
+        : '<button class="irow__act irow__act--ghost">ดูสลิป</button>'}
     </div>`).join('')}
   </div>
 
   <p class="fhint fhint--foot">
-    หมวดแก้ได้ที่หน้าตั้งค่า รายการที่ตั้งเป็นประจำเดือนจะถูกสร้างให้อัตโนมัติทุกเดือน
-    แล้วรอให้ยืนยันยอดจริง ไม่ได้ลงบัญชีเองโดยไม่ถาม
+    หมวดแก้ได้ที่หน้าตั้งค่า รายการที่ตั้งเป็นประจำเดือนจะขึ้นให้ยืนยันทุกเดือน
+    ไม่ได้ลงบัญชีเองโดยไม่ถาม ยกเว้นรายการที่ยอดคงที่และตั้งให้ยืนยันอัตโนมัติไว้
   </p>`);
 
 // ─────────────────────────────── ตั้งค่า
@@ -1161,12 +1198,13 @@ add('admin', 'acct', 'ตั้งค่า — รอบบัญชีแล�
       <div class="panel">
         <div class="panel__h">ปิดเดือน <span>ล็อกแล้วบันทึกย้อนหลังเข้าเดือนนั้นไม่ได้</span></div>
         ${[['ธ.ค. 69', 'เดือนปัจจุบัน', ''],
-           ['พ.ย. 69', 'ยังไม่ปิด · มี 2 รายการยังไม่ยืนยันเงินเข้า', 'ปิดเดือน'],
+           ['พ.ย. 69', 'ยังไม่ปิด · มี 2 รายการยังไม่ยืนยันเงินเข้า · ยังไม่แนบสลิป 3 รายการ',
+            'ไปจัดการที่หน้ารายจ่าย'],
            ['ต.ค. 69', 'ยังไม่ปิด', 'ปิดเดือน'],
            ['ก.ย. 69', 'ปิดแล้ว · 31 ต.ค. 69', 'เปิดใหม่']]
           .map(([m, d, b]) => `<div class="qrow"><span>${m}<small>${d}</small></span>
-            ${b ? `<button class="irow__act${b === 'ปิดเดือน' && !/ยืนยัน/.test(d)
-                      ? ' irow__act--go' : ''}">${b}</button>`
+            ${b ? `<button class="irow__act${b === 'เปิดใหม่' || (b === 'ปิดเดือน' && /ยืนยัน/.test(d))
+                      ? '' : ' irow__act--go'}">${b}</button>`
                 : '<span class="irow__tag">กำลังเดิน</span>'}</div>`).join('')}
         <p class="fhint" style="padding:var(--sp-2) var(--sp-4) var(--sp-3)">
           ปิดได้เฉพาะเดือนที่ผ่านไปแล้ว ปิดเดือนที่ยังเดินอยู่คือล็อกตัวเองไม่ให้บันทึกเงินของวันนี้
@@ -1671,12 +1709,12 @@ add('admin', 'expform', 'บันทึกรายจ่าย',
         <details class="fold" open>
           <summary class="fold__sum">ตัวเลือกที่ไม่ได้ใช้ทุกครั้ง</summary>
           <div class="fieldrow"><span class="fieldrow__k">ตั้งเป็นรายการประจำ
-            <small>สร้างร่างให้ทุกเดือน รอให้ยืนยันยอดจริง</small></span>
-            <select class="field__input"><option>ทุกวันที่ 25 ของเดือน</option>
-            <option>ไม่ตั้ง</option></select></div>
+            <small>ขึ้นให้ยืนยันทุกเดือนตั้งแต่เดือนหน้า</small></span>
+            <select class="field__input"><option>ไม่ตั้ง</option>
+            <option>ทุกเดือน ตามวันที่จ่ายนี้</option></select></div>
           <div class="fieldrow"><span class="fieldrow__k">หักภาษี ณ ที่จ่าย
             <small>ถ้าหัก ยอดที่โอนจริงจะน้อยกว่ายอดรายจ่าย</small></span>
-            <select class="field__input"><option>ไม่หัก</option><option>หัก 3%</option>
+            <select class="field__input"><option>ไม่หัก</option><option>หัก 1%</option><option>หัก 3%</option>
             <option>หัก 5%</option></select></div>
           <div class="fieldrow"><span class="fieldrow__k">หมายเหตุ</span>
             <input class="field__input" placeholder="เช่น จ่ายล่วงหน้าสองเดือน"></div>
@@ -1723,7 +1761,7 @@ add('admin', 'expset', 'ตั้งค่า — หมวดรายจ่า
     </div>
     <div style="display:flex;flex-direction:column;gap:var(--sp-4);min-width:0">
       <div class="panel">
-        <div class="panel__h">หมวดรายจ่าย <span>ลากสลับลำดับได้</span></div>
+        <div class="panel__h">หมวดรายจ่าย <span>หมวดเป็นตัวจัดกลุ่มในรายงาน</span></div>
         ${[['ค่าเช่าสถานที่', 2, 12000], ['ค่าน้ำค่าไฟ', 2, 2800],
            ['อุปกรณ์และสื่อการสอน', 2, 3200], ['ค่าจ้างธุรการ', 0, 0],
            ['การตลาดและโฆษณา', 0, 0], ['ค่าธรรมเนียมธนาคาร', 0, 0],
@@ -1745,7 +1783,7 @@ add('admin', 'expset', 'ตั้งค่า — หมวดรายจ่า
       </div>
 
       <div class="panel">
-        <div class="panel__h">รายการประจำ <span>สร้างร่างให้ทุกเดือน</span></div>
+        <div class="panel__h">รายการประจำ <span>ขึ้นให้ยืนยันทุกเดือน</span></div>
         ${[['ค่าเช่าสถานที่', '3,000 · ทุกวันที่ 25 · โอนให้ บจก.ที่ดินสุขุมวิท', 'ยืนยันเอง'],
            ['ค่าน้ำค่าไฟ', 'ยอดไม่คงที่ · ทุกวันที่ 8 · การไฟฟ้านครหลวง', 'ยืนยันเอง'],
            ['ค่าอินเทอร์เน็ต', '799 · ทุกวันที่ 1 · ตัดบัตรอัตโนมัติ', 'ยืนยันอัตโนมัติ']]
@@ -1762,15 +1800,16 @@ add('admin', 'expset', 'ตั้งค่า — หมวดรายจ่า
       <div class="panel">
         <div class="panel__h">ที่เก็บสลิป <span>ไฟล์แนบของรายจ่าย</span></div>
         <div style="padding:var(--sp-3) var(--sp-4)">
-          <div class="fieldrow"><span class="fieldrow__k">โฟลเดอร์ใน Drive</span>
-            <input class="field__input" value="Homey Kids Ops / สลิปรายจ่าย"></div>
+          <div class="fieldrow"><span class="fieldrow__k">ที่เก็บใน Drive
+            <small>ระบบสร้างและดูแลเอง ไม่แชร์ให้ใคร</small></span>
+            <span><b>Homey Kids D Shine - สลิปรายจ่าย</b></span></div>
           <div class="fieldrow"><span class="fieldrow__k">บังคับแนบสลิป
             <small>ตั้งแต่ยอดเท่าไหร่ขึ้นไป</small></span>
             <select class="field__input"><option>ทุกรายการ</option>
             <option>ตั้งแต่ 1,000 บาทขึ้นไป</option><option>ไม่บังคับ</option></select></div>
           <p class="fhint">
             สลิปอยู่คนละที่กับชีต ใช้สิทธิ์ของบัญชีที่สคริปต์ทำงานในนามเหมือนกัน
-            ปิดเดือนไม่ได้ถ้ายังมีรายการที่ยังไม่แนบ
+            ปิดเดือนไม่ได้ถ้ายังมีรายการที่ยังไม่แนบตามกฎนี้ สลิปเปิดดูได้เฉพาะผู้ดูแลศูนย์
           </p>
         </div>
       </div>

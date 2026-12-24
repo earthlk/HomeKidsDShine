@@ -4767,3 +4767,29 @@ button.qrow:hover { background: var(--cream); }
   .iln__r { align-items: flex-end; text-align: right; }
   .iln__bar { max-width: none; }
 }
+
+/* ── หน้าการเงินและบัญชี: ตารางรายเดือนคู่กับกล่องลูกหนี้ ─────────────
+   .ltable มีระยะล่างของตัวเองอยู่แล้ว พออยู่ในแถว .two ซึ่งมีระยะล่างอีกชั้น
+   ช่องว่างระหว่างสองแถวจึงกว้างเป็นสองเท่า */
+.two > .ltable { margin-bottom: 0; align-self: start; }
+
+/* วันที่ในรายการรับ/จ่ายของสรุปการเงิน "12 ธ.ค. 69" กว้างกว่า 62px
+   เดิมล้นไปทับชื่อผู้ปกครอง */
+.crow.crow--flat { grid-template-columns: 88px 1fr auto; }
+@media (max-width: 860px) {
+  .crow.crow--flat { grid-template-columns: 76px 1fr auto; }
+}
+
+/* ── มือถือ: ตารางรายเดือนห้าคอลัมน์ต้องพอดีจอ ─────────────────────
+   เดิมมีสามคอลัมน์จึงพอดี ตอนนี้แยกค่าสอนกับรายจ่ายอื่นเป็นห้าคอลัมน์
+   คอลัมน์คงเหลือท้ายสุดโดนตัดทิ้ง ซึ่งเป็นคอลัมน์ที่คนมาดูมากที่สุด */
+@media (max-width: 860px) {
+  .ltable { overflow-x: auto; }
+  .ltable__t th,
+  .ltable__t td { padding: var(--sp-2) 6px; font-size: var(--t-xs); }
+  .ltable__t tbody th,
+  .ltable__t tfoot th { white-space: normal; min-width: 64px; }
+
+  /* ช่องวันที่ถูกบีบจนเหลือสองตัวอักษร อ่านไม่ออกว่าตั้งช่วงไหนอยู่ */
+  .daterange .field__input[type='date'] { min-width: 132px; }
+}

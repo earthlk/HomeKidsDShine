@@ -23,7 +23,8 @@ const NAV = {
     // รับเงินกับจ่ายค่าสอนเป็นงานที่ทำทุกวัน สรุปการเงินเปิดดูตอนปิดเดือน
     { id: 'income',   label: 'รับเงิน',        icon: 'wallet' },
     { id: 'payouts',  label: 'จ่ายค่าสอน',     icon: 'payout' },
-    { id: 'ledger',   label: 'สรุปการเงิน',    icon: 'ledger' },
+    { id: 'expense',  label: 'รายจ่าย',        icon: 'expense' },
+    { id: 'ledger',   label: 'การเงินและบัญชี', icon: 'ledger', short: 'การเงิน' },
     { id: 'receipt',  label: 'ใบเสร็จ',        icon: 'receipt' },
     { id: 'users',    label: 'ผู้ใช้งาน',      icon: 'gear' },
     { id: 'settings', label: 'ตั้งค่าศูนย์',    icon: 'sliders', short: 'ตั้งค่า' },
@@ -465,6 +466,7 @@ const App = {
     calendar: () => { Cal.who = ''; },
     activity: () => { Activity.who = ''; Activity.pCourse = 'all'; Activity.pChild = 'all'; },
     ledger:   () => { Ledger.from = ''; Ledger.to = ''; },
+    expense:  () => { Expenses.cat = 'all'; },
   },
 
   clearFilters(pageId) {
