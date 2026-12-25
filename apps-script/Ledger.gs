@@ -51,8 +51,14 @@ function inRange(iso, from, to) {
 
 // ── สรุปการเงิน ─────────────────────────────────────────────
 function getLedger(sess, p) {
+  // light = เปลี่ยนช่วงวันที่ในหน้าที่เปิดอยู่แล้ว ส่งเฉพาะของที่ขึ้นกับช่วงนั้น
+  // ลูกหนี้ เงินรับล่วงหน้า และยอดยกมาเป็นภาพ ณ วันนี้ หน้าเว็บถือไว้จากครั้งแรกแล้ว
+  // ไม่ต้องคิดซ้ำทุกครั้งที่กดเลื่อนเดือน (สองก้อนนั้นอ่านชีตใหญ่ที่สุดของหน้านี้)
+  const light = !!(p && p.light);
+
   // รายการประจำที่ตั้งให้ลงเองต้องลงก่อนอ่าน ไม่งั้นยอดรอบนี้ขาดไปจนกว่าจะมีใครเปิดหน้ารายจ่าย
-  autoPostRecurring();
+  // ครั้งแรกที่เปิดหน้าลงให้แล้ว การเลื่อนช่วงทีหลังไม่มีอะไรใหม่ให้ลง
+  if (!light) autoPostRecurring();
 
   const today = todayTH();
   const from  = String(p && p.from ? p.from : today.slice(0, 8) + '01').slice(0, 10);
@@ -97,11 +103,7 @@ function getLedger(sess, p) {
     .reduce((n, r) => n + r.amount, 0));
   const sumOut   = expRound(outRows.reduce((n, r) => n + r.amount, 0));
 
-  const settings = readAll(SHEET.SETTINGS);
-  const sMap = {};
-  settings.forEach(r => { sMap[String(r.id)] = r.value; });
-
-  return {
+  const out = {
     from:  from,
     to:    to,
     today: today,
@@ -116,22 +118,26 @@ function getLedger(sess, p) {
     byCategory: ledgerByCategory(outRows),
     inRows:  inRows,
     outRows: outRows,
-    // สองก้อนนี้เป็นภาพ ณ วันนี้ ไม่ขึ้นกับช่วงวันที่ที่เลือกดู
-    // หนี้ที่ค้างอยู่กับเงินที่รับมาล่วงหน้าเป็นของที่มีอยู่ตอนนี้ ไม่ใช่ของที่เกิดในช่วงนั้น
-    receivable: ledgerReceivable(),
-    deferred:   ledgerDeferred(),
-    center: {
-      name:  CENTER_NAME,
-      taxId: sMap.taxId || '',
-    },
-
-    // ยอดยกมาจากก่อนใช้ระบบ ถ้าไม่ใส่ เงินสดในลิ้นชักจริงจะมีอยู่
-    // แต่ระบบบอกว่าไม่มี และไม่มีอะไรบอกว่ามันไม่ตรง
-    //
-    // cashNow คิดจากทุกรายการตั้งแต่วันเริ่มใช้ระบบ ไม่ใช่เฉพาะช่วงที่กรองดูอยู่
-    // เพราะ "ตอนนี้มีเงินเท่าไร" ไม่ได้ขึ้นกับว่ากำลังเปิดดูเดือนไหน
-    opening: ledgerOpening(),
   };
+  if (light) return out;
+
+  const settings = readAll(SHEET.SETTINGS);
+  const sMap = {};
+  settings.forEach(r => { sMap[String(r.id)] = r.value; });
+
+  // สามก้อนนี้เป็นภาพ ณ วันนี้ ไม่ขึ้นกับช่วงวันที่ที่เลือกดู
+  // หนี้ที่ค้างอยู่กับเงินที่รับมาล่วงหน้าเป็นของที่มีอยู่ตอนนี้ ไม่ใช่ของที่เกิดในช่วงนั้น
+  out.receivable = ledgerReceivable();
+  out.deferred   = ledgerDeferred();
+  out.center = { name: CENTER_NAME, taxId: sMap.taxId || '' };
+
+  // ยอดยกมาจากก่อนใช้ระบบ ถ้าไม่ใส่ เงินสดในลิ้นชักจริงจะมีอยู่
+  // แต่ระบบบอกว่าไม่มี และไม่มีอะไรบอกว่ามันไม่ตรง
+  //
+  // cashNow คิดจากทุกรายการตั้งแต่วันเริ่มใช้ระบบ ไม่ใช่เฉพาะช่วงที่กรองดูอยู่
+  // เพราะ "ตอนนี้มีเงินเท่าไร" ไม่ได้ขึ้นกับว่ากำลังเปิดดูเดือนไหน
+  out.opening = ledgerOpening();
+  return out;
 }
 
 // ── รายจ่ายแยกหมวด ──────────────────────────────────────────

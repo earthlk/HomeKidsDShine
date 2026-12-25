@@ -2001,6 +2001,20 @@ test('ลูกหนี้ในสรุปการเงินเท่า�
   assert.strictEqual(rc.buckets.map(b => b.key).join(), 'd30,d60,d60p');
 });
 
+test('getLedger แบบ light ส่งเฉพาะของที่ขึ้นกับช่วง และตัวเลขช่วงเท่ากับแบบเต็ม', () => {
+  const g = boot(); const t = admin(g);
+  const full  = g.call('getLedger', {}, t).data;
+  const light = g.call('getLedger', { from: full.from, to: full.to, light: true }, t).data;
+  ['receivable', 'deferred', 'opening', 'center'].forEach(k => {
+    assert.ok(!(k in light), k + ' ต้องไม่อยู่ใน light');
+    assert.ok(k in full, k + ' ต้องอยู่ในแบบเต็ม');
+  });
+  assert.strictEqual(JSON.stringify(light.income), JSON.stringify(full.income));
+  assert.strictEqual(JSON.stringify(light.expense), JSON.stringify(full.expense));
+  assert.strictEqual(JSON.stringify(light.months), JSON.stringify(full.months));
+  assert.strictEqual(light.net, full.net);
+});
+
 test('เงินรับล่วงหน้า = จ่ายแล้ว ลบ ราคา × คาบที่สอนแล้ว ÷ คาบทั้งหมด (ไม่ติดลบ)', () => {
   const g = boot(); const t = admin(g);
   const enr  = g.api.readAll('Enrollments');

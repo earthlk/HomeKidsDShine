@@ -4793,3 +4793,72 @@ button.qrow:hover { background: var(--cream); }
   /* ช่องวันที่ถูกบีบจนเหลือสองตัวอักษร อ่านไม่ออกว่าตั้งช่วงไหนอยู่ */
   .daterange .field__input[type='date'] { min-width: 132px; }
 }
+
+/* ── หน้าการเงินและบัญชี: แถบเลือกช่วงเวลา ───────────────────── */
+.pbar { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; min-width: 0; }
+.pseg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  max-width: 100%;
+  overflow-x: auto;
+}
+.pseg__b {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: var(--t-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pseg__b:hover { color: var(--ink); }
+.pseg__b.is-on { background: var(--ink); color: var(--card); font-weight: 600; }
+.pstep {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card);
+}
+.pstep__t {
+  min-width: 150px;
+  padding: 0 var(--sp-2);
+  text-align: center;
+  font-family: var(--font-head);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.pstep__b {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--clay);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.pstep__b:hover:not(:disabled) { background: var(--clay-tint); }
+.pstep__b:disabled { color: var(--line); cursor: default; }
+.pcustom { display: inline-flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.pcustom .field__input[type='date'] { width: auto; flex: 0 0 auto; padding: 7px 10px; font-size: var(--t-sm); }
+
+/* ตัวเลขเดิมค้างไว้จางลงระหว่างรอช่วงใหม่ ไม่ล้างหน้า */
+#lgBody { transition: opacity .15s; }
+#lgBody.is-busy { opacity: .5; pointer-events: none; }
+@media (max-width: 860px) {
+  .pstep__t { min-width: 120px; }
+  .pseg__b { padding: 6px 11px; }
+}
+.pseg__b { padding: 6px 12px; }
+.pstep__t { min-width: 132px; }
+.ftools__right { margin-left: auto; }

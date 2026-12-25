@@ -902,13 +902,19 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
 add('admin', 'ledger', 'การเงินและบัญชี',
   'ของเดิมรู้จักรายจ่ายแค่ค่าสอน ตัวเลขคงเหลือจึงสูงเกินจริง และไม่แยกเงินที่รับมาแล้วแต่ยังไม่ได้สอน',
   () => `<div class="ftools">
-    <div class="daterange">
-      <input class="field__input" type="date" value="2026-01-01">
-      <span class="daterange__to">ถึง</span>
-      <input class="field__input" type="date" value="2026-11-26">
-      <span class="daterange__sep"></span>
-      <button class="chipbtn chipbtn--sm">เดือนนี้</button>
-      <button class="chipbtn chipbtn--sm is-on">ปีนี้</button>
+    <!-- เลือกช่วงเป็นแท็บ แล้วเลื่อนช่วงก่อน/ถัดไปด้วยลูกศร
+         เปลี่ยนช่วงแล้วตัวเลขข้างล่างเปลี่ยนในที่เดิม ไม่ล้างหน้าแล้วโหลดใหม่ทั้งหน้า
+         ลูกหนี้กับเงินรับล่วงหน้าเป็นภาพ ณ วันนี้ จึงไม่ต้องโหลดซ้ำตอนเลื่อนช่วง -->
+    <div class="pbar">
+      <div class="pseg">
+        ${['เดือน', 'ไตรมาส', 'ครึ่งปี', 'ทั้งปี', 'กำหนดเอง'].map(t =>
+          `<button class="pseg__b${t === 'ทั้งปี' ? ' is-on' : ''}">${t}</button>`).join('')}
+      </div>
+      <div class="pstep">
+        <button class="pstep__b">‹</button>
+        <span class="pstep__t">ปี 2569</span>
+        <button class="pstep__b" disabled>›</button>
+      </div>
     </div>
     <div class="ftools__right">
       <button class="btn btn--ghost btn--sm">ส่งออกรายการ</button>

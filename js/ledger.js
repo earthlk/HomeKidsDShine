@@ -19,46 +19,203 @@
 const Ledger = {
 
   data: null,
+  stat: null,        // ลูกหนี้ เงินรับล่วงหน้า ยอดยกมา: ภาพ ณ วันนี้ ได้มาครั้งเดียวตอนเปิดหน้า
   from: '',
   to:   '',
   tab:  'in',        // in = รายการรับเงิน | out = รายการจ่าย
+  mode: 'year',      // month | quarter | half | year | custom
+  anchor: '',        // วันใดก็ได้ในช่วงที่ดูอยู่ ใช้หาว่าเดือน/ไตรมาส/ปีไหน
+  seq: 0,            // เลขคำขอ ถ้ากดรัว ๆ ใช้เฉพาะคำตอบล่าสุด
+
+  // ── ช่วงเวลา ──────────────────────────────────────────────
+  // เดือน ไตรมาส ครึ่งปี ทั้งปี นับตามปฏิทิน (ไตรมาส 1 = ม.ค.–มี.ค.)
+  // ช่วงที่ยังไม่จบ (มีวันนี้อยู่ข้างใน) นับถึงวันนี้ ไม่ดึงเดือนอนาคตที่ว่างมาแสดง
+  MODES: [['month', 'เดือน'], ['quarter', 'ไตรมาส'], ['half', 'ครึ่งปี'],
+          ['year', 'ทั้งปี'], ['custom', 'กำหนดเอง']],
+  SPAN:  { month: 1, quarter: 3, half: 6, year: 12 },
+  MONTHS_FULL: ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
+                'กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'],
+
+  bounds(mode, anchor) {
+    const y = Number(anchor.slice(0, 4)), m = Number(anchor.slice(5, 7));
+    const n  = this.SPAN[mode];
+    const sm = mode === 'month' ? m : mode === 'quarter' ? 3 * Math.floor((m - 1) / 3) + 1
+             : mode === 'half' ? (m <= 6 ? 1 : 7) : 1;
+    const em = sm + n - 1;
+    const pad = v => String(v).padStart(2, '0');
+    const end = `${y}-${pad(em)}-${pad(new Date(y, em, 0).getDate())}`;
+    const t = UI.today();
+
+    let label;
+    if (mode === 'month')        label = this.MONTHS_FULL[sm - 1] + ' ' + (y + 543);
+    else if (mode === 'quarter') label = 'ไตรมาส ' + ((sm - 1) / 3 + 1) + ' / ' + (y + 543);
+    else if (mode === 'half')    label = (sm === 1 ? 'ครึ่งปีแรก ' : 'ครึ่งปีหลัง ') + (y + 543);
+    else                         label = 'ปี ' + (y + 543);
+
+    return { from: `${y}-${pad(sm)}-01`, to: end > t ? t : end, end, label };
+  },
+
+  // ขยับไปช่วงก่อน/ถัดไป คิดจากเลขเดือนตรง ๆ ไม่ผ่าน Date กันเดือนเลื่อน
+  shift(anchor, dir) {
+    const idx = Number(anchor.slice(0, 4)) * 12 + Number(anchor.slice(5, 7)) - 1
+              + dir * this.SPAN[this.mode];
+    return Math.floor(idx / 12) + '-' + String(idx % 12 + 1).padStart(2, '0') + '-01';
+  },
+
+  applyPeriod() {
+    const b = this.bounds(this.mode, this.anchor);
+    this.from = b.from;
+    this.to   = b.to;
+  },
 
   // ── ทางเข้าหน้า ───────────────────────────────────────────
+  // โครงหน้า (แถบช่วงเวลา + ตัวเลข) วาดครั้งเดียว เปลี่ยนช่วงแล้วเปลี่ยนแค่ตัวเลขข้างใน
+  // ไม่ล้างหน้าแล้วหมุนรอใหม่ทุกครั้ง
   async render(el) {
     // ค่าตั้งต้นเป็นปีนี้ ไม่ใช่เดือนนี้
     // เพราะคนเปิดหน้าสรุปมักอยากเห็นภาพรวมยาว ไม่ใช่แค่เดือนที่กำลังเดิน
-    if (!this.from) {
-      const y = UI.today().slice(0, 4);
-      this.from = y + '-01-01';
-      this.to   = UI.today();
-    }
+    if (!this.anchor) this.anchor = UI.today().slice(0, 7) + '-01';
+    if (this.mode !== 'custom' || !this.from) this.applyPeriod();
 
-    el.innerHTML = `<div id="lgBody">${UI.loading('กำลังรวมยอด')}</div>`;
-    const box = document.getElementById('lgBody');
+    el.innerHTML = `<div id="lgBar"></div><div id="lgBody">${UI.loading('กำลังรวมยอด')}</div>`;
+    this.paintBar();
 
+    const seq = ++this.seq;
     const res = await API.cached('getLedger', { from: this.from, to: this.to });
+    if (seq !== this.seq) return;
+    this.take(res, true);
+  },
+
+  // รับคำตอบจากหลังบ้าน full = ได้ของ ณ วันนี้มาด้วย เก็บไว้ใช้ตอนเปลี่ยนช่วง
+  take(res, full) {
+    const box = document.getElementById('lgBody');
+    if (!box) return;
+    box.classList.remove('is-busy');
+    box.removeAttribute('aria-busy');
+
     if (!res.ok) {
       box.innerHTML = `<div class="card"><div class="notice notice--error">${UI.esc(res.message)}</div></div>`;
       return;
     }
-
-    this.data = res.data;
+    if (full) {
+      this.stat = {
+        receivable: res.data.receivable, deferred: res.data.deferred,
+        opening: res.data.opening, center: res.data.center,
+      };
+    }
+    this.data = Object.assign({}, this.stat, res.data);
     this.paint(box);
+    this.prefetch();
+  },
+
+  // เปลี่ยนช่วง: ของเดิมค้างไว้จางลงระหว่างรอ แล้วสลับเป็นตัวเลขใหม่ทีเดียว
+  async change() {
+    this.paintBar();
+    const box = document.getElementById('lgBody');
+    if (!this.stat || !box) return this.render(document.getElementById('page'));
+
+    box.classList.add('is-busy');
+    box.setAttribute('aria-busy', 'true');
+    const seq = ++this.seq;
+    const res = await API.cached('getLedger', { from: this.from, to: this.to, light: true });
+    if (seq !== this.seq) return;           // มีคำสั่งใหม่กว่าแล้ว ทิ้งคำตอบเก่า
+    this.take(res, false);
+  },
+
+  // โหลดช่วงก่อนหน้า/ถัดไปรอไว้เงียบ ๆ กดลูกศรแล้วขึ้นทันที
+  prefetch() {
+    if (this.mode === 'custom') return;
+    clearTimeout(this._pf);
+    this._pf = setTimeout(() => {
+      [-1, 1].forEach(dir => {
+        const a = this.shift(this.anchor, dir);
+        const b = this.bounds(this.mode, a);
+        if (b.from > UI.today()) return;
+        API.cached('getLedger', { from: b.from, to: b.to, light: true });
+      });
+    }, 400);
+  },
+
+  paintBar() {
+    const bar = document.getElementById('lgBar');
+    if (!bar) return;
+    const custom = this.mode === 'custom';
+    const b = custom ? null : this.bounds(this.mode, this.anchor);
+    const atEnd = !custom && b.end >= UI.today();
+
+    bar.innerHTML = `
+      <div class="ftools">
+        <div class="pbar">
+          <div class="pseg" role="tablist" aria-label="ช่วงเวลา">
+            ${this.MODES.map(([k, t]) => `
+              <button class="pseg__b${this.mode === k ? ' is-on' : ''}" role="tab"
+                aria-selected="${this.mode === k}" data-mode="${k}">${t}</button>`).join('')}
+          </div>
+          ${custom ? `
+            <div class="pcustom">
+              <input class="field__input" type="date" id="lg_from" value="${UI.esc(this.from)}"
+                aria-label="ตั้งแต่วันที่">
+              <span class="daterange__to">–</span>
+              <input class="field__input" type="date" id="lg_to" value="${UI.esc(this.to)}"
+                aria-label="ถึงวันที่">
+            </div>` : `
+            <div class="pstep">
+              <button class="pstep__b" data-step="-1" aria-label="ช่วงก่อนหน้า">‹</button>
+              <span class="pstep__t" aria-live="polite">${UI.esc(b.label)}</span>
+              <button class="pstep__b" data-step="1" aria-label="ช่วงถัดไป"${atEnd ? ' disabled' : ''}>›</button>
+            </div>`}
+        </div>
+        <div class="ftools__right">
+          <button class="btn btn--ghost btn--sm" data-act="csvAll">ส่งออกรายการ</button>
+          <button class="btn btn--ghost btn--sm" data-act="csvMonth">ส่งออกรายเดือน</button>
+          <button class="btn btn--ghost btn--sm" data-act="closeMonths">ปิดเดือน</button>
+        </div>
+      </div>`;
+
+    bar.querySelectorAll('[data-mode]').forEach(x => {
+      x.onclick = () => {
+        const next = x.dataset.mode;
+        if (next === Ledger.mode) return;
+        // จากกำหนดเองกลับมาเป็นช่วงสำเร็จรูป ใช้ช่วงที่ดูอยู่เป็นหลัก
+        if (Ledger.mode === 'custom') Ledger.anchor = Ledger.to.slice(0, 7) + '-01';
+        Ledger.mode = next;
+        if (next !== 'custom') Ledger.applyPeriod();
+        Ledger.change();
+      };
+    });
+    bar.querySelectorAll('[data-step]').forEach(x => {
+      x.onclick = () => {
+        Ledger.anchor = Ledger.shift(Ledger.anchor, Number(x.dataset.step));
+        Ledger.applyPeriod();
+        Ledger.change();
+      };
+    });
+    if (custom) {
+      const read = () => {
+        const f = People.val('lg_from'), t = People.val('lg_to');
+        if (!f || !t) return;
+        if (t < f) { UI.toast('วันสิ้นสุดต้องไม่ก่อนวันเริ่ม', 'error'); return; }
+        if (f === Ledger.from && t === Ledger.to) return;
+        Ledger.from = f; Ledger.to = t;
+        Ledger.change();
+      };
+      bar.querySelector('#lg_from').onchange = read;
+      bar.querySelector('#lg_to').onchange = read;
+    }
+
+    bar.querySelector('[data-act="csvAll"]').onclick   = () => Ledger.exportAll();
+    bar.querySelector('[data-act="csvMonth"]').onclick = () => Ledger.exportMonths();
+    // ปิดเดือนทำที่เดียวกับที่เคยทำ (ตั้งค่า > รอบบัญชี) ไม่เขียนทางปิดเดือนที่สองขึ้นมาอีกทาง
+    // สองทางที่ปิดได้คือสองที่ที่กฎจะค่อย ๆ ต่างกันโดยไม่มีใครรู้
+    bar.querySelector('[data-act="closeMonths"]').onclick = () => {
+      Settings.tab = 'acct'; Settings.acct = null; App.go('settings');
+    };
   },
 
   paint(box) {
     const d = this.data;
 
     box.innerHTML = `
-      <div class="ftools">
-        ${Money.rangeHtml(this.from, this.to, 'lg')}
-        <div class="ftools__right">
-          <button class="btn btn--ghost btn--sm" data-act="csvAll">ส่งออกรายการ</button>
-          <button class="btn btn--ghost btn--sm" data-act="csvMonth">ส่งออกรายเดือน</button>
-          <button class="btn btn--ghost btn--sm" data-act="closeMonths">ปิดเดือน</button>
-        </div>
-      </div>
-
       <div class="lstrip">
         <div class="lstrip__i">
           <span class="lstrip__k">รายรับ</span>
@@ -97,19 +254,6 @@ const Ledger = {
         เพราะอัตราและสิทธิลดหย่อนเปลี่ยนทุกปีและขึ้นกับรูปแบบกิจการ
       </p>`;
 
-    Money.bindRange(box, 'lg', this, (from, to) => {
-      Ledger.from = from;
-      Ledger.to   = to;
-      Ledger.reload();
-    });
-
-    box.querySelector('[data-act="csvAll"]').onclick   = () => Ledger.exportAll();
-    box.querySelector('[data-act="csvMonth"]').onclick = () => Ledger.exportMonths();
-    // ปิดเดือนทำที่เดียวกับที่เคยทำ (ตั้งค่า > รอบบัญชี) ไม่เขียนทางปิดเดือนที่สองขึ้นมาอีกทาง
-    // สองทางที่ปิดได้คือสองที่ที่กฎจะค่อย ๆ ต่างกันโดยไม่มีใครรู้
-    box.querySelector('[data-act="closeMonths"]').onclick = () => {
-      Settings.tab = 'acct'; Settings.acct = null; App.go('settings');
-    };
     box.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => App.go(b.dataset.go); });
 
     box.querySelectorAll('[data-ltab]').forEach(b => {
