@@ -349,3 +349,109 @@ function ledgerExpenseRows(from, to) {
   rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   return rows;
 }
+
+
+// ── งานค้างบนแท็บภาพรวม ─────────────────────────────────────
+// ส่งเป็นตัวเลขล้วน ให้หน้าจอเขียนข้อความและพาไปทำต่อเอง
+// ทุกตัวนับจากข้อมูลจริง ไม่ใช่ค่าที่ใครติ๊กไว้ จึงหายไปเองเมื่อทำเสร็จ
+function getFinanceAlerts(sess) {
+  if (sess.role !== ROLE.ADMIN) throw new Error('ดูได้เฉพาะผู้ดูแลศูนย์');
+
+  const acct = getAccounting(sess);
+  const pend = pendingRecurring().filter(x => !x.locked);
+  const rule = expSlipRule();
+  const missing = readAll(SHEET.EXPENSES).filter(e =>
+    expSlipRequired(Number(e.amount || 0), rule) && !String(e.slipFileId || '')).length;
+
+  // เดือนที่ผ่านมาแล้วแต่ยังไม่ปิด นับเฉพาะเดือนที่มีรายการจริง
+  // เดือนว่างไม่มีอะไรให้ปิด ไม่ควรขึ้นเป็นงานค้าง
+  const nowYm = todayTH().slice(0, 7);
+  const unclosed = acct.months.filter(m => !m.closed && m.ym < nowYm && ledgerMonthHasActivity(m.ym));
+
+  const rc  = ledgerReceivable();
+  const old = rc.buckets.filter(b => b.key === 'd60p')[0] || { items: [], total: 0 };
+
+  return {
+    pendingRecurring: { count: pend.length, total: expRound(pend.reduce((n, x) => n + Number(x.amount || 0), 0)) },
+    missingSlips:     missing,
+    unclosedMonths:   unclosed.map(m => ({ ym: m.ym, label: m.label })),
+    unconfirmed:      acct.months.reduce((n, m) => n + Number(m.unconfirmed || 0), 0),
+    overdue:          { count: old.items.length, total: expRound(old.total) },
+  };
+}
+
+function ledgerMonthHasActivity(ym) {
+  const from = ym + '-01', to = ym + '-31';
+  return readAll(SHEET.FEEPAYMENTS).some(x => inRange(String(x.paidAt || '').slice(0, 10), from, to)) ||
+         readAll(SHEET.EXPENSES).some(x => inRange(String(x.date || '').slice(0, 10), from, to)) ||
+         readAll(SHEET.PAYOUTS).some(x => String(x.status) === PAYOUT_STATUS.PAID &&
+           inRange(String(x.paidAt || '').slice(0, 10), from, to));
+}
+
+// ── ภาษีหัก ณ ที่จ่าย ───────────────────────────────────────
+// สรุปเฉพาะที่ระบบมีข้อมูลจริง คือยอดที่หักไว้ตอนจ่ายค่าสอนกับรายจ่ายอื่น
+// ไม่คำนวณภาษีของศูนย์ เพราะอัตราและสิทธิลดหย่อนเปลี่ยนทุกปีและขึ้นกับรูปแบบกิจการ
+// ฐานภาษีคือยอดก่อนหัก = เงินที่จ่ายจริง + ยอดที่หักไว้
+function getFinanceTax(sess, p) {
+  if (sess.role !== ROLE.ADMIN) throw new Error('ดูได้เฉพาะผู้ดูแลศูนย์');
+  p = p || {};
+  const today = todayTH();
+  const to   = String(p.to   || today).slice(0, 10);
+  const from = String(p.from || to.slice(0, 4) + '-01-01').slice(0, 10);
+  if (from > to) throw new Error('วันเริ่มต้องไม่เกินวันสิ้นสุด');
+
+  const trainers = indexBy(readAll(SHEET.TRAINERS), 'id');
+  const cats = expCatMap();
+  const rows = [];
+
+  readAll(SHEET.PAYOUTS).forEach(r => {
+    const w = Number(r.withheld || 0);
+    if (String(r.status) !== PAYOUT_STATUS.PAID || !(w > 0)) return;
+    const date = String(r.paidAt || '').slice(0, 10);
+    if (!inRange(date, from, to)) return;
+    const net = Number(r.amount || 0);
+    rows.push({
+      date: date, source: 'teach', who: (trainers[String(r.trainerId)] || {}).name || '',
+      what: 'ค่าสอน ' + Number(r.classCount || 0) + ' คาบ',
+      base: expRound(net + w), pct: Number(r.withheldPct || 0), withheld: expRound(w),
+      net: expRound(net), reference: String(r.reference || ''),
+    });
+  });
+
+  readAll(SHEET.EXPENSES).forEach(e => {
+    const w = Number(e.withheld || 0);
+    if (!(w > 0)) return;
+    const date = String(e.date || '').slice(0, 10);
+    if (!inRange(date, from, to)) return;
+    const net = Number(e.amount || 0);
+    rows.push({
+      date: date, source: 'expense', who: String(e.payee || ''),
+      what: String(e.title || '') + ' (' + (cats[String(e.categoryId)] || 'ไม่มีหมวด') + ')',
+      base: expRound(net + w), pct: Number(e.withheldPct || 0), withheld: expRound(w),
+      net: expRound(net), reference: String(e.reference || ''),
+    });
+  });
+
+  rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+  const by = {};
+  rows.forEach(r => {
+    const k = r.who || '(ไม่ระบุผู้รับ)';
+    const x = by[k] || (by[k] = { who: k, count: 0, base: 0, withheld: 0 });
+    x.count++; x.base += r.base; x.withheld += r.withheld;
+  });
+  const byPayee = Object.keys(by).map(k => ({
+    who: k, count: by[k].count, base: expRound(by[k].base), withheld: expRound(by[k].withheld),
+  })).sort((a, b) => b.withheld - a.withheld);
+
+  return {
+    from: from, to: to,
+    total:    expRound(rows.reduce((n, r) => n + r.withheld, 0)),
+    base:     expRound(rows.reduce((n, r) => n + r.base, 0)),
+    count:    rows.length,
+    rate:     settingNum('withholding', 0),
+    vat:      setting('vatRegistered', '') === '1',
+    byPayee:  byPayee,
+    rows:     rows,
+  };
+}

@@ -18,30 +18,58 @@ const Expenses = {
   q:    '',
   slip: null,        // ไฟล์สลิปที่เลือกไว้ในกล่องบันทึก ส่งหลังบันทึกรายการสำเร็จ
 
-  // ── ทางเข้าหน้า ───────────────────────────────────────────
-  async render(el) {
-    el.innerHTML = `<div id="exBody">${UI.loading()}</div>`;
-    const box = document.getElementById('exBody');
+  // ── ทางเข้า ───────────────────────────────────────────────
+  // ไม่ใช่หน้าของตัวเองแล้ว เป็นแท็บ "รายจ่าย" ในหน้าการเงินและบัญชี
+  // range = ช่วงที่เลือกอยู่บนแถบด้านบนของหน้านั้น {from,to}
+  range: null,
+  host:  null,
 
-    const res = await API.call('getExpenses');
-    if (!res.ok) {
-      box.innerHTML = `<div class="card"><div class="notice notice--error">${UI.esc(res.message)}</div></div>`;
-      return;
+  async mount(box, range) {
+    this.host  = box;
+    this.range = range;
+    // ข้อมูลทุกรายการอ่านครั้งเดียวต่อการเปิดแท็บ เปลี่ยนช่วงวันที่แล้วกรองในเครื่อง ไม่ต้องรอหลังบ้านอีก
+    if (!this.data) {
+      box.innerHTML = `<div id="exBody">${UI.loading()}</div>`;
+      const ok = await this.ensure();
+      if (!ok) return;
     }
-    this.data = res.data;
-    this.paint(box);
+    box.innerHTML = '<div id="exBody"></div>';
+    this.paint(document.getElementById('exBody'));
   },
 
-  // หลังเขียนอะไรก็ตาม ตัวเลขในหน้าสรุปการเงินกับหน้ารอบบัญชีเปลี่ยนด้วย
-  // ล้างแคชของสองหน้านั้นทิ้ง ไม่งั้นกลับไปดูแล้วเห็นยอดเก่า
+  // อ่านข้อมูลถ้ายังไม่มี ใช้ทั้งตอนเปิดแท็บและตอนกดปุ่ม "บันทึกรายจ่าย" จากแท็บอื่น
+  async ensure() {
+    if (this.data) return true;
+    const res = await API.call('getExpenses');
+    if (!res.ok) {
+      if (this.host) this.host.innerHTML =
+        `<div class="card"><div class="notice notice--error">${UI.esc(res.message)}</div></div>`;
+      else UI.toast(res.message, 'error');
+      return false;
+    }
+    this.data = res.data;
+    return true;
+  },
+
+  // เปิดกล่องบันทึกจากที่ไหนก็ได้ (ปุ่มบนหัวหน้า) แม้ยังไม่เคยเปิดแท็บรายจ่าย
+  async openNew() {
+    if (!(await this.ensure())) return;
+    this.openForm();
+  },
+
+  // หลังเขียนอะไรก็ตาม ตัวเลขในทุกแท็บของหน้าการเงินเปลี่ยนด้วย
+  // ล้างแคชทิ้ง ไม่งั้นกลับไปดูแล้วเห็นยอดเก่า
   touched() {
     API.clearCache('getLedger');
     API.clearCache('getAccounting');
+    API.clearCache('getFinanceAlerts');
+    API.clearCache('getFinanceTax');
   },
 
   async reload() {
     this.touched();
-    await this.render(document.getElementById('page'));
+    this.data = null;
+    await Ledger.refresh();
   },
 
   catName(id) {
@@ -52,10 +80,11 @@ const Expenses = {
   // ── ตัวหน้า ───────────────────────────────────────────────
   paint(box) {
     const d = this.data;
+    const inRange = this.inRows();
 
     // แท็บหมวดมีเฉพาะหมวดที่มีรายการจริง หมวดว่างเต็มแถบแล้วไม่มีประโยชน์
     const counts = {};
-    d.rows.forEach(r => { counts[r.categoryId] = (counts[r.categoryId] || 0) + 1; });
+    inRange.forEach(r => { counts[r.categoryId] = (counts[r.categoryId] || 0) + 1; });
     const tabs = d.cats.filter(c => counts[c.id]);
     if (this.cat !== 'all' && !counts[this.cat]) this.cat = 'all';
 
@@ -63,7 +92,7 @@ const Expenses = {
       <div class="ftools">
         <div class="chipbar chipbar--tabs">
           <button class="chipbtn${this.cat === 'all' ? ' is-on' : ''}" data-xcat="all">
-            ทั้งหมด <span class="chipbtn__n">${d.rows.length}</span></button>
+            ทั้งหมด <span class="chipbtn__n">${inRange.length}</span></button>
           ${tabs.map(c => `
             <button class="chipbtn${this.cat === c.id ? ' is-on' : ''}" data-xcat="${UI.esc(c.id)}">
               ${UI.esc(c.name)} <span class="chipbtn__n">${counts[c.id]}</span></button>`).join('')}
@@ -71,21 +100,20 @@ const Expenses = {
         <div class="ftools__right">
           <input class="field__input ftools__q" type="search" id="exQ"
             placeholder="ค้นหารายการหรือผู้รับ" value="${UI.esc(this.q)}">
-          <button class="btn btn--primary btn--sm" id="exNew">บันทึกรายจ่าย</button>
         </div>
       </div>
 
       <div class="lstrip">
         <div class="lstrip__i">
-          <span class="lstrip__k">รายจ่ายเดือนนี้</span>
-          <span class="lstrip__v lstrip__v--out">${UI.money(d.stats.monthTotal)}</span>
-          <span class="lstrip__n">${d.stats.monthCount} รายการ</span>
+          <span class="lstrip__k">รายจ่ายในช่วงนี้</span>
+          <span class="lstrip__v lstrip__v--out">${UI.money(inRange.reduce((n, r) => n + r.amount, 0))}</span>
+          <span class="lstrip__n">${inRange.length} รายการ${this.teachNote()}</span>
         </div>
         <div class="lstrip__i">
           <span class="lstrip__k">ประจำทุกเดือน</span>
           <span class="lstrip__v">${UI.money(d.stats.recurring)}</span>
           <span class="lstrip__n">${d.stats.recurringCount
-            ? d.stats.recurringCount + ' รายการ · ตั้งไว้ที่หน้าตั้งค่า' : 'ยังไม่ได้ตั้งรายการประจำ'}</span>
+            ? d.stats.recurringCount + ' รายการ · ตั้งไว้ที่แท็บตั้งค่า' : 'ยังไม่ได้ตั้งรายการประจำ'}</span>
         </div>
         <div class="lstrip__i${d.stats.missingSlips ? ' lstrip__i--alert' : ''}">
           <span class="lstrip__k">ยังไม่แนบหลักฐาน</span>
@@ -99,14 +127,13 @@ const Expenses = {
       <div id="exList"></div>
 
       <p class="fhint fhint--foot">
-        หมวดแก้ได้ที่หน้าตั้งค่า รายการที่ตั้งเป็นประจำเดือนจะขึ้นให้ยืนยันทุกเดือน
+        หมวดแก้ได้ที่แท็บตั้งค่า รายการที่ตั้งเป็นประจำเดือนจะขึ้นให้ยืนยันทุกเดือน
         ไม่ได้ลงบัญชีเองโดยไม่ถาม ยกเว้นรายการที่ยอดคงที่และตั้งให้ยืนยันอัตโนมัติไว้
       </p>`;
 
     box.querySelectorAll('[data-xcat]').forEach(b => {
       b.onclick = () => { Expenses.cat = b.dataset.xcat; Expenses.paint(box); };
     });
-    document.getElementById('exNew').onclick = () => Expenses.openForm();
     document.getElementById('exQ').oninput = (e) => {
       Expenses.q = e.target.value;
       Expenses.paintList();
@@ -189,9 +216,21 @@ const Expenses = {
   },
 
   // ── รายการ ────────────────────────────────────────────────
+  // รายการที่อยู่ในช่วงวันที่ของแถบด้านบน ไม่ได้เลือกช่วง = ทั้งหมด
+  inRows() {
+    const g = this.range;
+    return this.data.rows.filter(r => !g || (r.date >= g.from && r.date <= g.to));
+  },
+
+  // ค่าสอนไม่อยู่ในแท็บนี้ แต่ตัวเลขรวมของช่วงมีค่าสอนด้วย บอกไว้ให้ไม่งงว่าทำไมไม่ตรงกับภาพรวม
+  teachNote() {
+    const t = Ledger.data && Ledger.data.expense ? Ledger.data.expense.teach : 0;
+    return t ? ' · ไม่รวมค่าสอน ' + UI.money(t) : '';
+  },
+
   visible() {
     const q = this.q.trim().toLowerCase();
-    return this.data.rows.filter(r =>
+    return this.inRows().filter(r =>
       (this.cat === 'all' || r.categoryId === this.cat) &&
       (!q || (r.title + ' ' + r.payee + ' ' + r.categoryName + ' ' + r.reference)
         .toLowerCase().indexOf(q) >= 0));
@@ -203,10 +242,10 @@ const Expenses = {
     const rows = this.visible();
 
     if (!rows.length) {
-      box.innerHTML = this.data.rows.length
+      box.innerHTML = this.inRows().length
         ? UI.empty('ไม่พบรายการที่ค้นหา', 'ลองเปลี่ยนหมวดหรือคำค้น')
-        : UI.empty('ยังไม่มีรายจ่าย',
-            'กด "บันทึกรายจ่าย" ด้านบนเพื่อเริ่ม ค่าสอนไม่ต้องใส่ที่นี่ ระบบนับให้เองจากหน้าจ่ายค่าสอน');
+        : UI.empty('ยังไม่มีรายจ่ายในช่วงนี้',
+            'กด "บันทึกรายจ่าย" มุมขวาบนเพื่อเริ่ม หรือเลือกช่วงวันที่อื่น ค่าสอนไม่ต้องใส่ที่นี่ ระบบนับให้เองจากหน้าจ่ายค่าสอน');
       return;
     }
 
@@ -448,4 +487,5 @@ const Expenses = {
   },
 };
 
-PAGES.expense = (el) => Expenses.render(el);
+// ทางเข้าเก่า (ลิงก์ที่บันทึกไว้ ปุ่ม data-go="expense") พาไปแท็บรายจ่ายในหน้าการเงินและบัญชี
+PAGES.expense = (el) => { Ledger.want = 'out'; return Ledger.render(el); };

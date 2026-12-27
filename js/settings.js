@@ -28,23 +28,31 @@ const Settings = {
   exp:      null,   // อ่านเมื่อเปิดแท็บหมวดรายจ่ายเท่านั้น
 
   // ── รายการแท็บ ────────────────────────────────────────────
-  // เรียงตามที่ใช้บ่อย ของที่ยังไม่ได้ทำไปอยู่ท้าย
+  // แบ่งสามกลุ่มตามว่าเป็นเรื่องของอะไร
+  //   app     = ตั้งค่าศูนย์ เฉพาะเรื่องของตัวโปรแกรม
+  //   finance = ตั้งค่าเรื่องเงินทั้งหมด อยู่ที่แท็บตั้งค่าในหน้าการเงินและบัญชี
+  //   acct    = รอบบัญชีและยอดยกมา อยู่ที่แท็บบัญชี ติดกับปุ่มปิดเดือนที่ใช้ค่าชุดเดียวกัน
+  // เครื่องมือวาดหน้า บันทึก และแถบบันทึกเป็นชุดเดียวกันทั้งสามที่ จึงใช้ร่วมกันโดยกรองตามกลุ่ม
+  scope: 'app',
+
+  TABS: [
+    ['center',   'ข้อมูลศูนย์',                  'app'],
+    ['rules',    'กฎของศูนย์',                   'app'],
+    ['notify',   'การแจ้งเตือน',                 'app'],
+    ['security', 'เครื่องและความปลอดภัย',         'app'],
+    ['storage',  'ที่เก็บข้อมูลและสำรอง',         'app'],
+    ['users',    'ผู้ใช้งาน',                    'app'],
+    ['privacy',  'ข้อมูลส่วนบุคคล',               'app'],
+    ['money',    'การรับเงิน',                   'finance'],
+    ['courses',  'คอร์สและราคา',                 'finance'],
+    ['hire',     'เงื่อนไขการจ้างผู้สอน',          'finance'],
+    ['expense',  'หมวดรายจ่าย',                  'finance'],
+    ['receipt',  'ใบเสร็จและใบกำกับภาษี',          'finance'],
+    ['acct',     'รอบบัญชีและยอดยกมา',            'acct'],
+  ],
+
   tabs() {
-    return [
-      ['center',   'ข้อมูลศูนย์'],
-      ['money',    'การรับเงิน'],
-      ['rules',    'กฎของศูนย์'],
-      ['notify',   'การแจ้งเตือน'],
-      ['security', 'เครื่องและความปลอดภัย'],
-      ['storage',  'ที่เก็บข้อมูลและสำรอง'],
-      ['users',    'ผู้ใช้งาน'],
-      ['privacy',  'ข้อมูลส่วนบุคคล'],
-      ['courses',  'คอร์สและราคา'],
-      ['hire',     'เงื่อนไขการจ้างผู้สอน'],
-      ['expense',  'หมวดรายจ่าย'],
-      ['receipt',  'ใบเสร็จและใบกำกับภาษี'],
-      ['acct',     'รอบบัญชีและยอดยกมา'],
-    ];
+    return this.TABS.filter(t => t[2] === this.scope).map(t => [t[0], t[1]]);
   },
 
   async render(el) {
@@ -65,19 +73,22 @@ const Settings = {
     this.info  = b.data;
     this.draft = {};
     this.bands = (b.data.bands || []).slice();
+    // แท็บที่จำไว้อาจเป็นของอีกกลุ่ม (เช่นเพิ่งดูแท็บการเงินแล้วมาเปิดตั้งค่าศูนย์)
+    if (!this.tabs().some(t => t[0] === this.tab)) this.tab = this.tabs()[0][0];
     this.paint(box);
   },
 
   paint(box) {
+    const tabs = this.tabs();
     box.innerHTML = `
-      <div class="set">
-        <nav class="set__nav" aria-label="หัวข้อการตั้งค่า">
-          ${this.tabs().map(([id, label]) => `
+      <div class="set${tabs.length < 2 ? ' set--solo' : ''}">
+        ${tabs.length < 2 ? '' : `<nav class="set__nav" aria-label="หัวข้อการตั้งค่า">
+          ${tabs.map(([id, label]) => `
             <button class="set__t${this.tab === id ? ' is-on' : ''}"
               data-stab="${id}" aria-current="${this.tab === id ? 'page' : 'false'}">
               ${label}${this.soon(id) ? '<span class="set__soon">ยังไม่ได้ทำ</span>' : ''}
             </button>`).join('')}
-        </nav>
+        </nav>`}
         <div class="set__body" id="stPanel"></div>
       </div>
       <div class="stbar" id="stBar"></div>`;
@@ -197,7 +208,11 @@ const Settings = {
       };
     });
     box.querySelectorAll('[data-go]').forEach(b => {
-      b.onclick = () => App.go(b.dataset.go);
+      b.onclick = () => {
+        // แท็บรายจ่ายอยู่ในหน้าการเงินและบัญชี ถ้าอยู่ในหน้านั้นอยู่แล้วแค่สลับแท็บ ไม่โหลดหน้าใหม่
+        if (b.dataset.go === 'expense' && document.getElementById('lgBody')) return Ledger.go('out');
+        App.go(b.dataset.go);
+      };
     });
 
     this.bindPreview(box);
@@ -437,7 +452,7 @@ const Settings = {
             ? `<button class="irow__act" data-reopen="${UI.esc(m.ym)}">เปิดใหม่</button>`
             : (m.pendingRecurring || m.missingSlips)
               // หลังบ้านไม่ปิดให้อยู่แล้ว พาไปจัดการที่หน้ารายจ่ายเลย ไม่ต้องกดแล้วเจอข้อความเด้ง
-              ? `<button class="irow__act irow__act--go" data-go="expense">ไปจัดการที่หน้ารายจ่าย</button>`
+              ? `<button class="irow__act irow__act--go" data-go="expense">ไปจัดการที่แท็บรายจ่าย</button>`
               : `<button class="irow__act${m.unconfirmed ? '' : ' irow__act--go'}"
                  data-close="${UI.esc(m.ym)}" data-busy="กำลังปิด">ปิดเดือน</button>`}
       </div>`).join('')}</div>
@@ -1246,7 +1261,7 @@ const Settings = {
   },
 };
 
-PAGES.settings = (el) => Settings.render(el);
+PAGES.settings = (el) => { Settings.scope = 'app'; return Settings.render(el); };
 
 // ใบตัวอย่างต้องย่อใหม่เมื่อหน้าต่างเปลี่ยนขนาด ไม่งั้นหมุนจอแล้วใบล้นหรือเล็กเกิน
 window.addEventListener("resize", () => {

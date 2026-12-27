@@ -152,7 +152,7 @@ const NAV = {
     ['att', 'เช็กชื่อ', 'check', 3], ['act', 'บันทึกกิจกรรม', 'note'],
     ['kids', 'เด็กและผู้ปกครอง', 'people'], ['trainer', 'ผู้ฝึกสอน', 'whistle'],
     ['course', 'คอร์ส', 'book'], ['income', 'รับเงิน', 'wallet'],
-    ['payout', 'จ่ายค่าสอน', 'payout'], ['expense', 'รายจ่าย', 'expense'],
+    ['payout', 'จ่ายค่าสอน', 'payout'],
     ['ledger', 'การเงินและบัญชี', 'ledger'],
     ['set', 'ตั้งค่า', 'gear'],
   ],
@@ -176,7 +176,12 @@ const WHO = {
 
 // ── โครงแอป ────────────────────────────────────────────────
 // desktop = แถบเมนูซ้าย · mobile = หัวบน + แท็บล่าง เหมือนของจริง
+// หน้าที่เป็นแท็บหรือหน้าย่อยของหน้าการเงินและบัญชี ไฮไลต์เมนูการเงินไว้
+const NAV_PARENT = { ledgerin: 'ledger', owed: 'ledger', tax: 'ledger', expense: 'ledger',
+  acct: 'ledger', hire: 'ledger', expset: 'ledger', receiptset: 'ledger', expform: 'ledger' };
+
 function shell(role, dev, pid, title, body) {
+  pid = NAV_PARENT[pid] || pid;
   const items = NAV[role];
   const [name, label] = WHO[role];
 

@@ -2001,6 +2001,42 @@ test('ลูกหนี้ในสรุปการเงินเท่า�
   assert.strictEqual(rc.buckets.map(b => b.key).join(), 'd30,d60,d60p');
 });
 
+test('งานค้างและสรุปภาษีหัก ณ ที่จ่าย: เฉพาะผู้ดูแล และนับตามข้อมูลจริง', () => {
+  const g = boot(); const t = admin(g);
+  ['getFinanceAlerts', 'getFinanceTax'].forEach(a => {
+    [trainer(g), parent(g)].forEach((tok, i) => {
+      assert.strictEqual(g.call(a, {}, tok).ok, false, a + ' ต้องปิดไม่ให้ ' + (i ? 'ผู้ปกครอง' : 'ผู้สอน'));
+    });
+  });
+
+  // ยังไม่มีอะไรหัก
+  let tax = g.call('getFinanceTax', { from: '2020-01-01', to: '2099-12-31' }, t).data;
+  const base0 = tax.count;
+
+  // รายจ่ายที่หัก 3% จากยอดก่อนหัก 10,000 -> จ่ายจริง 9,700 หัก 300
+  assert.ok(addExp(g, t, { title: 'ค่าจ้างออกแบบ', payee: 'ช่างภาพ', amount: 10000, gross: 10000, withheldPct: 3, withheld: 300 }).ok);
+  tax = g.call('getFinanceTax', { from: '2020-01-01', to: '2099-12-31' }, t).data;
+  assert.strictEqual(tax.count, base0 + 1);
+  const row = tax.rows.find(r => r.who === 'ช่างภาพ');
+  assert.ok(row, 'ต้องมีแถวของผู้รับเงินที่หักไว้');
+  assert.strictEqual(row.source, 'expense');
+  assert.strictEqual(row.base, row.withheld + row.net, 'ยอดก่อนหัก = ยอดที่หัก + ยอดจ่ายจริง');
+  assert.strictEqual(tax.byPayee.reduce((n, x) => n + x.withheld, 0), tax.total);
+  assert.strictEqual(tax.rows.reduce((n, r) => n + r.withheld, 0), tax.total);
+
+  // ช่วงที่ไม่มีรายการ
+  assert.strictEqual(g.call('getFinanceTax', { from: '2001-01-01', to: '2001-12-31' }, t).data.count, 0);
+  assert.strictEqual(g.call('getFinanceTax', { from: '2026-02-01', to: '2026-01-01' }, t).ok, false);
+
+  // งานค้าง: เป็นตัวเลขล้วน และเท่ากับที่หน้ารายจ่ายเห็น
+  const a = g.call('getFinanceAlerts', {}, t).data;
+  const ex = g.call('getExpenses', {}, t).data;
+  assert.strictEqual(a.missingSlips, ex.stats.missingSlips);
+  assert.strictEqual(a.pendingRecurring.count, ex.pending.filter(x => !x.locked).length);
+  assert.ok(Array.isArray(a.unclosedMonths));
+  assert.strictEqual(a.overdue.count, g.call('getLedger', {}, t).data.receivable.buckets.filter(b => b.key === 'd60p')[0].items.length);
+});
+
 test('getLedger แบบ light ส่งเฉพาะของที่ขึ้นกับช่วง และตัวเลขช่วงเท่ากับแบบเต็ม', () => {
   const g = boot(); const t = admin(g);
   const full  = g.call('getLedger', {}, t).data;

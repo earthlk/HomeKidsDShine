@@ -270,6 +270,46 @@ const QUEUE = `<div class="panel">
 const SCREENS = [];
 const add = (role, id, title, note, build) => SCREENS.push({ role, id, title, note, build });
 
+// ── หน้าการเงินและบัญชี: แท็บหัวข้อ + ตัวกรองช่วงวันที่ + ปุ่มบันทึกรายจ่าย ──
+// ตัวกรองช่วงวันที่โชว์เฉพาะแท็บที่ผลขึ้นกับช่วง (ภาพรวม รายรับ รายจ่าย ภาษี)
+// ค้างเป็นภาพ ณ วันนี้ บัญชีทำเป็นรายเดือน ตั้งค่าไม่เกี่ยวกับช่วง จึงไม่โชว์ตัวกรองให้เข้าใจผิด
+const HUB = [['overview', 'ภาพรวม'], ['in', 'รายรับ'], ['out', 'รายจ่าย', 3], ['owed', 'ค้าง'],
+             ['acct', 'บัญชี', 5], ['tax', 'ภาษี'], ['settings', 'ตั้งค่า']];
+const PERIOD_BAR = `<div class="pbar">
+    <div class="pseg">
+      ${['เดือน', 'ไตรมาส', 'ครึ่งปี', 'ทั้งปี', 'กำหนดเอง'].map(t =>
+        `<button class="pseg__b${t === 'ทั้งปี' ? ' is-on' : ''}">${t}</button>`).join('')}
+    </div>
+    <div class="pstep">
+      <button class="pstep__b">‹</button>
+      <span class="pstep__t">ปี 2569</span>
+      <button class="pstep__b" disabled>›</button>
+    </div>
+  </div>`;
+const hubHead = (on, period) => `<div class="fhub__head">
+  <nav class="fhub__tabs">
+    ${HUB.map(([id, t, n]) => `<button class="fhub__t${id === on ? ' is-on' : ''}">${t}${
+      n ? `<span class="fhub__n">${n}</span>` : ''}</button>`).join('')}
+  </nav>
+  <div class="fhub__tools">
+    ${period ? PERIOD_BAR : ''}
+    <button class="btn btn--primary btn--sm">บันทึกรายจ่าย</button>
+  </div>
+</div>`;
+
+// ── ตั้งค่า แยกสองที่ ──
+// ตั้งค่าศูนย์ = เรื่องของตัวโปรแกรมอย่างเดียว
+// ตั้งค่าเรื่องเงินทั้งหมดไปอยู่ที่แท็บตั้งค่าในหน้าการเงินและบัญชี
+// รอบบัญชีและยอดยกมาอยู่ที่แท็บบัญชี ติดกับปุ่มปิดเดือนที่ใช้ค่าชุดเดียวกัน
+const SET_APP = ['ข้อมูลศูนย์', 'กฎของศูนย์', 'การแจ้งเตือน', 'เครื่องและความปลอดภัย',
+                 'ที่เก็บข้อมูลและสำรอง', 'ผู้ใช้งาน', 'ข้อมูลส่วนบุคคล'];
+const SET_FIN = ['การรับเงิน', 'คอร์สและราคา', 'เงื่อนไขการจ้างผู้สอน', 'หมวดรายจ่าย',
+                 'ใบเสร็จและใบกำกับภาษี'];
+const setNav = (list, on) => `<div class="set__nav">
+      ${list.map(t => `<button class="set__t${t === on ? ' is-on' : ''}">${t}</button>`).join('')}
+    </div>`;
+
+
 // ─────────────────────────────── ภาพรวม
 ['admin', 'trainer', 'parent'].forEach(role => {
   add(role, 'home', 'ภาพรวม',
@@ -901,27 +941,16 @@ add('admin', 'trainer', 'ผู้ฝึกสอน',
 
 add('admin', 'ledger', 'การเงินและบัญชี',
   'ของเดิมรู้จักรายจ่ายแค่ค่าสอน ตัวเลขคงเหลือจึงสูงเกินจริง และไม่แยกเงินที่รับมาแล้วแต่ยังไม่ได้สอน',
-  () => `<div class="ftools">
-    <!-- เลือกช่วงเป็นแท็บ แล้วเลื่อนช่วงก่อน/ถัดไปด้วยลูกศร
-         เปลี่ยนช่วงแล้วตัวเลขข้างล่างเปลี่ยนในที่เดิม ไม่ล้างหน้าแล้วโหลดใหม่ทั้งหน้า
-         ลูกหนี้กับเงินรับล่วงหน้าเป็นภาพ ณ วันนี้ จึงไม่ต้องโหลดซ้ำตอนเลื่อนช่วง -->
-    <div class="pbar">
-      <div class="pseg">
-        ${['เดือน', 'ไตรมาส', 'ครึ่งปี', 'ทั้งปี', 'กำหนดเอง'].map(t =>
-          `<button class="pseg__b${t === 'ทั้งปี' ? ' is-on' : ''}">${t}</button>`).join('')}
-      </div>
-      <div class="pstep">
-        <button class="pstep__b">‹</button>
-        <span class="pstep__t">ปี 2569</span>
-        <button class="pstep__b" disabled>›</button>
-      </div>
-    </div>
-    <div class="ftools__right">
-      <button class="btn btn--ghost btn--sm">ส่งออกรายการ</button>
-      <button class="btn btn--ghost btn--sm">ส่งออกรายเดือน</button>
-      <button class="btn btn--ghost btn--sm">ปิดเดือน</button>
-    </div>
-  </div>
+  () => hubHead('overview', true) + `
+  <section class="panel alerts">
+    <div class="panel__h">งานค้าง <span>4 เรื่องที่รอทำ</span></div>
+    ${[['รายการประจำรอยืนยัน 1 รายการ', 'ค่าเช่า ค่าน้ำค่าไฟ ฯลฯ ยังไม่นับเป็นรายจ่ายจนกว่าจะยืนยัน', 'ไปยืนยัน'],
+       ['รายจ่ายยังไม่แนบสลิป 2 รายการ', 'ต้องแนบให้ครบก่อนปิดเดือน', 'ไปแนบสลิป'],
+       ['เงินโอนยังไม่ยืนยันว่าเข้าบัญชี 5 รายการ', 'เปิดแอปธนาคารดูแล้วติ๊กยืนยันที่แท็บบัญชี', 'ไปกระทบยอด'],
+       ['เดือนที่ยังไม่ปิด 4 เดือน', 'พ.ย. 69 · ต.ค. 69 · ก.ย. 69 · ส.ค. 69', 'ไปปิดเดือน']]
+      .map(([a, b, g]) => `<div class="qrow"><span style="flex:1;min-width:0">${a}<small>${b}</small></span>
+        <button class="irow__act irow__act--go">${g}</button></div>`).join('')}
+  </section>
 
   <div class="lstrip">
     <div class="lstrip__i"><span class="lstrip__k">รายรับ</span>
@@ -1000,11 +1029,25 @@ add('admin', 'ledger', 'การเงินและบัญชี',
     </div>
   </div>
 
-  <div class="ftools ftools--tight" style="margin-top:var(--sp-4)">
-    <div class="chipbar chipbar--tabs">
-      <button class="chipbtn is-on">รายการรับเงิน <span class="chipbtn__n">6</span></button>
-      <button class="chipbtn">รายการจ่าย <span class="chipbtn__n">12</span></button>
-    </div>
+  <p class="fhint fhint--foot">
+    ลูกหนี้กับเงินรับล่วงหน้าเป็นภาพ ณ วันนี้ ไม่เปลี่ยนตามช่วงที่เลือก
+    รายการละเอียดอยู่ในแท็บรายรับ รายจ่าย และค้าง ไฟล์ส่งออกอยู่ในแท็บภาษี
+  </p>`);
+
+
+// ─────────────────────────────── รายจ่าย
+add('admin', 'ledgerin', 'การเงิน › รายรับ',
+  'รายการที่รับแล้วตามช่วงที่เลือก แก้หรือรับเพิ่มทำที่หน้ารับเงิน แท็บนี้ไว้ดูและส่งออก',
+  () => hubHead('in', true) + `
+  <div class="lstrip lstrip--two">
+    <div class="lstrip__i"><span class="lstrip__k">รายรับในช่วงนี้</span>
+      <span class="lstrip__v lstrip__v--in">28,800</span><span class="lstrip__n">6 รายการ</span></div>
+    <div class="lstrip__i"><span class="lstrip__k">ยังค้างชำระ ณ วันนี้</span>
+      <span class="lstrip__v lstrip__v--warn">17,000</span><span class="lstrip__n">6 รายการ · ดูที่แท็บค้าง</span></div>
+  </div>
+  <div class="ftools ftools--tight">
+    <p class="fhint" style="margin:0">รายการที่รับแล้ว แก้หรือรับเพิ่มทำที่หน้ารับเงิน</p>
+    <div class="ftools__right"><button class="btn btn--ghost btn--sm">ไปหน้ารับเงิน</button></div>
   </div>
   <div class="irows">
     ${[['12 ธ.ค. 69', 'โอนเงิน', 'สุดา รุ่งเรือง', 'เตรียมความพร้อม · น้องกันต์ · อ้างอิง TRF-1201', '+4,800'],
@@ -1014,18 +1057,85 @@ add('admin', 'ledger', 'การเงินและบัญชี',
         <span class="crow__when"><b>${r[0]}</b><small>${r[1]}</small></span>
         <span class="crow__main"><b>${r[2]}</b><small>${r[3]}</small></span>
         <span class="crow__fee crow__fee--in">${r[4]}</span></div>`).join('')}
+  </div>`);
+
+add('admin', 'owed', 'การเงิน › ค้าง',
+  'ลูกหนี้กับเงินรับล่วงหน้าเป็นภาพ ณ วันนี้ จึงไม่มีตัวกรองช่วงวันที่ในแท็บนี้ แจกแจงทีละคน',
+  () => hubHead('owed', false) + `
+  <div class="lstrip lstrip--two">
+    <div class="lstrip__i"><span class="lstrip__k">ลูกหนี้คงค้าง</span>
+      <span class="lstrip__v lstrip__v--out">17,000</span><span class="lstrip__n">6 รายการ · ณ 26 พ.ย. 69</span></div>
+    <div class="lstrip__i"><span class="lstrip__k">เงินรับล่วงหน้า</span>
+      <span class="lstrip__v">12,000</span><span class="lstrip__n">4 รายการ · ยังไม่ได้สอน</span></div>
   </div>
+  <div class="two" style="margin-bottom:var(--sp-4)">
+    <section class="panel">
+      <div class="panel__h">ลูกหนี้ แยกตามอายุหนี้ <span>นับจากวันจ่ายครั้งล่าสุด หรือวันเริ่มเรียน</span></div>
+      ${[['ไม่เกิน 30 วัน', 'ok', '8,000', [['น้องเดช', 12, '8,000']]],
+         ['31–60 วัน', 'warn', '4,800', [['น้องกันต์', 41, '4,800']]],
+         ['เกิน 60 วัน', 'bad', '4,200', [['น้องมะลิ', 74, '1,800'], ['น้องฟาง', 66, '2,400']]]]
+        .map(([l, k, tot, items]) => `<div class="qrow qrow--head"><span><b>${l}</b>
+            <small>${items.length} ราย</small></span><span class="qrow__n qrow__n--${k}">${tot}</span></div>
+          ${items.map(([n, d, a]) => `<div class="qrow qrow--sub"><span>${n}<small>ค้างมา ${d} วัน</small></span>
+            <span class="qrow__n">${a}</span></div>`).join('')}`).join('')}
+      <div style="padding:var(--sp-2) var(--sp-4) var(--sp-3)">
+        <button class="btn btn--ghost btn--sm">ไปหน้ารับเงิน</button></div>
+    </section>
+    <section class="panel">
+      <div class="panel__h">เงินรับล่วงหน้า <span>รับมาแล้วแต่ยังไม่ได้สอน</span></div>
+      ${[['น้องพิม', 'ว่ายน้ำ · จ่ายครบ สอนไป 3 จาก 12 คาบ', '5,400'],
+         ['น้องกันต์', 'เตรียมความพร้อม · จ่ายบางส่วน สอนไป 2 จาก 16 คาบ', '3,600'],
+         ['น้องปอ', 'ว่ายน้ำ · จ่ายครบ สอนไป 8 จาก 12 คาบ', '2,400'],
+         ['น้องมะลิ', 'ว่ายน้ำ · จ่ายบางส่วน สอนไป 8 จาก 12 คาบ', '600']]
+        .map(([a, b, n]) => `<div class="qrow"><span>${a}<small>${b}</small></span>
+          <span class="qrow__n qrow__n--warn">${n}</span></div>`).join('')}
+      <div class="qrow"><span><b>รวมภาระค่าสอนคงค้าง</b>
+        <small>ถ้าเลิกกิจการวันนี้ ต้องคืนหรือสอนให้ครบ</small></span>
+        <span class="qrow__n qrow__n--bad">12,000</span></div>
+    </section>
+  </div>`);
 
-  <p class="fhint fhint--foot">
-    ระบบไม่คิดภาษีให้ เพราะอัตราและสิทธิลดหย่อนเปลี่ยนทุกปีและขึ้นกับรูปแบบกิจการ
-    หน้าที่ของหน้านี้คือรวมตัวเลขให้ถูกและส่งออกไฟล์ที่มีวันที่ คู่กรณี และเลขอ้างอิงครบ
-  </p>`);
+add('admin', 'tax', 'การเงิน › ภาษีและส่งออก',
+  'สรุปเฉพาะที่ระบบมีข้อมูลจริง คือยอดหัก ณ ที่จ่ายของค่าสอนกับรายจ่าย ไม่คำนวณภาษีของศูนย์ เพราะอัตราและสิทธิลดหย่อนเปลี่ยนทุกปี',
+  () => hubHead('tax', true) + `
+  <div class="lstrip lstrip--three">
+    <div class="lstrip__i"><span class="lstrip__k">ภาษีหัก ณ ที่จ่ายในช่วงนี้</span>
+      <span class="lstrip__v">540</span><span class="lstrip__n">3 รายการ · ผู้รับ 2 ราย</span></div>
+    <div class="lstrip__i"><span class="lstrip__k">ยอดก่อนหักที่เกี่ยวข้อง</span>
+      <span class="lstrip__v">18,000</span><span class="lstrip__n">ฐานที่ใช้คิดภาษี</span></div>
+    <div class="lstrip__i"><span class="lstrip__k">อัตราที่ตั้งไว้กับค่าสอน</span>
+      <span class="lstrip__v">3%</span><span class="lstrip__n">ไม่ได้จด VAT</span></div>
+  </div>
+  <div class="two" style="margin-bottom:var(--sp-4)">
+    <section class="panel">
+      <div class="panel__h">แยกตามผู้รับเงิน <span>เอาไปทำใบรับรองหัก ณ ที่จ่าย</span></div>
+      ${[['ครูแนน', '2 ครั้ง · ก่อนหัก 12,000', '360'], ['ช่างภาพ', '1 ครั้ง · ก่อนหัก 6,000', '180']]
+        .map(([a, b, n]) => `<div class="qrow"><span>${a}<small>${b}</small></span>
+          <span class="qrow__n qrow__n--warn">${n}</span></div>`).join('')}
+      <div class="qrow"><span><b>รวมที่หักไว้</b></span><span class="qrow__n qrow__n--bad">540</span></div>
+    </section>
+    <section class="panel">
+      <div class="panel__h">ส่งออกไฟล์ <span>CSV เปิดด้วย Excel ได้</span></div>
+      ${[['รายการหัก ณ ที่จ่าย', 'วันที่ ผู้รับ ยอดก่อนหัก อัตรา ยอดที่หัก ยอดที่จ่ายจริง'],
+         ['รายรับและรายจ่ายทั้งหมด', 'ทุกรายการในช่วงที่เลือก เรียงตามวันที่'],
+         ['สรุปรายเดือน', 'รายรับ ค่าสอน รายจ่ายอื่น คงเหลือ']]
+        .map(([a, b]) => `<div class="qrow"><span>${a}<small>${b}</small></span>
+          <button class="btn btn--ghost btn--sm">ส่งออก</button></div>`).join('')}
+      <div style="padding:var(--sp-2) var(--sp-4) var(--sp-3)">
+        <p class="fhint">ระบบไม่คิดภาษีของศูนย์ให้ เพราะอัตราและสิทธิลดหย่อนเปลี่ยนทุกปีและขึ้นกับรูปแบบกิจการ
+          ตั้งอัตราหัก ณ ที่จ่ายได้ที่แท็บตั้งค่า &gt; เงื่อนไขการจ้างผู้สอน</p>
+      </div>
+    </section>
+  </div>`);
 
-
-// ─────────────────────────────── รายจ่าย
-add('admin', 'expense', 'รายจ่าย',
+add('admin', 'expense', 'การเงิน › รายจ่าย',
   'ของใหม่ทั้งหน้า ตอนนี้ระบบรู้จักรายจ่ายแค่ค่าสอน ทำให้ตัวเลขคงเหลือสูงเกินจริงสี่เท่า',
-  () => `<div class="ftools">
+  () => hubHead('out', true) + `
+  <div class="notice notice--info" style="margin-bottom:var(--sp-3)">
+    ค่าสอนที่จ่ายแล้วในช่วงนี้ 5,700 บาท ไม่ได้อยู่ในรายการข้างล่าง ระบบนับให้เองจากหน้าจ่ายค่าสอน
+    <button class="btn btn--ghost btn--sm" style="margin-left:var(--sp-2)">ไปหน้าจ่ายค่าสอน</button>
+  </div>
+  <div class="ftools">
     <div class="chipbar chipbar--tabs">
       <button class="chipbtn is-on">ทั้งหมด <span class="chipbtn__n">6</span></button>
       <button class="chipbtn">ค่าเช่า <span class="chipbtn__n">2</span></button>
@@ -1034,7 +1144,6 @@ add('admin', 'expense', 'รายจ่าย',
     </div>
     <div class="ftools__right">
       <input class="field__input ftools__q" type="search" placeholder="ค้นหารายการหรือผู้รับ">
-      <button class="btn btn--primary btn--sm">บันทึกรายจ่าย</button>
     </div>
   </div>
 
@@ -1042,7 +1151,7 @@ add('admin', 'expense', 'รายจ่าย',
     <div class="lstrip__i"><span class="lstrip__k">รายจ่ายเดือนนี้</span>
       <span class="lstrip__v lstrip__v--out">5,520</span><span class="lstrip__n">3 รายการ</span></div>
     <div class="lstrip__i"><span class="lstrip__k">ประจำทุกเดือน</span>
-      <span class="lstrip__v">3,799</span><span class="lstrip__n">3 รายการ · ตั้งไว้ที่หน้าตั้งค่า</span></div>
+      <span class="lstrip__v">3,799</span><span class="lstrip__n">3 รายการ · ตั้งไว้ที่แท็บตั้งค่า</span></div>
     <div class="lstrip__i"><span class="lstrip__k">ยังไม่แนบหลักฐาน</span>
       <span class="lstrip__v lstrip__v--warn">2</span><span class="lstrip__n">ต้องมีก่อนปิดเดือน</span></div>
   </div>
@@ -1076,7 +1185,7 @@ add('admin', 'expense', 'รายจ่าย',
   </div>
 
   <p class="fhint fhint--foot">
-    หมวดแก้ได้ที่หน้าตั้งค่า รายการที่ตั้งเป็นประจำเดือนจะขึ้นให้ยืนยันทุกเดือน
+    หมวดแก้ได้ที่แท็บตั้งค่า รายการที่ตั้งเป็นประจำเดือนจะขึ้นให้ยืนยันทุกเดือน
     ไม่ได้ลงบัญชีเองโดยไม่ถาม ยกเว้นรายการที่ยอดคงที่และตั้งให้ยืนยันอัตโนมัติไว้
   </p>`);
 
@@ -1084,11 +1193,7 @@ add('admin', 'expense', 'รายจ่าย',
 add('admin', 'set', 'ตั้งค่า',
   'รวมค่าตั้งที่กระจายอยู่สามที่มาไว้ที่เดียว ผู้ใช้งานย้ายมาเป็นแท็บหนึ่ง',
   () => `<div class="set">
-    <div class="set__nav">
-      ${['ข้อมูลศูนย์', 'การรับเงิน', 'ผู้ใช้งาน', 'ผู้ฝึกสอนและบัญชีจ่าย', 'คอร์สและราคา',
-         'กฎของศูนย์', 'การแจ้งเตือน', 'ข้อมูลส่วนบุคคล', 'สำรองข้อมูล']
-        .map((t, i) => `<button class="set__t${i === 5 ? ' is-on' : ''}">${t}</button>`).join('')}
-    </div>
+    ${setNav(SET_APP, 'กฎของศูนย์')}
     <div class="panel">
       <div class="panel__h">กฎของศูนย์ <span>ของใหม่ ตอนนี้ยังไม่มีที่ตั้ง</span></div>
       <div style="padding:var(--sp-3) var(--sp-4)">
@@ -1111,14 +1216,10 @@ add('admin', 'set', 'ตั้งค่า',
     </div>
   </div>`);
 
-add('admin', 'hire', 'ตั้งค่า — เงื่อนไขการจ้างผู้สอน',
+add('admin', 'hire', 'การเงิน › ตั้งค่า › เงื่อนไขการจ้างผู้สอน',
   'เลือกรูปแบบได้ตามจริง ตั้งเป็นค่ากลางของศูนย์แล้วทับเป็นรายคนได้',
-  () => `<div class="set">
-    <div class="set__nav">
-      ${['ข้อมูลศูนย์', 'การรับเงิน', 'ผู้ใช้งาน', 'เงื่อนไขการจ้างผู้สอน', 'หมวดรายจ่าย',
-         'รอบบัญชีและยอดยกมา', 'กฎของศูนย์', 'การแจ้งเตือน', 'ข้อมูลส่วนบุคคล']
-        .map((t, i) => `<button class="set__t${i === 3 ? ' is-on' : ''}">${t}</button>`).join('')}
-    </div>
+  () => hubHead('settings', false) + `<div class="set">
+    ${setNav(SET_FIN, 'เงื่อนไขการจ้างผู้สอน')}
     <div style="display:flex;flex-direction:column;gap:var(--sp-4);min-width:0">
       <div class="panel">
         <div class="panel__h">รูปแบบการจ้าง <span>ค่ากลางของศูนย์</span></div>
@@ -1170,14 +1271,9 @@ add('admin', 'hire', 'ตั้งค่า — เงื่อนไขกา�
     </div>
   </div>`);
 
-add('admin', 'acct', 'ตั้งค่า — รอบบัญชีและยอดยกมา',
+add('admin', 'acct', 'การเงิน › บัญชี (ปิดเดือน กระทบยอด ยอดยกมา)',
   'สามอย่างที่ขาดแล้วทำให้ตัวเลขผิด ยอดตั้งต้น การล็อกเดือน และการยืนยันว่าเงินเข้าจริง',
-  () => `<div class="set">
-    <div class="set__nav">
-      ${['ข้อมูลศูนย์', 'การรับเงิน', 'ผู้ใช้งาน', 'เงื่อนไขการจ้างผู้สอน', 'หมวดรายจ่าย',
-         'รอบบัญชีและยอดยกมา', 'กฎของศูนย์', 'การแจ้งเตือน', 'ข้อมูลส่วนบุคคล']
-        .map((t, i) => `<button class="set__t${i === 5 ? ' is-on' : ''}">${t}</button>`).join('')}
-    </div>
+  () => hubHead('acct', false) + `<div class="set set--solo">
     <div style="display:flex;flex-direction:column;gap:var(--sp-4);min-width:0">
       <!-- ยอดยกมาตั้งที่หน้าเริ่มต้นระบบ ไม่ได้ตั้งซ้ำที่นี่
            มันเป็นของที่ใส่ครั้งเดียวตอนย้ายเข้าระบบ ไม่ใช่ค่าที่ปรับเรื่อย ๆ
@@ -1205,7 +1301,7 @@ add('admin', 'acct', 'ตั้งค่า — รอบบัญชีแล�
         <div class="panel__h">ปิดเดือน <span>ล็อกแล้วบันทึกย้อนหลังเข้าเดือนนั้นไม่ได้</span></div>
         ${[['ธ.ค. 69', 'เดือนปัจจุบัน', ''],
            ['พ.ย. 69', 'ยังไม่ปิด · มี 2 รายการยังไม่ยืนยันเงินเข้า · ยังไม่แนบสลิป 3 รายการ',
-            'ไปจัดการที่หน้ารายจ่าย'],
+            'ไปจัดการที่แท็บรายจ่าย'],
            ['ต.ค. 69', 'ยังไม่ปิด', 'ปิดเดือน'],
            ['ก.ย. 69', 'ปิดแล้ว · 31 ต.ค. 69', 'เปิดใหม่']]
           .map(([m, d, b]) => `<div class="qrow"><span>${m}<small>${d}</small></span>
@@ -1367,11 +1463,7 @@ add('admin', 'setup', 'ตัวช่วยติดตั้งครั้ง
 add('admin', 'devices', 'ตั้งค่า — เครื่องและความปลอดภัย',
   'เว็บเปิดสาธารณะอยู่แล้ว ด่านจริงคือรหัสผ่าน จึงเพิ่มการยืนยันเครื่องใหม่ทางอีเมล',
   () => `<div class="set">
-    <div class="set__nav">
-      ${['ข้อมูลศูนย์', 'ที่เก็บข้อมูล', 'เครื่องและความปลอดภัย', 'ผู้ใช้งาน',
-         'เงื่อนไขการจ้างผู้สอน', 'รอบบัญชีและยอดยกมา', 'กฎของศูนย์', 'การแจ้งเตือน']
-        .map((t, i) => `<button class="set__t${i === 2 ? ' is-on' : ''}">${t}</button>`).join('')}
-    </div>
+    ${setNav(SET_APP, 'เครื่องและความปลอดภัย')}
     <div style="display:flex;flex-direction:column;gap:var(--sp-4);min-width:0">
       <div class="panel">
         <div class="panel__h">ยืนยันเครื่องใหม่ <span>เข้าจากเครื่องที่ไม่รู้จักต้องใส่รหัสจากอีเมล</span></div>
@@ -1756,15 +1848,10 @@ add('admin', 'expform', 'บันทึกรายจ่าย',
   </div>`);
 
 // ─────────────────────────────── ตั้งค่าหมวดรายจ่าย
-add('admin', 'expset', 'ตั้งค่า — หมวดรายจ่ายและรายการประจำ',
+add('admin', 'expset', 'การเงิน › ตั้งค่า › หมวดรายจ่ายและรายการประจำ',
   'หมวดเป็นตัวจัดกลุ่มในรายงาน แก้ชื่อได้แต่ลบไม่ได้ถ้ามีรายการใช้อยู่',
-  () => `<div class="set">
-    <div class="set__nav">
-      ${['ข้อมูลศูนย์', 'ที่เก็บข้อมูล', 'เครื่องและความปลอดภัย', 'ผู้ใช้งาน',
-         'เงื่อนไขการจ้างผู้สอน', 'หมวดรายจ่ายและรายการประจำ', 'รอบบัญชีและยอดยกมา',
-         'กฎของศูนย์', 'การแจ้งเตือน']
-        .map((t, i) => `<button class="set__t${i === 5 ? ' is-on' : ''}">${t}</button>`).join('')}
-    </div>
+  () => hubHead('settings', false) + `<div class="set">
+    ${setNav(SET_FIN, 'หมวดรายจ่าย')}
     <div style="display:flex;flex-direction:column;gap:var(--sp-4);min-width:0">
       <div class="panel">
         <div class="panel__h">หมวดรายจ่าย <span>หมวดเป็นตัวจัดกลุ่มในรายงาน</span></div>
@@ -1918,15 +2005,10 @@ add('admin', 'expset', 'ตั้งค่า — หมวดรายจ่า
 });
 
 // ─────────────────────────────── ตั้งค่าใบเสร็จและใบกำกับภาษี
-add('admin', 'receiptset', 'ตั้งค่า — ใบเสร็จและใบกำกับภาษี',
+add('admin', 'receiptset', 'การเงิน › ตั้งค่า › ใบเสร็จและใบกำกับภาษี',
   'สองอย่างนี้คนละเรื่องกัน ใบเสร็จใครก็ออกได้ ใบกำกับภาษีออกได้เฉพาะคนที่จด VAT',
-  () => `<div class="set">
-    <div class="set__nav">
-      ${['ข้อมูลศูนย์', 'ที่เก็บข้อมูล', 'เครื่องและความปลอดภัย', 'ผู้ใช้งาน',
-         'เงื่อนไขการจ้างผู้สอน', 'หมวดรายจ่ายและรายการประจำ', 'ใบเสร็จและใบกำกับภาษี',
-         'รอบบัญชีและยอดยกมา', 'กฎของศูนย์']
-        .map((t, i) => `<button class="set__t${i === 6 ? ' is-on' : ''}">${t}</button>`).join('')}
-    </div>
+  () => hubHead('settings', false) + `<div class="set">
+    ${setNav(SET_FIN, 'ใบเสร็จและใบกำกับภาษี')}
     <!-- ใบตัวอย่างอยู่ซ้ายและหนึบไว้กับจอ ค่าที่ตั้งอยู่ขวา
          ตาอ่านจากซ้ายไปขวา เห็นใบก่อนแล้วค่อยมองหาช่องที่จะแก้ และช่องกรอกที่ชิดขวา
          อยู่ใกล้มือที่ใช้เมาส์ ใบเป็นสัดส่วน A4 จริง ไม่ยืดเต็มคอลัมน์จนกว้างกว่าสูง

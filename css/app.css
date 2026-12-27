@@ -4862,3 +4862,81 @@ button.qrow:hover { background: var(--cream); }
 .pseg__b { padding: 6px 12px; }
 .pstep__t { min-width: 132px; }
 .ftools__right { margin-left: auto; }
+
+/* ── หน้าการเงินและบัญชี: แท็บหัวข้อ + ตัวกรองช่วงวันที่ + ปุ่มบันทึกรายจ่าย ── */
+.fhub__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-4);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+.fhub__tabs {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.fhub__tabs::-webkit-scrollbar { display: none; }
+.fhub__t {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: var(--t-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fhub__t:hover { color: var(--ink); background: var(--clay-tint); }
+.fhub__t.is-on { background: var(--clay-tint); color: var(--clay); font-weight: 600; }
+.fhub__n {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--clay);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.fhub__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-left: auto;
+  min-width: 0;
+}
+.fhub__tools #lgBar:empty { display: none; }
+.alerts { margin-bottom: var(--sp-4); }
+.set--solo { grid-template-columns: minmax(0, 1fr); }
+.qrow--head { background: var(--clay-tint); }
+.qrow--sub { padding-left: var(--sp-6, 28px); }
+.notice--info {
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+}
+@media (max-width: 860px) {
+  .fhub__tools { margin-left: 0; width: 100%; }
+  .fhub__t { padding: 8px 11px; }
+}
+.fhub { min-width: 0; }
+.lstrip--two, .lstrip--three { grid-auto-flow: column; }
+@media (max-width: 860px) {
+  .lstrip--two, .lstrip--three { grid-auto-flow: row; }
+}

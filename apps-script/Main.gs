@@ -192,6 +192,8 @@ const ROUTES = {
 
   // สรุปการเงิน — รวมรายรับรายจ่ายของศูนย์ ผู้ดูแลระบบเท่านั้น
   getLedger:       { roles: [ROLE.ADMIN], fn: (s, p) => getLedger(s, p) },
+  getFinanceAlerts:{ roles: [ROLE.ADMIN], fn: (s)    => getFinanceAlerts(s) },
+  getFinanceTax:   { roles: [ROLE.ADMIN], fn: (s, p) => getFinanceTax(s, p) },
 
   // Phase 7 — เช็กชื่อและคาบชดเชย
   // ผู้ฝึกสอนเช็กชื่อคาบของตัวเองได้ แต่ตัดสินคาบที่ขาดเป็นงานของผู้ดูแลระบบ

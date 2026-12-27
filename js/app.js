@@ -23,7 +23,6 @@ const NAV = {
     // รับเงินกับจ่ายค่าสอนเป็นงานที่ทำทุกวัน สรุปการเงินเปิดดูตอนปิดเดือน
     { id: 'income',   label: 'รับเงิน',        icon: 'wallet' },
     { id: 'payouts',  label: 'จ่ายค่าสอน',     icon: 'payout' },
-    { id: 'expense',  label: 'รายจ่าย',        icon: 'expense' },
     { id: 'ledger',   label: 'การเงินและบัญชี', icon: 'ledger', short: 'การเงิน' },
     { id: 'receipt',  label: 'ใบเสร็จ',        icon: 'receipt' },
     { id: 'users',    label: 'ผู้ใช้งาน',      icon: 'gear' },
@@ -465,8 +464,8 @@ const App = {
     payouts:  () => { Payouts.who = 'all'; Payouts.from = ''; Payouts.to = ''; },
     calendar: () => { Cal.who = ''; },
     activity: () => { Activity.who = ''; Activity.pCourse = 'all'; Activity.pChild = 'all'; },
-    ledger:   () => { Ledger.from = ''; Ledger.to = ''; },
-    expense:  () => { Expenses.cat = 'all'; },
+    ledger:   () => { Ledger.from = ''; Ledger.to = ''; Ledger.mode = 'year'; Ledger.anchor = ''; Expenses.cat = 'all'; Expenses.q = ''; },
+    expense:  () => { Ledger.from = ''; Ledger.to = ''; Ledger.mode = 'year'; Ledger.anchor = ''; Expenses.cat = 'all'; Expenses.q = ''; },
   },
 
   clearFilters(pageId) {
@@ -478,7 +477,7 @@ const App = {
   // หน้าที่เข้าถึงได้แต่ไม่มีปุ่มในเมนู เพราะเป็นงานที่ทำครั้งเดียว
   // ใส่ลงเมนูถาวรก็เปลืองที่ไปตลอดอายุการใช้งานเพื่องานที่ทำวันเดียว
   // ค่าที่เก็บคือเมนูที่ควรไฮไลต์ไว้ คนจะได้ไม่งงว่าตัวเองหลุดออกจากเมนูไปแล้ว
-  SUBPAGE:  { setup: 'settings' },
+  SUBPAGE:  { setup: 'settings', expense: 'ledger' },
   SUBTITLE: { setup: 'เริ่มต้นระบบครั้งแรก' },
 
   go(pageId) {
