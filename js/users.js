@@ -86,6 +86,7 @@ const Users = {
             ${u.isSelf ? '<span class="pchip pchip--ok">คุณ</span>' : ''}
           </span>
           <span class="urow__mail">${UI.esc(u.email)}</span>
+          <span class="urow__last">${this.lastSeen(u)}</span>
         </span>
         <span class="urow__tags">
           ${u.verified ? '' : '<span class="pchip pchip--warn">รอยืนยันอีเมล</span>'}
@@ -113,6 +114,13 @@ const Users = {
     box.querySelectorAll('[data-open]').forEach(b => {
       b.onclick = () => Users.openDetail(b.dataset.open);
     });
+  },
+
+  // เข้าสู่ระบบล่าสุด บัญชีที่เปิดแล้วแต่ไม่เคยเข้าเลยเป็นสิ่งที่แอดมินต้องตาม
+  lastSeen(u) {
+    if (!u.verified) return '';
+    if (!u.lastLoginAt) return 'ยังไม่มีบันทึกการเข้า';
+    return 'เข้าล่าสุด ' + UI.thaiDate(String(u.lastLoginAt).slice(0, 10));
   },
 
   // บัญชีที่ยังไม่ผูกกับข้อมูลตัวบุคคลจะใช้งานได้ไม่เต็มที่

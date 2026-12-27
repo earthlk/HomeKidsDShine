@@ -74,6 +74,8 @@ const SCHEMA = {
     // สร้างบัญชีแล้วระบบส่งลิงก์ไปที่อีเมล เจ้าตัวเปิดลิงก์แล้วตั้งรหัสเอง
     // inviteToken เก็บเป็นค่าที่ผ่านการ hash แล้ว ของจริงอยู่ในอีเมลเท่านั้น
     'verified', 'inviteToken', 'inviteExpires',
+    // เข้าสู่ระบบล่าสุด ไว้ดูว่าบัญชีไหนส่งลิงก์ไปแล้วยังไม่เคยเปิดใช้
+    'lastLoginAt',
   ],
   [SHEET.PARENTS]: [
     'id', 'userId', 'name', 'nickname', 'phone', 'phoneAlt',

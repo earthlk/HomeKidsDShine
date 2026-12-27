@@ -39,6 +39,7 @@ function getUsers(sess) {
     hasGoogle: !!u.googleId,
     isSelf:    String(u.id) === String(sess.userId),
     createdAt: u.createdAt,
+    lastLoginAt: String(u.lastLoginAt || ''),
   }));
 
   rows.sort((a, b) => {

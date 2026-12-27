@@ -72,6 +72,10 @@ function createSession(user) {
   // ถ้าไม่กวาด แต่ละครั้งที่ล็อกอินจะทิ้งขยะไว้หนึ่งชิ้นตลอดไป
   cleanExpiredSessions();
 
+  // บันทึกเวลาเข้าระบบ ถ้าเขียนไม่สำเร็จก็ต้องไม่ทำให้ล็อกอินล้ม
+  try { updateRow(SHEET.USERS, { id: user.id, lastLoginAt: nowTH() }); }
+  catch (e) { Logger.log('บันทึก lastLoginAt ไม่สำเร็จ: ' + e); }
+
   audit(user.id, 'LOGIN', 'user', user.id);
   return { token, role: user.role, name: user.name, userId: user.id };
 }

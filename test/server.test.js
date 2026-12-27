@@ -34,6 +34,15 @@ const admin   = g => g.login('admin@homeykids.com');
 const trainer = g => g.login('nan@example.com');     // ครูแนน = T1
 const parent  = g => g.login('mali@example.com');    // แม่มะลิ = P1 (C1, C5)
 
+test('ล็อกอินแล้วบันทึกเข้าสู่ระบบล่าสุด และ getUsers ส่งค่านี้มา', () => {
+  const g = boot();
+  const t = admin(g);
+  const me = () => g.call('getUsers', {}, t).data.users.find(u => u.isSelf);
+  assert.ok(String(me().lastLoginAt).length >= 10, 'ต้องมีเวลาเข้าล่าสุด');
+  const other = g.call('getUsers', {}, t).data.users.find(u => !u.isSelf && u.verified);
+  assert.strictEqual(other.lastLoginAt, '');
+});
+
 // ── โหลดโค้ดได้ ─────────────────────────────────────────────
 
 test('โหลดไฟล์ .gs ทั้งหมดเข้าขอบเขตเดียวได้ ไม่มีชื่อซ้ำ', () => {

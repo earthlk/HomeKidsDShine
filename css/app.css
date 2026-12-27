@@ -4968,3 +4968,4 @@ button.qrow:hover { background: var(--cream); }
 .ugroup .urow:last-child { border-bottom: none; }
 .ugroup__empty { padding: var(--sp-4); color: var(--ink-soft); font-size: var(--t-sm); }
 .ugroup__b { min-width: 0; }
+.urow__last { display: block; font-size: var(--t-xs, 12px); color: var(--ink-soft); }
