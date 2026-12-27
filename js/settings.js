@@ -41,6 +41,8 @@ const Settings = {
     ['notify',   'การแจ้งเตือน',                 'app'],
     ['security', 'เครื่องและความปลอดภัย',         'app'],
     ['storage',  'ที่เก็บข้อมูลและสำรอง',         'app'],
+    ['users',    'ผู้ใช้งาน',                    'app'],
+    ['privacy',  'ข้อมูลส่วนบุคคล',               'app'],
     ['money',    'การรับเงิน',                   'finance'],
     ['hire',     'เงื่อนไขการจ้างผู้สอน',          'finance'],
     ['expense',  'หมวดรายจ่าย',                  'finance'],
@@ -121,7 +123,7 @@ const Settings = {
   // แท็บที่ยังทำไม่เสร็จ ขึ้นป้าย "ยังไม่ได้ทำ" ที่ชื่อแท็บ
   // ตอนนี้ไม่มีแท็บไหนค้างอยู่ในกลุ่มนี้ (หมวดรายจ่ายทำแล้ว)
   soon(id) {
-    return false;
+    return id === 'privacy';
   },
 
   paintPanel() {
@@ -132,6 +134,8 @@ const Settings = {
       center: () => this.pCenter(), money: () => this.pMoney(),
       rules: () => this.pRules(),   notify: () => this.pNotify(),
       security: () => this.pSecurity(), storage: () => this.pStorage(),
+      users:   () => '<div class="uhost" id="stUsers"></div>',
+      privacy: () => this.pPrivacy(),
       hire:    () => this.pHire(),
       expense: () => this.pExpense(),
       receipt: () => this.pReceipt(),
@@ -140,6 +144,7 @@ const Settings = {
 
     box.innerHTML = fn ? fn() : '';
     this.bindPanel(box);
+    if (this.tab === 'users') { Users.host = document.getElementById('stUsers'); Users.render(Users.host); }
     if (this.tab === 'expense') this.bindExpense(box);
   },
 
@@ -888,6 +893,11 @@ const Settings = {
     doc.style.zoom = String(Math.min(1, Math.max(0.55, w / 794)));
   },
 
+  pPrivacy() {
+    return this.panel('ข้อมูลส่วนบุคคล', 'ยังไม่ได้ทำ',
+      `<p class="sttext">คำขอใช้สิทธิ์ตาม PDPA (ขอลบ ขอสำเนา) และบันทึกว่าใครเปิดดูข้อมูลเด็กคนไหนเมื่อไหร่ จะอยู่ที่แท็บนี้</p>`);
+  },
+
   // ── แท็บที่พาไปหน้าอื่น ───────────────────────────────────
   pLink(title, page, note, body) {
     return this.panel(title, note,
@@ -1247,7 +1257,7 @@ const Settings = {
   },
 };
 
-PAGES.settings = (el) => { Settings.scope = 'app'; return Settings.render(el); };
+PAGES.settings = (el) => { Settings.scope = 'app'; Users.query = ''; Users.role = 'all'; return Settings.render(el); };
 
 // ใบตัวอย่างต้องย่อใหม่เมื่อหน้าต่างเปลี่ยนขนาด ไม่งั้นหมุนจอแล้วใบล้นหรือเล็กเกิน
 window.addEventListener("resize", () => {

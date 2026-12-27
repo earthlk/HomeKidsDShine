@@ -374,8 +374,9 @@ const Users = {
   async reload() {
     this.targets = null;
     App.invalidate();
-    await this.render(document.getElementById('page'));
+    await this.render(this.host || document.getElementById('page'));
   },
 };
 
-PAGES.users = (el) => Users.render(el);
+PAGES.users = (el) => { Settings.scope = 'app'; Settings.tab = 'users'; return Settings.render(el); };
+PAGES.privacy = (el) => { Settings.scope = 'app'; Settings.tab = 'privacy'; return Settings.render(el); };

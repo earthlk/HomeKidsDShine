@@ -4953,3 +4953,4 @@ button.qrow:hover { background: var(--cream); }
 .ulist .urow { border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); }
 .ulist .urow__tags { flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 560px) { .ulist { grid-template-columns: minmax(0, 1fr); } }
+.set__body > .uhost { column-span: all; }

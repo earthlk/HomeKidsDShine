@@ -25,9 +25,7 @@ const NAV = {
     { id: 'payouts',  label: 'จ่ายค่าสอน',     icon: 'payout' },
     { id: 'ledger',   label: 'การเงินและบัญชี', icon: 'ledger', short: 'การเงิน' },
     { id: 'receipt',  label: 'ใบเสร็จ',        icon: 'receipt' },
-    { id: 'users',    label: 'ผู้ใช้งาน',      icon: 'gear' },
     { id: 'settings', label: 'ตั้งค่าศูนย์',    icon: 'sliders', short: 'ตั้งค่า' },
-    { id: 'privacy',  label: 'ข้อมูลส่วนบุคคล', icon: 'shield' },
   ],
   trainer: [
     { id: 'home',     label: 'ภาพรวม',        icon: 'home' },
@@ -477,7 +475,7 @@ const App = {
   // หน้าที่เข้าถึงได้แต่ไม่มีปุ่มในเมนู เพราะเป็นงานที่ทำครั้งเดียว
   // ใส่ลงเมนูถาวรก็เปลืองที่ไปตลอดอายุการใช้งานเพื่องานที่ทำวันเดียว
   // ค่าที่เก็บคือเมนูที่ควรไฮไลต์ไว้ คนจะได้ไม่งงว่าตัวเองหลุดออกจากเมนูไปแล้ว
-  SUBPAGE:  { setup: 'settings', expense: 'ledger' },
+  SUBPAGE:  { setup: 'settings', expense: 'ledger', users: 'settings', privacy: 'settings' },
   SUBTITLE: { setup: 'เริ่มต้นระบบครั้งแรก' },
 
   go(pageId) {
