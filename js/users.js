@@ -39,12 +39,6 @@ const Users = {
         </div>
       </div>
 
-      <div class="chipbar">
-        ${groups.map(([v, label, n]) =>
-          `<button class="chipbtn${this.role === v ? ' is-on' : ''}" data-role="${v}">
-            ${label} <span class="chipbtn__n">${n}</span></button>`).join('')}
-      </div>
-
       <div id="uList"></div>`;
 
     UI.suggest(el.querySelector('#uSearch'), () =>
@@ -79,11 +73,11 @@ const Users = {
     });
 
     if (!rows.length) {
-      box.innerHTML = UI.empty('ไม่พบผู้ใช้งาน', 'ลองพิมพ์คำอื่น หรือเปลี่ยนตัวกรองสิทธิ์');
+      box.innerHTML = UI.empty('ไม่พบผู้ใช้งาน', 'ลองพิมพ์คำอื่น');
       return;
     }
 
-    box.innerHTML = '<div class="ulist">' + rows.map(u => `
+    const row = u => `
       <button class="urow ${u.active ? '' : 'urow--off'}" data-open="${UI.esc(u.id)}">
         <span class="urow__av urow__av--${UI.esc(u.role)}">${UI.esc(People.initial(u))}</span>
         <span class="urow__main">
@@ -94,12 +88,27 @@ const Users = {
           <span class="urow__mail">${UI.esc(u.email)}</span>
         </span>
         <span class="urow__tags">
-          <span class="pchip pchip--${UI.esc(u.role)}">${this.LABEL[u.role] || u.role}</span>
           ${u.verified ? '' : '<span class="pchip pchip--warn">รอยืนยันอีเมล</span>'}
           ${this.linkTag(u)}
           ${u.active ? '' : '<span class="pchip pchip--muted">ปิดใช้งาน</span>'}
         </span>
-      </button>`).join('') + '</div>';
+      </button>`;
+
+    // กล่องละสิทธิ์ ป้ายบอกสิทธิ์จึงไม่ต้องซ้ำในทุกแถว
+    // หัวกล่องบอกจำนวนบัญชีที่ต้องตามต่อ (ยังไม่ยืนยันอีเมล ยังไม่ผูกข้อมูล)
+    box.innerHTML = '<div class="ugroups">' + ['admin', 'trainer', 'parent'].map(r => {
+      const list = rows.filter(u => u.role === r);
+      const todo = list.filter(u => !u.verified || (r !== 'admin' && !u.linked)).length;
+      return `<section class="ugroup">
+        <header class="ugroup__h">
+          <span class="ugroup__t">${this.LABEL[r]}</span>
+          <span class="ugroup__n">${list.length}</span>
+          ${todo ? `<span class="pchip pchip--warn">ต้องตาม ${todo}</span>` : ''}
+        </header>
+        <div class="ugroup__b">${list.length ? list.map(row).join('') :
+          '<p class="ugroup__empty">ไม่มี</p>'}</div>
+      </section>`;
+    }).join('') + '</div>';
 
     box.querySelectorAll('[data-open]').forEach(b => {
       b.onclick = () => Users.openDetail(b.dataset.open);
