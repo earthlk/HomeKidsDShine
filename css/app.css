@@ -4940,3 +4940,10 @@ button.qrow:hover { background: var(--cream); }
 @media (max-width: 860px) {
   .lstrip--two, .lstrip--three { grid-auto-flow: row; }
 }
+
+/* ── ตั้งค่า: กล่องวางเป็นคอลัมน์ ไม่ยืดเต็มความกว้างทีละกล่องจนด้านขวาโล่ง ── */
+.set__body { display: block; column-width: 440px; column-gap: var(--sp-4); }
+.set__body > * { break-inside: avoid; margin-bottom: var(--sp-4); }
+.set__body > .rcset { column-span: all; }
+.set--solo .set__body { column-width: 440px; }
+.rcset__l { display: flex; flex-direction: column; gap: var(--sp-4); }

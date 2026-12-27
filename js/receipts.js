@@ -55,7 +55,7 @@ const Receipts = {
             <small>${d.center.vat
               ? 'ศูนย์จด VAT แล้ว ใบที่ออกเป็นใบเสร็จรับเงิน / ใบกำกับภาษี'
               : 'ศูนย์ยังไม่จด VAT ออกได้เฉพาะใบเสร็จรับเงิน'}</small></span>
-          <button class="btn btn--ghost btn--sm" data-go="settings">ตั้งค่าใบเสร็จ</button>
+          <button class="btn btn--ghost btn--sm" data-fin-set="receipt">ตั้งค่าใบเสร็จ</button>
         </header>
       </section>`;
   },
@@ -303,6 +303,10 @@ const Receipts = {
   bindList(el) {
     el.querySelectorAll('[data-go]').forEach(b => {
       b.onclick = () => App.go(b.dataset.go);
+    });
+    // ตั้งค่าใบเสร็จอยู่ที่แท็บตั้งค่าในหน้าการเงินและบัญชี ไม่ใช่ตั้งค่าศูนย์แล้ว
+    el.querySelectorAll('[data-fin-set]').forEach(b => {
+      b.onclick = () => { Settings.tab = b.dataset.finSet; Ledger.want = 'settings'; App.go('ledger'); };
     });
     el.querySelectorAll('[data-open]').forEach(b => {
       b.onclick = () => {
