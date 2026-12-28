@@ -1459,6 +1459,59 @@ add('admin', 'setup', 'ตัวช่วยติดตั้งครั้ง
     </div>
   </div>`);
 
+// ─────────────────────────────── ข้อมูลส่วนบุคคล (PDPA)
+add('admin', 'privacy', 'ตั้งค่า — ข้อมูลส่วนบุคคล',
+  'ความยินยอมของผู้ปกครอง คำขอใช้สิทธิ์ที่นับกำหนด 30 วัน สำเนาข้อมูล และประวัติการใช้งานระบบ',
+  () => {
+    const row = (n, sub, chip, cls, acts) => `<div class="pvrow">
+      <div class="pvrow__main"><div class="pvrow__name">${n}</div><div class="pvrow__sub">${sub}</div></div>
+      <span class="pchip ${cls}">${chip}</span>
+      <span class="pvrow__act">${acts}</span></div>`;
+    const btn = t => `<button class="btn btn--ghost btn--sm">${t}</button>`;
+    return `<div class="set">
+    ${setNav(SET_APP, 'ข้อมูลส่วนบุคคล')}
+    <div class="set__body"><div class="uhost"><div class="pgrid">
+      <div class="pgrid__col">
+        <div class="panel">
+          <div class="panel__h">ความยินยอมของผู้ปกครอง <span>ประกาศฉบับ 1.0 · ยินยอมแล้ว 2 · ต้องตาม 2</span></div>
+          <div class="panel__b"><div class="pvrows">
+            ${row('วิทยา ทองดี', '2 คน', 'ยังไม่มีบันทึก', 'pchip--muted', btn('บันทึกว่ายินยอม') + btn('สำเนา'))}
+            ${row('สุดา รุ่งเรือง', '2 คน', 'ยังไม่มีบันทึก', 'pchip--muted', btn('บันทึกว่ายินยอม') + btn('สำเนา'))}
+            ${row('กมล ใจงาม', '1 คน · 28 ธ.ค. 69', 'ยินยอมแล้ว', 'pchip--ok', btn('ถอน') + btn('สำเนา'))}
+            ${row('ณิชา แสงทอง', '2 คน · 28 ธ.ค. 69', 'ยินยอมแล้ว', 'pchip--ok', btn('ถอน') + btn('สำเนา'))}
+          </div></div>
+        </div>
+      </div>
+      <div class="pgrid__col">
+        <div class="panel">
+          <div class="panel__h">คำขอใช้สิทธิ์ <span>ค้าง 1 · เลยกำหนด 1</span></div>
+          <div class="panel__b">
+            <div class="pvrow__bar"><button class="btn btn--primary btn--sm">บันทึกคำขอใหม่</button></div>
+            <div class="pvrows"><div class="pvrow">
+              <div class="pvrow__main"><div class="pvrow__name">ขอสำเนาข้อมูล · ณิชา แสงทอง</div>
+              <div class="pvrow__sub">รับเมื่อ 1 พ.ย. 69</div></div>
+              <span class="pchip pchip--danger">เลยกำหนด 27 วัน</span>
+              <span class="pchip pchip--warn">รอดำเนินการ</span></div></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel__h">ประวัติการใช้งานระบบ <span>ล่าสุด 200 รายการ</span></div>
+          <div class="panel__b">
+            <div class="chipbar"><button class="chipbtn is-on">ทั้งหมด</button><button class="chipbtn">เข้าสู่ระบบ</button>
+              <button class="chipbtn">รูปภาพ</button><button class="chipbtn">PDPA</button><button class="chipbtn">ลบข้อมูล</button></div>
+            <div class="pvrows">
+              ${[['รับคำขอใช้สิทธิ์', 'ผู้ดูแลศูนย์ · 2026-12-28 12:32'],
+                 ['บันทึกความยินยอม', 'ผู้ดูแลศูนย์ · 2026-12-28 12:31'],
+                 ['เข้าสู่ระบบ', 'ผู้ดูแลศูนย์ · 2026-12-28 12:31']]
+                .map(([a, b]) => `<div class="pvrow"><div class="pvrow__main">
+                  <div class="pvrow__name">${a}</div><div class="pvrow__sub">${b}</div></div></div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div></div></div>`;
+  });
+
 // ─────────────────────────────── เครื่องและความปลอดภัย
 add('admin', 'devices', 'ตั้งค่า — เครื่องและความปลอดภัย',
   'เว็บเปิดสาธารณะอยู่แล้ว ด่านจริงคือรหัสผ่าน จึงเพิ่มการยืนยันเครื่องใหม่ทางอีเมล',
