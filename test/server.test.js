@@ -43,6 +43,61 @@ test('ล็อกอินแล้วบันทึกเข้าสู่�
   assert.strictEqual(other.lastLoginAt, '');
 });
 
+test('PDPA: ความยินยอมเป็นประวัติ สถานะล่าสุดชนะ และเปลี่ยนจำนวนที่ต้องตาม', () => {
+  const g = boot();
+  const t = admin(g);
+  const v0 = g.call('getPrivacy', {}, t).data;
+  assert.ok(v0.consents.length > 0);
+  assert.ok(v0.consents.every(c => c.status === 'none'));
+  const pid = v0.consents[0].parentId;
+  g.call('setConsent', { parentId: pid, status: 'granted' }, t);
+  let v = g.call('getPrivacy', {}, t).data;
+  assert.strictEqual(v.consents.find(c => c.parentId === pid).status, 'granted');
+  assert.strictEqual(v.counts.granted, 1);
+  g.call('setConsent', { parentId: pid, status: 'revoked' }, t);
+  v = g.call('getPrivacy', {}, t).data;
+  assert.strictEqual(v.consents.find(c => c.parentId === pid).status, 'revoked');
+  assert.strictEqual(v.counts.granted, 0);
+  assert.ok(!g.call('setConsent', { parentId: pid, status: 'x' }, t).ok);
+});
+
+test('PDPA: คำขอใช้สิทธิ์ นับ 30 วัน ปิดต้องมีหมายเหตุ ถอนความยินยอมตามไปด้วย', () => {
+  const g = boot();
+  const t = admin(g);
+  const pid = g.call('getPrivacy', {}, t).data.consents[0].parentId;
+  g.call('setConsent', { parentId: pid, status: 'granted' }, t);
+  const mk = g.call('savePdpaRequest', { parentId: pid, requestType: 'revoke', reason: 'ขอถอน',
+                                          receivedOn: '2020-01-01' }, t);
+  assert.ok(mk.ok, JSON.stringify(mk));
+  let v = g.call('getPrivacy', {}, t).data;
+  const req = v.requests[0];
+  assert.strictEqual(req.overdue, true);
+  assert.strictEqual(v.counts.overdue, 1);
+  assert.ok(!g.call('processPdpaRequest', { id: req.id, status: 'done', notes: '' }, t).ok);
+  assert.ok(g.call('processPdpaRequest', { id: req.id, status: 'done', notes: 'ถอนแล้ว' }, t).ok);
+  v = g.call('getPrivacy', {}, t).data;
+  assert.strictEqual(v.requests[0].daysLeft, null);
+  assert.strictEqual(v.consents.find(c => c.parentId === pid).status, 'revoked');
+  assert.ok(!g.call('savePdpaRequest', { parentId: pid, requestType: 'zzz' }, t).ok);
+});
+
+test('PDPA: สำเนาข้อมูลไม่มีรหัสผ่าน และเส้นทางทั้งหมดเป็นของแอดมินเท่านั้น', () => {
+  const g = boot();
+  const t = admin(g);
+  const pid = g.call('getPrivacy', {}, t).data.consents[0].parentId;
+  const ex = g.call('exportPersonal', { parentId: pid }, t).data;
+  assert.ok(ex.parent.name && Array.isArray(ex.children));
+  assert.ok(!/password|inviteToken/i.test(JSON.stringify(ex)));
+  const tr = trainer(g), pa = parent(g);
+  ['getPrivacy', 'setConsent', 'savePdpaRequest', 'processPdpaRequest', 'exportPersonal', 'getAuditTrail']
+    .forEach(a => {
+      assert.ok(!g.call(a, { parentId: pid }, tr).ok, a + ' ผู้สอนต้องเข้าไม่ได้');
+      assert.ok(!g.call(a, { parentId: pid }, pa).ok, a + ' ผู้ปกครองต้องเข้าไม่ได้');
+    });
+  const au = g.call('getAuditTrail', {}, t).data;
+  assert.ok(au.events.length > 0 && au.events.every(e => e.at));
+});
+
 // ── โหลดโค้ดได้ ─────────────────────────────────────────────
 
 test('โหลดไฟล์ .gs ทั้งหมดเข้าขอบเขตเดียวได้ ไม่มีชื่อซ้ำ', () => {

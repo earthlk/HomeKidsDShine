@@ -204,6 +204,14 @@ const ROUTES = {
   decideMakeup:       { roles: [ROLE.ADMIN], fn: (s, p) => decideMakeup(s, p) },
   undoMakeup:         { roles: [ROLE.ADMIN], fn: (s, p) => undoMakeup(s, p) },
 
+  // ข้อมูลส่วนบุคคล (PDPA) เฉพาะผู้ดูแลระบบ
+  getPrivacy:         { roles: [ROLE.ADMIN], fn: (s)    => getPrivacy(s) },
+  setConsent:         { roles: [ROLE.ADMIN], fn: (s, p) => setConsent(s, p) },
+  savePdpaRequest:    { roles: [ROLE.ADMIN], fn: (s, p) => savePdpaRequest(s, p) },
+  processPdpaRequest: { roles: [ROLE.ADMIN], fn: (s, p) => processPdpaRequest(s, p) },
+  exportPersonal:     { roles: [ROLE.ADMIN], fn: (s, p) => exportPersonal(s, p) },
+  getAuditTrail:      { roles: [ROLE.ADMIN], fn: (s)    => getAuditTrail(s) },
+
   // ผู้ใช้งานและผู้ฝึกสอน
   getUsers:        { roles: [ROLE.ADMIN], fn: (s)    => getUsers(s) },
   saveUser:        { roles: [ROLE.ADMIN], fn: (s, p) => saveUser(s, p) },

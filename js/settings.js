@@ -123,7 +123,7 @@ const Settings = {
   // แท็บที่ยังทำไม่เสร็จ ขึ้นป้าย "ยังไม่ได้ทำ" ที่ชื่อแท็บ
   // ตอนนี้ไม่มีแท็บไหนค้างอยู่ในกลุ่มนี้ (หมวดรายจ่ายทำแล้ว)
   soon(id) {
-    return id === 'privacy';
+    return false;
   },
 
   paintPanel() {
@@ -144,6 +144,7 @@ const Settings = {
 
     box.innerHTML = fn ? fn() : '';
     this.bindPanel(box);
+    if (this.tab === 'privacy') Privacy.render(document.getElementById('stPrivacy'));
     if (this.tab === 'users') { Users.host = document.getElementById('stUsers'); Users.render(Users.host); }
     if (this.tab === 'expense') this.bindExpense(box);
   },
@@ -894,8 +895,7 @@ const Settings = {
   },
 
   pPrivacy() {
-    return this.panel('ข้อมูลส่วนบุคคล', 'ยังไม่ได้ทำ',
-      `<p class="sttext">คำขอใช้สิทธิ์ตาม PDPA (ขอลบ ขอสำเนา) และบันทึกว่าใครเปิดดูข้อมูลเด็กคนไหนเมื่อไหร่ จะอยู่ที่แท็บนี้</p>`);
+    return '<div class="uhost" id="stPrivacy"></div>';
   },
 
   // ── แท็บที่พาไปหน้าอื่น ───────────────────────────────────

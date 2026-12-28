@@ -4969,3 +4969,18 @@ button.qrow:hover { background: var(--cream); }
 .ugroup__empty { padding: var(--sp-4); color: var(--ink-soft); font-size: var(--t-sm); }
 .ugroup__b { min-width: 0; }
 .urow__last { display: block; font-size: var(--t-xs, 12px); color: var(--ink-soft); }
+
+/* ข้อมูลส่วนบุคคล */
+.pgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: var(--sp-4); align-items: start; }
+.pgrid__col { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.pvrows { display: flex; flex-direction: column; }
+.pvrows--scroll { max-height: 360px; overflow-y: auto; }
+.pvrow { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-3) 0; border-bottom: 1px solid var(--line-soft); width: 100%; text-align: left; }
+.pvrow:last-child { border-bottom: none; }
+.pvrow--btn:hover { background: var(--cream); }
+.pvrow__main { flex: 1; min-width: 140px; }
+.pvrow__name { font-size: var(--t-sm); font-weight: 500; }
+.pvrow__sub { font-size: var(--t-xs, 12px); color: var(--ink-soft); }
+.pvrow__act { display: flex; gap: var(--sp-2); flex-basis: 100%; justify-content: flex-end; }
+.pvrow__bar { display: flex; justify-content: flex-end; margin-bottom: var(--sp-2); }
+@media (max-width: 560px) { .pgrid { grid-template-columns: minmax(0, 1fr); } }
